@@ -17,6 +17,8 @@ import java.util.concurrent.ConcurrentHashMap
 @Field static final java.util.regex.Pattern SAFE_PING_HOST_PATTERN = ~/^[A-Za-z0-9._:-]{1,253}$/
 @Field static final java.util.regex.Pattern ISO_TIME_PATTERN = ~/T(\d{2}:\d{2})/
 @Field static final java.util.regex.Pattern HHMM_PATTERN = ~/\d{1,2}:\d{2}(:\d{2})?/
+@Field static final java.util.regex.Pattern MSG_PERCENT_TOKEN_PATTERN = ~/%([^%]+)%/
+@Field static final java.util.regex.Pattern CAMEL_BOUNDARY_PATTERN = ~/([a-z])([A-Z])/
 @Field static final Set<String> BINARY_DEVICE_TYPES = [
     "acceleration", "alarm", "carbonMonoxide", "contact", "door", "gas", "lock", "motion", "presence",
     "shock", "smoke", "sound", "switch", "tamper", "thermostatMode", "thermostatOperatingState",

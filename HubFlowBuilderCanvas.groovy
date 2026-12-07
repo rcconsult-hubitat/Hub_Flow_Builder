@@ -25,6 +25,10 @@ def handleRenderCanvas() {
     String initThemeName = (forcedTheme == "dark") ? "dark" : "light"
     String initThemeDir = (initThemeName == "dark") ? "mdc-dark-indigo" : "mdc-light-indigo"
     String parentMainHref = "/installedapp/configure/${app.id}/mainPage"
+    String canvasCssUrl = getStaticAssetApiUrl("canvas_css")
+    String canvasJsUrl = getStaticAssetApiUrl("canvas_js")
+    String canvasCssTag = canvasCssUrl ? """<link rel="stylesheet" href="${canvasCssUrl}">""" : """<style>${getCanvasCss()}</style>"""
+    String canvasJsTag = canvasJsUrl ? """<script src="${canvasJsUrl}"></script>""" : """<script>${getCanvasJs()}</script>"""
 
     String html = stripLibraryMarkers("""<!DOCTYPE html>
 <html lang="en" data-theme="${initThemeName}" data-hubitat-theme="${initThemeName}">
@@ -46,7 +50,7 @@ def handleRenderCanvas() {
 <link rel="stylesheet" href="/ui2/css/fontawesome.min.css">
 <link rel="stylesheet" href="/ui2/css/fontawesome-regular.min.css">
 <link rel="stylesheet" href="/ui2/css/vue-hub2.min.css">
-<style>${getCanvasCss()}</style>
+${canvasCssTag}
 </head>
 <body>
 <div id="hfbApp" class="hfb-shell${isEmbed ? ' is-embed' : ''}">
@@ -200,7 +204,7 @@ window.HFB_CONFIG = {
   showLiveValues: ${isShowCanvasLiveValues()}
 };
 </script>
-<script>${getCanvasJs()}</script>
+${canvasJsTag}
 </body>
 </html>""")
 

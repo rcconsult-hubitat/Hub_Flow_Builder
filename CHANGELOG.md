@@ -2,6 +2,11 @@
 
 All notable user-facing changes to **Hub Flow Builder** (`rcHubFlowBuilder`) are documented in this file.
 
+## [1.1.1] - 2026-12-07
+
+- **Faster Dashboard, Flow Overview & Canvas Page Loads**: Externalized static stylesheets and scripts across the main dashboard, **Flow Engine Settings**, individual Flow overview pages, and the **Visual Flow Canvas** into browser-cached `/api/asset` bundles with instant in-app re-mounting and anti-flash critical styling—cutting warm dashboard and Flow page HTML downloads and response times to ~`150–360 ms`.
+- **Smoother In-App Navigation & Status Polling**: Added change-signature diffing on dashboard Flow list refreshes so idle 8-second background polls never rebuild unchanged Flow rows mid-click, cleaned up background polling timers, theme observers, and cross-tab sync listeners across SPA transitions, precompiled child-page display patterns for lower hub CPU overhead, and aligned built-in MCP server version metadata with `v1.1.1`.
+
 ## [1.1.0] - 2026-12-07
 
 - **Streamlined Rule Import UI**: Expanding **Import Rules etc.** now scans your installed Hubitat rules automatically without manual clicks, organizes all 32 supported apps into separate **Installed Sources** and **Not Installed Sources** lists (with **Not Installed Sources** minimized by default), and displays direct documentation links, Native/Community rule counts, numerical **Compatibility** percentages, and concise **Compatibility remarks** with hover breakdowns (`Covered`, `Not covered`, and `Workaround`) in compact 10-row scrollable tables.

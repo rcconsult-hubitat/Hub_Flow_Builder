@@ -8,7 +8,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
-@Field static final String HFB_STATIC_VERSION = "hfb87"
+@Field static final String HFB_STATIC_VERSION = "hfb89"
 @Field static final int MAX_FLOW_HISTORY_ENTRIES = 30
 @Field static final java.util.regex.Pattern LIB_MARKER_PATTERN = ~/ \/\/ library marker [A-Za-z0-9_.:-]+, line \d+/
 @Field static final java.util.regex.Pattern HTML_BADGE_PATTERN = ~/<span[^>]*>.*?<\/span>/
@@ -92,6 +92,7 @@ preferences {
 mappings {
     path("/canvas") { action: [GET: "handleRenderCanvas"] }
     path("/mcp") { action: [GET: "handleMcpHttpGet", POST: "handleMcpHttpPost", DELETE: "handleMcpHttpDelete"] }
+    path("/api/asset") { action: [GET: "handleApiStaticAsset"] }
     path("/api/bootstrap") { action: [GET: "handleApiBootstrap"] }
     path("/api/flows/list") { action: [GET: "handleApiListFlows"] }
     path("/api/flows/get") { action: [GET: "handleApiGetFlow"] }
@@ -218,9 +219,10 @@ String getCachedStaticString(String cacheKey, Closure<String> generator) {
 }
 
 Boolean isStaticCacheWarm() {
-    return STATIC_ASSET_CACHE.containsKey("mainPageControllerJs_${HFB_STATIC_VERSION}") &&
+    return STATIC_ASSET_CACHE.containsKey("parentDashboardBundleJs_${HFB_STATIC_VERSION}") &&
            STATIC_ASSET_CACHE.containsKey("canvasJs_v7_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("configPageJs_${HFB_STATIC_VERSION}")
+           STATIC_ASSET_CACHE.containsKey("configPageBundleJs_${HFB_STATIC_VERSION}") &&
+           STATIC_ASSET_CACHE.containsKey("childFlowBundleJs_${HFB_STATIC_VERSION}")
 }
 
 void scheduleStaticPrewarm(int delaySec = 1) {
@@ -240,10 +242,15 @@ void ensureStaticPrewarmScheduled() {
 
 void prewarmStaticCaches() {
     try {
+        getCriticalAntiFoucCss()
         getSharedCssBlock()
+        getSharedJsPrelude()
         renderImportRulesAccordionHtml()
-        getMainPageControllerJs()
-        renderConfigPageBootstrapStyles()
+        getParentDashboardBundleJs()
+        getConfigPageCssBlock()
+        getConfigPageBundleJs()
+        getChildFlowCssBlock()
+        getChildFlowBundleJs()
         renderInlineRetentionValidation()
         getCanvasCss()
         getCanvasJs()
@@ -284,6 +291,18 @@ Boolean ensureAccessToken() {
         debugLog("OAuth token not yet enabled: ${e.message}")
         return false
     }
+}
+
+String getStaticBundleVersion() {
+    return HFB_STATIC_VERSION
+}
+
+String getStaticAssetApiUrl(String key) {
+    ensureAccessToken()
+    if (!state.accessToken || !key) return ""
+    String tok = URLEncoder.encode(state.accessToken.toString(), "UTF-8")
+    String kEnc = URLEncoder.encode(key, "UTF-8")
+    return "/apps/api/${app.id}/api/asset?k=${kEnc}&v=${HFB_STATIC_VERSION}&access_token=${tok}"
 }
 
 String getFlowCanvasUrl(Long flowId = null) {
@@ -2075,6 +2094,34 @@ String summarizeFlowVersionDiff(String oldName, Map oldDoc, String newName, Map 
         parts << "Canvas layout adjusted"
     }
     return parts.isEmpty() ? fallbackSummary : parts.join(", ")
+}
+
+def handleApiStaticAsset() {
+    if (!isConstantTimeTokenValid(extractProvidedOAuthToken())) {
+        return render(status: 401, text: "Unauthorized")
+    }
+    String k = (params?.k ?: "").toString().trim()
+    Map<String, String> immHeaders = ["Cache-Control": "private, max-age=31536000, immutable"]
+    switch (k) {
+        case "parent_css":
+            return render(contentType: "text/css; charset=utf-8", headers: immHeaders, data: getSharedCssBlock())
+        case "parent_js":
+            return render(contentType: "application/javascript; charset=utf-8", headers: immHeaders, data: getParentDashboardBundleJs())
+        case "config_css":
+            return render(contentType: "text/css; charset=utf-8", headers: immHeaders, data: getConfigPageCssBlock())
+        case "config_js":
+            return render(contentType: "application/javascript; charset=utf-8", headers: immHeaders, data: getConfigPageBundleJs())
+        case "child_css":
+            return render(contentType: "text/css; charset=utf-8", headers: immHeaders, data: getChildFlowCssBlock())
+        case "child_js":
+            return render(contentType: "application/javascript; charset=utf-8", headers: immHeaders, data: getChildFlowBundleJs())
+        case "canvas_css":
+            return render(contentType: "text/css; charset=utf-8", headers: immHeaders, data: getCanvasCss())
+        case "canvas_js":
+            return render(contentType: "application/javascript; charset=utf-8", headers: immHeaders, data: getCanvasJs())
+        default:
+            return render(status: 404, text: "Not found")
+    }
 }
 
 private String extractProvidedOAuthToken() {

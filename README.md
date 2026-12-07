@@ -45,7 +45,7 @@
 ## How It Works
 
 1. **Modular Parent / Child Flow Architecture**:
-   - **Parent App (`Hub Flow Builder`, `oauth: true`)**: Hosts the Hubitat UI2 management dashboard, the standalone auto-layout **Visual Flow Canvas** (`/canvas`), the 32-source rule analyzer/importer, GZIP File Manager backup/history storage, and the optional Streamable HTTP **MCP Server** (`/mcp`).
+   - **Parent App (`Hub Flow Builder`, `oauth: true`)**: Hosts the Hubitat UI2 management dashboard, immutable `/api/asset` static CSS/JS bundles, the standalone auto-layout **Visual Flow Canvas** (`/canvas`), the 32-source rule analyzer/importer, GZIP File Manager backup/history storage, and the optional Streamable HTTP **MCP Server** (`/mcp`).
    - **Child App (`Hub Flow Builder Flow`)**: Dedicated per-Flow execution engine maintaining isolated event subscriptions, cron/solar/wait schedules, per-Flow **In Use By** device (`boundActuators` / `boundSensors`) and Hub Variable (`addInUseGlobalVar`) bindings, and a bounded 50-entry execution trace.
    - **19 `#include` Libraries**: Packaged automatically via `Hub_Flow_Builder_Libraries.zip` in HPM for fast compilation and prewarmed static UI bundles.
 2. **Zero-Parse Hot Event Dispatch & GZIP History**:

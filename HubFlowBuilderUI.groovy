@@ -14,6 +14,32 @@ String getSharedBootstrapHeadLinks() {
     return """<meta name="referrer" content="same-origin"><link rel="stylesheet" href="/ui2/css/vue-hub2.min.css">"""
 }
 
+String getCriticalAntiFoucCss() {
+    return getCachedStaticString("criticalAntiFoucCss") {
+        '''
+        :root, [data-theme="light"], [data-hubitat-theme="light"] { --bg-primary: var(--surface-card, #ffffff); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #ffffff)); --text-primary: var(--text-color, #212529); --text-secondary: var(--text-color-secondary, #6c757d); --border-color: var(--surface-border, #dee2e6); --th-sticky-bg: #f8f9fa; --th-sticky-hover-bg: #eef0f4; --th-sticky-sorted-bg: color-mix(in srgb, var(--primary-color, #3f51b5) 12%, #ffffff); }
+        [data-theme="dark"], [data-hubitat-theme="dark"] { --bg-primary: var(--surface-card, #1e1e24); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #1e1e24)); --text-primary: var(--text-color, #dedede); --text-secondary: var(--text-color-secondary, #9ca3af); --border-color: var(--surface-border, #383842); --th-sticky-bg: #26262e; --th-sticky-hover-bg: #2f2f3a; --th-sticky-sorted-bg: color-mix(in srgb, var(--primary-color, #818cf8) 20%, #1e1e24); }
+        .mdl-card { min-height: unset !important; height: auto !important; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; overflow: visible !important; }
+        .mdl-card__supporting-text, .mdl-grid:not(.rc-config-section-card) { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
+        .page-content, .content, .mdl-layout__content { padding-top: 0 !important; margin-top: 0 !important; }
+        .mdl-cell, [class*="mdl-cell--"] { padding-left: 0 !important; padding-right: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
+        div[style*="pre-wrap"] { white-space: normal !important; }
+        .native-config-hidden, a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), button[name*="toConfigPage"], button[name*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), input[name*="toConfigPage"], .mdl-cell:has(a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn)):not(:has(#dataCollectionProxyCard)), .mdl-cell:has([name*="toConfigPage"]):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(input[name*="devicePoolConfiguredFlag"]):not(:has(#dataCollectionProxyCard)), .mdl-card:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)) { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
+        div.capability, .mdl-cell.capability, .rc-config-section-card div.capability, .rc-config-section-card .mdl-cell.capability { position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important; }
+        .rc-help-popup { visibility: hidden; opacity: 0; pointer-events: none; position: absolute; }
+        .rc-modal-overlay:not(.rc-modal-open) { display: none !important; }
+        '''
+    }
+}
+
+String renderParentPageHeadStyles() {
+    String cssUrl = getStaticAssetApiUrl("parent_css")
+    if (cssUrl) {
+        return """${getSharedBootstrapHeadLinks()}<style class="rc-critical-style">${getCriticalAntiFoucCss()}</style><link rel="stylesheet" href="${cssUrl}">"""
+    }
+    return """${getSharedBootstrapHeadLinks()}<style class="rc-theme-style">${getSharedCssBlock()}</style>"""
+}
+
 String getSharedCssBlock() {
     return getCachedStaticString("sharedCssBlock") {
         '''
@@ -163,7 +189,9 @@ String getSharedCssBlock() {
 }
 
 String getSharedJsPrelude() {
-    return stripLibraryMarkers("""function escapeHtml(str) { if (!str) return ''; return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
+    return getCachedStaticString("sharedJsPrelude") {
+        stripLibraryMarkers("""function escapeHtml(str) { if (!str) return ''; return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
+    window.escapeHtml = escapeHtml;
     window.detectHubitatShellTheme = function() {
         try {
             var checkFlags = function(el) {
@@ -957,6 +985,7 @@ String getSharedJsPrelude() {
             }, 100);
         });
     };""")
+    }
 }
 
 Map mainPage(Map params = null) {
@@ -977,7 +1006,7 @@ Map mainPage(Map params = null) {
     dynamicPage(name: "mainPage", title: "", install: true, uninstall: true) {
         if (inlinePoolSync) {
             section {
-                paragraph """${getSharedBootstrapHeadLinks()}<style class="rc-theme-style">${getSharedCssBlock()}</style><div class="rc-seed-marker native-config-hidden" style="display:none!important;"></div>"""
+                paragraph """${renderParentPageHeadStyles()}<div class="rc-seed-marker native-config-hidden" style="display:none!important;"></div>"""
                 input "devicePoolConfiguredFlag", "bool", title: "", defaultValue: true, width: 12
                 DEVICE_POOL_CATALOG.each { Map cat ->
                     input(
@@ -1025,7 +1054,7 @@ Map mainPage(Map params = null) {
 
 String renderAppHeaderOverview(Boolean includeHeadStyles = true) {
     String canvasUrl = getFlowCanvasUrl()
-    String headBlock = includeHeadStyles ? """${getSharedBootstrapHeadLinks()}<style class="rc-theme-style">${getSharedCssBlock()}</style>""" : ""
+    String headBlock = includeHeadStyles ? renderParentPageHeadStyles() : ""
     return stripLibraryMarkers("""
         ${headBlock}
         <div class="reliability-center w-full">
@@ -1143,7 +1172,8 @@ String renderTopProxyKpiCards(Integer preloadedAuthCnt = null, Integer initialFl
 
 String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inlinePoolSync = false) {
     int flowCnt = (initialFlowCnt != null) ? initialFlowCnt.intValue() : 0
-    String tok = state.accessToken ?: ""
+    String rawTok = (state.accessToken ?: "").toString()
+    String tok = rawTok ? URLEncoder.encode(rawTok, "UTF-8") : ""
     String apiListUrl = "/apps/api/${app.id}/api/flows/list?access_token=${tok}"
     String apiCreateUrl = "/apps/api/${app.id}/api/flows/create?access_token=${tok}"
     String apiPauseUrl = "/apps/api/${app.id}/api/flows/pause?access_token=${tok}"
@@ -1154,14 +1184,38 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
     String apiImportUrl = "/apps/api/${app.id}/api/backup/import?access_token=${tok}"
     String apiBackupNowUrl = "/apps/api/${app.id}/api/backup/now?access_token=${tok}"
     String apiClearBackupsUrl = "/apps/api/${app.id}/api/backup/clear?access_token=${tok}"
-    
-    
     String apiImportSourceFlowUrl = "/apps/api/${app.id}/api/import/source-flow?access_token=${tok}"
     String apiAnalyzeSourceFlowsUrl = "/apps/api/${app.id}/api/import/source-flows/analyze?access_token=${tok}"
     String canvasBaseUrl = getFlowCanvasUrl()
-    String seedCatalogJson = safeInlineJson(DEVICE_POOL_CATALOG.collect { [input: it.input, cap: it.cap] })
+    List<Map> seedCatalogList = DEVICE_POOL_CATALOG.collect { [input: it.input, cap: it.cap] }
     Boolean defaultAutoSelectPool = !isDevicePoolConfigured() || inlinePoolSync
     Boolean hasBackups = (state.lastBackupAt != null) || ((state.knownBackupDates instanceof List) && !((List) state.knownBackupDates).isEmpty())
+    String bootJson = safeInlineJson([
+        appId                : (app.id ?: "").toString(),
+        initialFlowCnt       : flowCnt,
+        inlinePoolSync       : (inlinePoolSync == true),
+        defaultAutoSelectPool: defaultAutoSelectPool,
+        seedPoolCatalog      : seedCatalogList,
+        urls                 : [
+            list              : apiListUrl,
+            create            : apiCreateUrl,
+            pause             : apiPauseUrl,
+            pauseAll          : apiPauseAllUrl,
+            del               : apiDeleteUrl,
+            toggleEnabled     : apiToggleEnabledUrl,
+            imp               : apiImportUrl,
+            impSourceFlow     : apiImportSourceFlowUrl,
+            analyzeSourceFlows: apiAnalyzeSourceFlowsUrl,
+            backupNow         : apiBackupNowUrl,
+            clearBk           : apiClearBackupsUrl,
+            canvasBase        : canvasBaseUrl
+        ]
+    ])
+    String mountFn = "_rcMountFlowParentMain_${HFB_STATIC_VERSION}"
+    String jsUrl = getStaticAssetApiUrl("parent_js")
+    String scriptBlockHtml = jsUrl
+        ? """<script>(function(){var b=${bootJson},fn='${mountFn}',u='${jsUrl}';if(typeof window[fn]==='function'){window[fn](b);return;}var s=document.createElement('script');s.src=u;s.async=false;s.onload=function(){if(typeof window[fn]==='function')window[fn](b);};document.head.appendChild(s);})();</script>"""
+        : """<script>(function(){${getParentDashboardBundleJs()}\nwindow['${mountFn}'](${bootJson});})();</script>"""
     String initialListPlaceholder = (flowCnt > 0)
         ? """<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm"><i class="fa-regular fa-spinner fa-spin mr-2"></i>Loading ${flowCnt} Flow${flowCnt == 1 ? '' : 's'}...</div>"""
         : """<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows created yet. Enter a name below and click Save to create one.</div>"""
@@ -1287,39 +1341,33 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
             </div>
         </div>
 
-        <script>(function() {
-            ${getSharedJsPrelude()}
-            var appId = '${app.id ?: ""}';
-            var flowsData = [];
-            var flowsLoaded = false;
-            var initialFlowCnt = ${flowCnt};
-            var inlinePoolSync = ${inlinePoolSync == true};
-            var defaultAutoSelectPool = ${defaultAutoSelectPool};
-            var seedPoolCatalog = ${seedCatalogJson};
-            var urls = {
-                list: '${apiListUrl}',
-                create: '${apiCreateUrl}',
-                pause: '${apiPauseUrl}',
-                pauseAll: '${apiPauseAllUrl}',
-                del: '${apiDeleteUrl}',
-                toggleEnabled: '${apiToggleEnabledUrl}',
-                imp: '${apiImportUrl}',
-                
-                
-                impSourceFlow: '${apiImportSourceFlowUrl}',
-                analyzeSourceFlows: '${apiAnalyzeSourceFlowsUrl}',
-                backupNow: '${apiBackupNowUrl}',
-                clearBk: '${apiClearBackupsUrl}',
-                canvasBase: '${canvasBaseUrl}'
-            };
-            ${getMainPageControllerJs()}
-        })();</script>
+        ${scriptBlockHtml}
     """)
 }
 
 String getMainPageControllerJs() {
     return getCachedStaticString("mainPageControllerJs") {
         getMainPageCoreJs() + "\n" + getGuidedImportControllerJs()
+    }
+}
+
+String getParentDashboardBundleJs() {
+    return getCachedStaticString("parentDashboardBundleJs") {
+        StringBuilder b = new StringBuilder(131072)
+        b.append("(function(){\n")
+        b.append(getSharedJsPrelude())
+        b.append("\nwindow._rcMountFlowParentMain_${HFB_STATIC_VERSION}=function(boot){\n")
+        b.append("var appId=String((boot&&boot.appId)||'');\n")
+        b.append("var flowsData=[];\n")
+        b.append("var flowsLoaded=false;\n")
+        b.append("var initialFlowCnt=Number((boot&&boot.initialFlowCnt)||0);\n")
+        b.append("var inlinePoolSync=Boolean(boot&&boot.inlinePoolSync);\n")
+        b.append("var defaultAutoSelectPool=Boolean(boot&&boot.defaultAutoSelectPool);\n")
+        b.append("var seedPoolCatalog=(boot&&Array.isArray(boot.seedPoolCatalog))?boot.seedPoolCatalog:[];\n")
+        b.append("var urls=(boot&&boot.urls)||{};\n")
+        b.append(getMainPageControllerJs())
+        b.append("\n};\n})();")
+        b.toString()
     }
 }
 
@@ -1484,7 +1532,12 @@ String getMainPageCoreJs() {
 
   var mainTabId = 'main_' + Math.random().toString(36).substring(2, 10);
   var mainSyncKey = 'rc_hfb_live_sync_' + String(appId || 'default');
+  if (window._rcMainFlowsSyncChannel) {
+      try { window._rcMainFlowsSyncChannel.close(); } catch (eCloseMc) {}
+      window._rcMainFlowsSyncChannel = null;
+  }
   var mainSyncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(mainSyncKey) : null;
+  window._rcMainFlowsSyncChannel = mainSyncChannel;
 
   function broadcastMainFlowPauseSync(payload) {
       var msg = Object.assign({ ts: Date.now(), src: mainTabId, type: 'flowPauseChanged' }, payload || {});
@@ -1516,11 +1569,13 @@ String getMainPageCoreJs() {
   if (mainSyncChannel) {
       mainSyncChannel.onmessage = function(ev) { if (ev && ev.data) handleMainIncomingPauseSync(ev.data); };
   }
-  window.addEventListener('storage', function(ev) {
+  if (window._rcMainFlowsStorageHandler) window.removeEventListener('storage', window._rcMainFlowsStorageHandler);
+  window._rcMainFlowsStorageHandler = function(ev) {
       if (ev && ev.key === mainSyncKey && ev.newValue) {
           try { handleMainIncomingPauseSync(JSON.parse(ev.newValue)); } catch (eP) {}
       }
-  });
+  };
+  window.addEventListener('storage', window._rcMainFlowsStorageHandler);
   if (window._rcFlowsFocusHandler) window.removeEventListener('focus', window._rcFlowsFocusHandler);
   window._rcFlowsFocusHandler = function() {
       if (document.getElementById('subAppListContainer')) refreshFlowsListFromServer();
@@ -1797,6 +1852,8 @@ String getMainPageCoreJs() {
       });
   }
 
+  var lastRenderedFlowsSig = null;
+
   function renderFlowsList() {
       var box = document.getElementById('subAppListContainer');
       var kpiCnt = document.getElementById('kpiSubAppCount');
@@ -1839,6 +1896,11 @@ String getMainPageCoreJs() {
           allOffBtn.title = activeCnt > 0 ? ('Pause all ' + activeCnt + ' active Flow' + (activeCnt === 1 ? '' : 's')) : 'All Flows are already paused';
       }
       if (!box) return;
+      var nextListSig = JSON.stringify(list);
+      if (flowsLoaded && nextListSig === lastRenderedFlowsSig && !box.querySelector('.fa-spinner')) {
+          return;
+      }
+      lastRenderedFlowsSig = nextListSig;
       if (list.length === 0) {
           box.innerHTML = '<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows created yet. Enter a name below and click Save to create one.</div>';
           return;
@@ -2194,16 +2256,9 @@ Map configPage(Map params = null) {
     }
 }
 
-String renderConfigPageBootstrapStyles() {
-    List<Map> catalogMeta = DEVICE_POOL_CATALOG.collect { Map cat ->
-        [input: (cat.input as String), cap: (cat.cap as String)]
-    }
-    String catalogJson = safeInlineJson(catalogMeta)
-
-    String css = getCachedStaticString("configPageCss") {
-        """
-        <style class="rc-theme-style">
-            ${getSharedCssBlock()}
+String getConfigPageCssBlock() {
+    return getCachedStaticString("configPageCssBlock") {
+        getSharedCssBlock() + "\n" + '''
             .mdl-cell:empty, .mdl-card:empty { display: none !important; margin: 0 !important; padding: 0 !important; height: 0 !important; border: none !important; }
             .rc-header-section-wrapper, .mdl-card:has(.rc-config-section-card), .mdl-card:has(.rc-header-card), .form-horizontal {
                 background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; min-height: unset !important; height: auto !important; width: 100% !important; max-width: 100% !important; display: block !important; box-sizing: border-box !important; overflow: visible !important;
@@ -2226,11 +2281,35 @@ String renderConfigPageBootstrapStyles() {
             .rc-config-section-card .req-ind, .rc-config-section-card .required-indicator, .rc-config-section-card span.required-indicator, .rc-config-section-card .form-group .required-indicator { display: none !important; }
             .rc-config-section-card input[type="number"]::-webkit-outer-spin-button, .rc-config-section-card input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none !important; margin: 0 !important; display: none !important; }
             .rc-config-section-card input[type="number"] { -moz-appearance: textfield !important; appearance: textfield !important; }
-        </style>
-        """
+        '''
     }
+}
 
-    return "${getSharedBootstrapHeadLinks()}${css}<script>(function(){var poolCatalog=${catalogJson};${getSharedJsPrelude()}${getConfigPageJs()}})();</script>"
+String getConfigPageBundleJs() {
+    return getCachedStaticString("configPageBundleJs") {
+        StringBuilder b = new StringBuilder(65536)
+        b.append("(function(){\n")
+        b.append(getSharedJsPrelude())
+        b.append("\nwindow._rcMountFlowConfig_${HFB_STATIC_VERSION}=function(boot){\n")
+        b.append("var poolCatalog=(boot&&Array.isArray(boot.poolCatalog))?boot.poolCatalog:[];\n")
+        b.append(getConfigPageJs())
+        b.append("\n};\n})();")
+        b.toString()
+    }
+}
+
+String renderConfigPageBootstrapStyles() {
+    List<Map> catalogMeta = DEVICE_POOL_CATALOG.collect { Map cat ->
+        [input: (cat.input as String), cap: (cat.cap as String)]
+    }
+    String bootJson = safeInlineJson([poolCatalog: catalogMeta])
+    String mountFn = "_rcMountFlowConfig_${HFB_STATIC_VERSION}"
+    String cssUrl = getStaticAssetApiUrl("config_css")
+    String jsUrl = getStaticAssetApiUrl("config_js")
+    if (cssUrl && jsUrl) {
+        return """${getSharedBootstrapHeadLinks()}<style class="rc-critical-style">${getCriticalAntiFoucCss()}</style><link rel="stylesheet" href="${cssUrl}"><script>(function(){var b=${bootJson},fn='${mountFn}',u='${jsUrl}';if(typeof window[fn]==='function'){window[fn](b);return;}var s=document.createElement('script');s.src=u;s.async=false;s.onload=function(){if(typeof window[fn]==='function')window[fn](b);};document.head.appendChild(s);})();</script>"""
+    }
+    return """${getSharedBootstrapHeadLinks()}<style class="rc-theme-style">${getConfigPageCssBlock()}</style><script>(function(){${getConfigPageBundleJs()}\nwindow['${mountFn}'](${bootJson});})();</script>"""
 }
 
 String renderInlineRetentionValidation() {
@@ -2576,4 +2655,376 @@ String getConfigPageJs() {
   setTimeout(applyBootstrapStyling, 300);
   '''
     }
+}
+
+String getChildFlowCssBlock() {
+    return getCachedStaticString("childFlowCssBlock") {
+        getSharedCssBlock() + "\n" + getChildFlowExtraCss()
+    }
+}
+
+String getChildFlowExtraCss() {
+    return '''
+        .rc-flow-status-circle { width: 3rem; min-width: 3rem; max-width: 3rem; height: 3rem; padding: 0; margin: 0; border: 1.5px solid transparent; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; outline: none; font-size: 1.15rem; line-height: 1; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
+        .rc-flow-status-circle.is-active { background-color: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d) !important; border-color: color-mix(in srgb, var(--green-600, #16a34a) 32%, transparent); }
+        .rc-flow-status-circle.is-active:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-500, #22c55e) 25%, transparent); border-color: color-mix(in srgb, var(--green-600, #16a34a) 58%, transparent); transform: scale(1.04); }
+        [data-theme="dark"] .rc-flow-status-circle.is-active, [data-hubitat-theme="dark"] .rc-flow-status-circle.is-active { background-color: color-mix(in srgb, var(--green-400, #4ade80) 20%, transparent); color: var(--green-400, #4ade80) !important; border-color: color-mix(in srgb, var(--green-400, #4ade80) 36%, transparent); }
+        [data-theme="dark"] .rc-flow-status-circle.is-active:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-flow-status-circle.is-active:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-400, #4ade80) 30%, transparent); border-color: color-mix(in srgb, var(--green-400, #4ade80) 65%, transparent); transform: scale(1.04); }
+        .rc-flow-status-circle.is-active > i { margin-left: 2px; }
+        .rc-flow-status-circle.is-paused { background-color: color-mix(in srgb, var(--red-500, #ef4444) 15%, transparent); color: var(--red-700, #b91c1c) !important; border-color: color-mix(in srgb, var(--red-600, #dc2626) 32%, transparent); }
+        .rc-flow-status-circle.is-paused:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-500, #ef4444) 25%, transparent); border-color: color-mix(in srgb, var(--red-600, #dc2626) 58%, transparent); transform: scale(1.04); }
+        [data-theme="dark"] .rc-flow-status-circle.is-paused, [data-hubitat-theme="dark"] .rc-flow-status-circle.is-paused { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171) !important; border-color: color-mix(in srgb, var(--red-400, #f87171) 36%, transparent); }
+        [data-theme="dark"] .rc-flow-status-circle.is-paused:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-flow-status-circle.is-paused:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-400, #f87171) 30%, transparent); border-color: color-mix(in srgb, var(--red-400, #f87171) 65%, transparent); transform: scale(1.04); }
+        .rc-flow-status-circle:disabled { opacity: 0.6; cursor: wait; }
+        #childFlowDiagramCard > .p-card-body, #childFlowAttributesCard > .p-card-body { padding: 1.25rem !important; }
+        .rc-child-flow-frame-wrap { position: relative; width: 100%; border-radius: var(--border-radius, 0.5rem); overflow: hidden; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, #f8f9fa); }
+        .rc-child-flow-iframe { display: block; width: 100%; height: 460px; border: 0; background: transparent; }
+        .rc-diagram-edit-btn { position: absolute !important; right: 12px; bottom: 12px; z-index: 8; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14); }
+        .rc-child-attr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.15rem 1.5rem; width: 100%; }
+        .rc-child-attr-col { display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
+        .rc-child-attr-col + .rc-child-attr-col { padding-left: 1.5rem; border-left: 1px dashed var(--surface-border, var(--border-color, #dee2e6)); }
+        @media (max-width: 1100px) {
+            .rc-child-attr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .rc-child-attr-col:nth-child(3) { padding-left: 0; border-left: 0; }
+        }
+        @media (max-width: 640px) {
+            .rc-child-attr-grid { grid-template-columns: 1fr; }
+            .rc-child-attr-col + .rc-child-attr-col { padding-left: 0; border-left: 0; padding-top: 0.8rem; border-top: 1px dashed var(--surface-border, var(--border-color, #dee2e6)); }
+        }
+        .rc-attr-row { display: flex; flex-direction: column; gap: 0.22rem; min-width: 0; }
+        .rc-attr-lbl { font-size: 0.68rem; font-weight: 700; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 0.45rem; }
+        .rc-attr-cnt { font-size: 0.65rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color-secondary, var(--text-secondary, #6c757d)); }
+        .rc-attr-val { font-size: 0.84rem; font-weight: 500; color: var(--text-color, var(--text-primary, #212529)); word-break: break-word; }
+        .rc-attr-none { font-size: 0.8rem; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); }
+        .rc-attr-chips { display: flex; flex-wrap: wrap; gap: 0.32rem; margin-top: 0.1rem; }
+        .rc-attr-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.16rem 0.58rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, rgba(128, 128, 128, 0.06)); color: var(--text-color, var(--text-primary, #212529)) !important; font-size: 0.76rem; font-weight: 500; text-decoration: none !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: border-color 0.12s ease, color 0.12s ease; }
+        a.rc-attr-chip:hover { border-color: var(--primary-color, #3f51b5); color: var(--primary-color, #3f51b5) !important; }
+        .rc-trace-list { max-height: 360px; overflow-y: auto; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.06)); display: flex; flex-direction: column; }
+        .rc-trace-row { display: flex; align-items: baseline; gap: 0.65rem; padding: 0.5rem 0.85rem; font-size: 0.83rem; line-height: 1.4; border-bottom: 1px solid var(--surface-border, var(--border-color, #dee2e6)); flex-wrap: wrap; }
+        .rc-trace-row:last-child { border-bottom: none; }
+        .rc-trace-ts { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.78rem; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); white-space: nowrap; flex-shrink: 0; }
+        .rc-trace-cat { font-size: 0.68rem !important; font-weight: 700 !important; padding: 0.12rem 0.48rem !important; border-radius: 999px !important; letter-spacing: 0.04em; flex-shrink: 0; }
+        .rc-trace-msg { color: var(--text-color, var(--text-primary, #212529)); flex: 1 1 260px; word-break: break-word; }
+    '''
+}
+
+String getChildFlowBundleJs() {
+    return getCachedStaticString("childFlowBundleJs") {
+        StringBuilder b = new StringBuilder(65536)
+        b.append("(function(){\n")
+        b.append(getSharedJsPrelude())
+        b.append("\nwindow._rcMountChildFlow_${HFB_STATIC_VERSION}=function(boot){\n")
+        b.append(getChildFlowControllerJs())
+        b.append("\n};\n})();")
+        b.toString()
+    }
+}
+
+String getChildFlowControllerJs() {
+    return '''
+        var appIdStr = String((boot && boot.appId) || '');
+        var parentAppIdStr = String((boot && boot.parentAppId) || 'default');
+        var parentMainUrl = String((boot && boot.parentMainUrl) || '');
+        var selfFlowId = Number((boot && boot.flowId) || appIdStr || 0);
+
+        function ensureHostBackButton() {
+            try {
+                var pUrl = parentMainUrl;
+                var bar = document.getElementById('divAppUISettings');
+                if (!pUrl || !bar || document.getElementById('rcBackToParentWrap')) return;
+                var w = document.createElement('div');
+                w.id = 'rcBackToParentWrap';
+                w.className = 'p-2';
+                var a = document.createElement('a');
+                a.id = 'rcBackToParentLink';
+                a.href = pUrl;
+                a.title = 'Back to Hub Flow Builder';
+                a.setAttribute('aria-label', 'Back to Hub Flow Builder');
+                a.addEventListener('click', function(ev) {
+                    if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || (ev.button != null && ev.button !== 0))) return;
+                    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+                    window.location.href = pUrl;
+                });
+                var ic = document.createElement('i');
+                ic.className = 'fa-regular fa-arrow-left text-2xl';
+                a.appendChild(ic);
+                w.appendChild(a);
+                var tEl = document.getElementById('divAppUIAppTitle');
+                if (tEl && tEl.parentElement === bar) {
+                    bar.insertBefore(w, tEl.nextSibling);
+                } else {
+                    var firstIcon = bar.querySelector('a[href*="/installedapp/status/"], #divExpandAppUI, a[href*="/logs"]');
+                    var refWrap = firstIcon ? (firstIcon.parentElement === bar ? firstIcon : firstIcon.parentElement) : bar.firstChild;
+                    bar.insertBefore(w, refWrap);
+                }
+            } catch (eBack) {}
+        }
+        ensureHostBackButton();
+        setTimeout(ensureHostBackButton, 50);
+        if (window.autoCommitHubitatAppInstall) {
+            window.autoCommitHubitatAppInstall(appIdStr, false);
+        }
+        var iframe = document.getElementById('rcChildFlowIframe');
+        function applyChildTheme() {
+            var themeName = window.syncHubitatShellTheme
+                ? window.syncHubitatShellTheme()
+                : ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', themeName);
+            var curIframe = document.getElementById('rcChildFlowIframe');
+            if (curIframe && curIframe.contentWindow) {
+                try { curIframe.contentWindow.postMessage({ type: 'hfbSetTheme', theme: themeName }, '*'); } catch (e2) {}
+            }
+            return themeName;
+        }
+        var initialTheme = applyChildTheme();
+        if (window._rcChildFlowThemeObs) {
+            try { window._rcChildFlowThemeObs.disconnect(); } catch (eObs) {}
+            window._rcChildFlowThemeObs = null;
+        }
+        if (typeof MutationObserver !== 'undefined') {
+            var obs = new MutationObserver(applyChildTheme);
+            if (document.documentElement) obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-bs-theme', 'data-hubitat-theme'] });
+            if (document.body) obs.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-bs-theme', 'data-hubitat-theme'] });
+            window._rcChildFlowThemeObs = obs;
+        }
+
+        var acc = document.getElementById('traceAccordion');
+        if (acc) {
+            acc.open = false;
+        }
+
+        var childTabId = 'child_' + Math.random().toString(36).substring(2, 10);
+        var childSyncKey = 'rc_hfb_live_sync_' + parentAppIdStr;
+        if (window._rcChildFlowSyncChannel) {
+            try { window._rcChildFlowSyncChannel.close(); } catch (eClose) {}
+            window._rcChildFlowSyncChannel = null;
+        }
+        var childSyncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(childSyncKey) : null;
+        window._rcChildFlowSyncChannel = childSyncChannel;
+        var statusBtn = document.getElementById('childFlowStatusToggleBtn');
+        var childStatusApiUrl = statusBtn ? (statusBtn.getAttribute('data-status-url') || '') : '';
+
+        function broadcastChildFlowPauseSync(isPausedVal) {
+            var msg = { ts: Date.now(), src: childTabId, type: 'flowPauseChanged', flowId: selfFlowId, paused: Boolean(isPausedVal) };
+            try { if (childSyncChannel) childSyncChannel.postMessage(msg); } catch (eBc) {}
+            try { localStorage.setItem(childSyncKey, JSON.stringify(msg)); } catch (eLs) {}
+        }
+
+        function applyChildFlowPausedUi(isNowPaused, optActiveSched) {
+            var curBtn = document.getElementById('childFlowStatusToggleBtn');
+            if (!curBtn) return;
+            curBtn.setAttribute('data-paused', String(isNowPaused));
+            curBtn.classList.toggle('is-paused', isNowPaused);
+            curBtn.classList.toggle('is-active', !isNowPaused);
+            var ttl = isNowPaused ? 'Paused - click to Resume' : 'Active - click to Pause';
+            curBtn.setAttribute('title', ttl);
+            curBtn.setAttribute('aria-label', ttl);
+            var ic = document.getElementById('childFlowStatusToggleIcon');
+            if (ic) {
+                ic.className = 'fa-regular ' + (isNowPaused ? 'fa-pause' : 'fa-play');
+            }
+            var hl = document.getElementById('childFlowStatusHeadline');
+            if (hl) {
+                hl.textContent = isNowPaused ? 'Paused' : 'Active';
+            }
+            if (optActiveSched !== undefined && optActiveSched !== null) {
+                curBtn.setAttribute('data-active-sched', optActiveSched);
+            }
+            var schedEl = document.getElementById('childFlowAttrSchedules');
+            if (schedEl) {
+                schedEl.textContent = isNowPaused
+                    ? (curBtn.getAttribute('data-paused-sched') || 'None')
+                    : (curBtn.getAttribute('data-active-sched') || 'None');
+            }
+            var fName = curBtn.getAttribute('data-flow-name') || '';
+            var foundAnyBadge = false;
+            document.querySelectorAll('.text-hubitat-danger').forEach(function(badgeEl) {
+                var txt = (badgeEl.textContent || '').trim();
+                if (txt === '(Paused)') {
+                    foundAnyBadge = true;
+                    badgeEl.style.display = isNowPaused ? '' : 'none';
+                }
+            });
+            if (isNowPaused && !foundAnyBadge && fName) {
+                document.querySelectorAll('h1, h2, h3, h4, .p-breadcrumb-item-label, .app-header-title, .text-xl, .font-bold').forEach(function(hEl) {
+                    if (hEl.closest('.reliability-center')) return;
+                    if (hEl.children && hEl.children.length > 0 && !hEl.querySelector('.text-hubitat-danger')) {
+                        var hasBlockChild = Array.prototype.some.call(hEl.children, function(ch) { return ch.tagName !== 'SPAN'; });
+                        if (hasBlockChild) return;
+                    }
+                    var rawT = (hEl.textContent || '').trim();
+                    if (rawT === fName) {
+                        var sp = document.createElement('span');
+                        sp.className = 'text-hubitat-danger';
+                        sp.textContent = ' (Paused)';
+                        hEl.appendChild(sp);
+                    }
+                });
+            }
+            var curIframe = document.getElementById('rcChildFlowIframe');
+            if (curIframe && curIframe.contentWindow) {
+                try { curIframe.contentWindow.postMessage({ type: 'hfbRefreshStatus' }, '*'); } catch (e3) {}
+            }
+        }
+
+        function pollChildFlowStatusFromServer() {
+            var curBtn = document.getElementById('childFlowStatusToggleBtn');
+            if (!curBtn) {
+                if (window._rcChildFlowPollTimer) {
+                    clearInterval(window._rcChildFlowPollTimer);
+                    window._rcChildFlowPollTimer = null;
+                }
+                return;
+            }
+            if (!childStatusApiUrl || document.hidden) return;
+            fetch(childStatusApiUrl, { cache: 'no-store' })
+                .then(function(r) { return r.ok ? r.json() : null; })
+                .then(function(st) {
+                    var liveBtn = document.getElementById('childFlowStatusToggleBtn');
+                    if (!st || st.success !== true || !liveBtn) return;
+                    var curPaused = liveBtn.getAttribute('data-paused') === 'true';
+                    var srvPaused = Boolean(st.paused);
+                    if (curPaused !== srvPaused) {
+                        applyChildFlowPausedUi(srvPaused);
+                    }
+                    var verEl = document.getElementById('childFlowAttrVersion');
+                    if (verEl && st.flowVersion != null) {
+                        var prevVer = Number(verEl.getAttribute('data-version') || 1);
+                        var nextVer = Number(st.flowVersion || 1);
+                        if (nextVer >= 1 && nextVer !== prevVer) {
+                            verEl.setAttribute('data-version', String(nextVer));
+                            verEl.textContent = 'v' + nextVer;
+                            var curIf = document.getElementById('rcChildFlowIframe');
+                            if (curIf && curIf.src) {
+                                curIf.src = curIf.src.replace(/([?&]_v=)[0-9]+/, '$1' + nextVer) + (curIf.src.indexOf('_v=') === -1 ? '&_v=' + nextVer : '');
+                            }
+                        }
+                    }
+                })
+                .catch(function() {});
+        }
+
+        function handleChildIncomingPauseSync(msg) {
+            if (!msg || msg.src === childTabId || msg.type !== 'flowPauseChanged') return;
+            if (msg.allPaused !== undefined && msg.allPaused !== null) {
+                applyChildFlowPausedUi(Boolean(msg.allPaused));
+                pollChildFlowStatusFromServer();
+            } else if (Number(msg.flowId) === selfFlowId) {
+                applyChildFlowPausedUi(Boolean(msg.paused));
+                pollChildFlowStatusFromServer();
+            }
+        }
+
+        if (childSyncChannel) {
+            childSyncChannel.onmessage = function(ev) { if (ev && ev.data) handleChildIncomingPauseSync(ev.data); };
+        }
+        if (window._rcChildFlowStorageHandler) window.removeEventListener('storage', window._rcChildFlowStorageHandler);
+        window._rcChildFlowStorageHandler = function(ev) {
+            if (ev && ev.key === childSyncKey && ev.newValue) {
+                try { handleChildIncomingPauseSync(JSON.parse(ev.newValue)); } catch (eP) {}
+            }
+        };
+        window.addEventListener('storage', window._rcChildFlowStorageHandler);
+
+        if (window._rcChildFlowFocusHandler) window.removeEventListener('focus', window._rcChildFlowFocusHandler);
+        window._rcChildFlowFocusHandler = pollChildFlowStatusFromServer;
+        window.addEventListener('focus', window._rcChildFlowFocusHandler);
+
+        if (window._rcChildFlowVisHandler) document.removeEventListener('visibilitychange', window._rcChildFlowVisHandler);
+        window._rcChildFlowVisHandler = function() {
+            if (!document.hidden) pollChildFlowStatusFromServer();
+        };
+        document.addEventListener('visibilitychange', window._rcChildFlowVisHandler);
+
+        if (window._rcChildFlowPollTimer) clearInterval(window._rcChildFlowPollTimer);
+        window._rcChildFlowPollTimer = setInterval(pollChildFlowStatusFromServer, 6000);
+
+        if (statusBtn) {
+            statusBtn.addEventListener('click', function(ev) {
+                ev.preventDefault();
+                var pUrl = statusBtn.getAttribute('data-pause-url') || '';
+                var fId = Number(statusBtn.getAttribute('data-flow-id') || 0);
+                if (!pUrl || !fId) return;
+                var curPaused = statusBtn.getAttribute('data-paused') === 'true';
+                var nextPaused = !curPaused;
+                statusBtn.disabled = true;
+                fetch(pUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ flowId: fId, paused: nextPaused })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(res) {
+                    if (!res || res.success !== true) return;
+                    var isNowPaused = Boolean(res.paused);
+                    applyChildFlowPausedUi(isNowPaused);
+                    broadcastChildFlowPauseSync(isNowPaused);
+                })
+                .finally(function() {
+                    statusBtn.disabled = false;
+                });
+            });
+        }
+
+        if (iframe) {
+            var baseUrl = iframe.getAttribute('data-embed-url') || '';
+            if (baseUrl && baseUrl !== '#') {
+                iframe.src = baseUrl + '&theme=' + encodeURIComponent(initialTheme);
+            }
+            var initElemCnt = Number(iframe.getAttribute('data-elem-count') || 0);
+            var latestEmbedBounds = null;
+            function getCumulativeScrollTop(el) {
+                var sum = window.pageYOffset || document.documentElement.scrollTop || 0;
+                var cur = el ? el.parentElement : null;
+                while (cur && cur !== document.documentElement) {
+                    if (cur.scrollTop) sum += cur.scrollTop;
+                    cur = cur.parentElement;
+                }
+                return sum;
+            }
+            function computeFillBottomHeight() {
+                var cardEl = document.getElementById('childFlowDiagramCard');
+                var iframeRect = iframe.getBoundingClientRect();
+                var unscrolledTop = Math.max(120, iframeRect.top + getCumulativeScrollTop(iframe));
+                var cardBottomPad = cardEl ? Math.max(18, Math.ceil(cardEl.getBoundingClientRect().bottom - iframeRect.bottom)) : 22;
+                return Math.min(1100, Math.max(440, Math.floor(window.innerHeight - unscrolledTop - cardBottomPad - 12)));
+            }
+            function applyDiagramIframeHeight(bounds) {
+                if (!document.getElementById('rcChildFlowIframe')) return;
+                var rawH = bounds ? Number(bounds.height || 0) : 0;
+                var rawW = bounds ? Number(bounds.width || 0) : 0;
+                var nCnt = bounds && bounds.nodeCount != null ? Number(bounds.nodeCount) : initElemCnt;
+                var elemCnt = Math.max(initElemCnt, nCnt);
+                var fillBottomH = computeFillBottomHeight();
+                var manyElements = (elemCnt >= 4) || (rawW > 760) || (rawH + 84 > 440);
+                var desired;
+                if (manyElements) {
+                    desired = fillBottomH;
+                } else if (rawH > 0) {
+                    desired = Math.min(fillBottomH, Math.max(360, Math.ceil(rawH + 84)));
+                } else {
+                    desired = Math.min(fillBottomH, 420);
+                }
+                iframe.style.minHeight = '';
+                iframe.style.height = desired + 'px';
+            }
+            if (initElemCnt >= 4) {
+                applyDiagramIframeHeight(null);
+            }
+            if (window._rcChildFlowMsgHandler) window.removeEventListener('message', window._rcChildFlowMsgHandler);
+            window._rcChildFlowMsgHandler = function(ev) {
+                var d = ev && ev.data;
+                if (!d || d.type !== 'hfbEmbedBounds') return;
+                latestEmbedBounds = d;
+                applyDiagramIframeHeight(d);
+            };
+            window.addEventListener('message', window._rcChildFlowMsgHandler);
+
+            if (window._rcChildFlowResizeHandler) window.removeEventListener('resize', window._rcChildFlowResizeHandler);
+            window._rcChildFlowResizeHandler = function() {
+                if (latestEmbedBounds || initElemCnt >= 4) applyDiagramIframeHeight(latestEmbedBounds);
+            };
+            window.addEventListener('resize', window._rcChildFlowResizeHandler);
+        }
+    '''
 }
