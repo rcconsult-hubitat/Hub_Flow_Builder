@@ -17,8 +17,8 @@ String getSharedBootstrapHeadLinks() {
 String getSharedCssBlock() {
     return getCachedStaticString("sharedCssBlock") {
         '''
-        :root, [data-theme="light"], [data-hubitat-theme="light"] { --bg-primary: var(--surface-card, #ffffff); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #ffffff)); --text-primary: var(--text-color, #212529); --text-secondary: var(--text-color-secondary, #6c757d); --border-color: var(--surface-border, #dee2e6); }
-        [data-theme="dark"], [data-hubitat-theme="dark"] { --bg-primary: var(--surface-card, #1e1e24); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #1e1e24)); --text-primary: var(--text-color, #dedede); --text-secondary: var(--text-color-secondary, #9ca3af); --border-color: var(--surface-border, #383842); }
+        :root, [data-theme="light"], [data-hubitat-theme="light"] { --bg-primary: var(--surface-card, #ffffff); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #ffffff)); --text-primary: var(--text-color, #212529); --text-secondary: var(--text-color-secondary, #6c757d); --border-color: var(--surface-border, #dee2e6); --th-sticky-bg: #f8f9fa; --th-sticky-hover-bg: #eef0f4; --th-sticky-sorted-bg: color-mix(in srgb, var(--primary-color, #3f51b5) 12%, #ffffff); }
+        [data-theme="dark"], [data-hubitat-theme="dark"] { --bg-primary: var(--surface-card, #1e1e24); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #1e1e24)); --text-primary: var(--text-color, #dedede); --text-secondary: var(--text-color-secondary, #9ca3af); --border-color: var(--surface-border, #383842); --th-sticky-bg: #26262e; --th-sticky-hover-bg: #2f2f3a; --th-sticky-sorted-bg: color-mix(in srgb, var(--primary-color, #818cf8) 20%, #1e1e24); }
         .mdl-card { min-height: unset !important; height: auto !important; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; overflow: visible !important; }
         .mdl-card__supporting-text, .mdl-grid:not(.rc-config-section-card) { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
         .page-content, .content, .mdl-layout__content { padding-top: 0 !important; margin-top: 0 !important; }
@@ -27,7 +27,7 @@ String getSharedCssBlock() {
         .native-config-hidden, a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), button[name*="toConfigPage"], button[name*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), input[name*="toConfigPage"], .mdl-cell:has(a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn)):not(:has(#dataCollectionProxyCard)), .mdl-cell:has([name*="toConfigPage"]):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(input[name*="devicePoolConfiguredFlag"]):not(:has(#dataCollectionProxyCard)), .mdl-card:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)) { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
         div.capability, .mdl-cell.capability { position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important; }
         a.p-button, a.p-button:hover, a.p-button:visited, .mdl-card a.p-button, .mdl-card a.p-button:hover, .mdl-card a.p-button:visited { text-decoration: none !important; }
-        html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:hover, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:focus, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:active, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:visited, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button .p-button-icon { color: var(--hubitat-control-text, var(--text-color, var(--text-primary, #363636))) !important; }
+        html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:hover, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:focus, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:active, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:visited, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button .p-button-icon { color: var(--hubitat-control-text, var(--text-color, var(--text-primary, #363636))) !important; }
         .p-inputtext, .p-dropdown-label, .p-dropdown-item, .p-button, .p-component { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; }
         input.p-inputtext { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; }
         .p-dropdown { cursor: pointer; user-select: none; display: inline-flex; align-items: center; position: relative; }
@@ -50,7 +50,10 @@ String getSharedCssBlock() {
         .rc-help-portal { position: fixed; z-index: 2147483000; background-color: var(--surface-overlay-fb, var(--surface-card, #ffffff)); color: var(--text-color, var(--text-primary, #212529)); border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.375rem); padding: 0.75rem 0.95rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 400; line-height: 1.45; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.16); display: none; text-align: left; white-space: normal; pointer-events: auto; max-height: calc(100vh - 24px); overflow-y: auto; }
         [data-theme="dark"] .rc-help-portal, [data-hubitat-theme="dark"] .rc-help-portal, [data-theme="dark"] .rc-help-popup, [data-hubitat-theme="dark"] .rc-help-popup { box-shadow: 0 4px 18px 0 rgba(0, 0, 0, 0.42); }
         .rc-help-portal code, .rc-help-popup code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8em; padding: 0.08rem 0.34rem; border-radius: var(--border-radius, 0.25rem); background: var(--surface-ground, rgba(128, 128, 128, 0.14)); border: 1px solid var(--surface-border, rgba(128, 128, 128, 0.22)); }
-        .mdl-cell:has(.rc-hub-topbar) { position: relative !important; z-index: 40; }
+        .rc-hub-topbar, .rc-hub-topbar-actions, .rc-hub-topbar .home-page-icon-button, #topGearConfigBtn, .rc-topbar-help-trigger { position: relative !important; z-index: 500 !important; pointer-events: auto !important; scroll-margin-top: 76px; }
+        .rc-hub-topbar .home-page-icon-button > .p-button-icon, .rc-hub-topbar .home-page-icon-button > .p-button-label { pointer-events: none; }
+        .reliability-center:has(.rc-hub-topbar), .mdl-cell:has(.rc-hub-topbar), form :is(div, section):has(> .reliability-center > .rc-hub-topbar) { position: relative !important; z-index: 500 !important; pointer-events: auto !important; }
+        body .p-toast:empty, body .p-toast:not(:has(.p-toast-message)) { pointer-events: none !important; }
         .mdl-cell:has(.rc-help-trigger:hover), .mdl-cell:has(.rc-help-trigger:focus-within), .mdl-cell:has(.rc-help-open), .p-card:has(.rc-help-trigger:hover), .p-card:has(.rc-help-open), details.hubitat-accordion:has(.rc-help-trigger:hover), details.hubitat-accordion:has(.rc-help-open) { position: relative !important; z-index: 99990 !important; }
         details.hubitat-accordion { overflow: visible; }
         details.hubitat-accordion > summary { cursor: pointer; padding: 1.25rem; user-select: none; outline: none; display: flex; justify-content: space-between; align-items: center; list-style: none !important; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
@@ -77,8 +80,6 @@ String getSharedCssBlock() {
         [data-theme="dark"] .rc-app-enable-btn.is-disabled, [data-hubitat-theme="dark"] .rc-app-enable-btn.is-disabled { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171); border-color: color-mix(in srgb, var(--red-400, #f87171) 36%, transparent); }
         [data-theme="dark"] .rc-app-enable-btn.is-disabled:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-app-enable-btn.is-disabled:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-400, #f87171) 30%, transparent); border-color: color-mix(in srgb, var(--red-400, #f87171) 65%, transparent); transform: scale(1.04); }
         .rc-app-enable-btn:disabled { opacity: 0.6; cursor: wait; }
-        .rc-sensor-picker-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 0.85rem; margin-bottom: 0.75rem; border-radius: var(--border-radius, 0.5rem); border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128,128,128,0.06)); }
-        .rc-sensor-picker-summary { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-color, var(--text-primary)); }
         .rc-sensor-picker-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
         .rc-sensor-badge { font-size: 0.75rem; font-weight: 600; padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, transparent); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; }
         .rc-sensor-badge.is-active { background: var(--highlight-bg, rgba(63, 81, 181, 0.14)); color: var(--highlight-text-color, var(--primary-color, #3f51b5)); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 38%, transparent); }
@@ -96,13 +97,21 @@ String getSharedCssBlock() {
         .rc-pv-ms-item:hover .rc-pv-ms-only { opacity: 1; }
         .rc-pv-ms-only:hover { color: var(--primary-color, #3f51b5); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 50%, transparent); }
         .rc-import-section-hdr { padding: 0.65rem 0.95rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128,128,128,0.05)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
-        .rc-import-table-scroll { width: 100%; overflow-x: auto; }
-        .rc-import-candidates-scroll { max-height: min(440px, 52vh); overflow-y: auto; overflow-x: auto; scrollbar-gutter: stable; }
+        .rc-import-candidates-card { overflow: hidden; margin-bottom: 0 !important; }
+        .rc-import-candidates-title { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); }
+        details.rc-import-sub-accordion { overflow: hidden; margin-bottom: 0 !important; }
+        details.rc-import-sub-accordion > summary { padding: 0.72rem 0.95rem; font-size: 0.92rem; font-weight: 600; background: var(--surface-ground, rgba(128,128,128,0.05)); }
+        details.rc-import-sub-accordion[open] > summary { padding-bottom: 0.72rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); }
+        .rc-import-remark-text { font-size: 0.8125rem; line-height: 1.38; color: var(--text-color-secondary, var(--text-secondary)); border-bottom: 1px dashed color-mix(in srgb, var(--text-color-secondary, #888888) 45%, transparent); padding-bottom: 1px; }
+        .rc-import-remark-text:hover, .rc-import-remark-text:focus-visible { color: var(--text-color, var(--text-primary)); border-bottom-color: var(--primary-color, #3f51b5); outline: none; }
+        .rc-import-table-scroll { width: 100%; max-height: 520px; overflow-y: auto; overflow-x: auto; }
+        .rc-import-candidates-scroll { width: 100%; max-height: 520px; overflow-y: auto; overflow-x: auto; }
         .rc-import-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
-        .rc-import-table th { position: sticky; top: 0; z-index: 3; background: var(--surface-ground, var(--surface-section, #f8f9fa)); color: var(--text-color, var(--text-primary)); font-size: 0.875rem; font-weight: 600; text-transform: none; letter-spacing: normal; padding: 0.62rem 0.85rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .rc-import-table th { position: sticky; top: 0; z-index: 6; background: var(--th-sticky-bg) !important; background-color: var(--th-sticky-bg) !important; color: var(--text-color, var(--text-primary)); font-size: 0.875rem; font-weight: 600; text-transform: none; letter-spacing: normal; padding: 0.62rem 0.85rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .rc-import-table th.rc-sortable-th { cursor: pointer; user-select: none; transition: background-color 0.12s ease, color 0.12s ease; }
-        .rc-import-table th.rc-sortable-th:hover { background: var(--surface-hover, rgba(128,128,128,0.1)); color: var(--text-color, var(--text-primary)); }
-        .rc-import-table th.rc-sortable-th.is-sorted { background: var(--highlight-bg, rgba(63, 81, 181, 0.1)); color: var(--highlight-text-color, var(--primary-color, #3f51b5)); }
+        .rc-import-table th.rc-sortable-th:hover { background: var(--th-sticky-hover-bg) !important; background-color: var(--th-sticky-hover-bg) !important; color: var(--text-color, var(--text-primary)); }
+        .rc-import-table th.rc-sortable-th.is-sorted, .rc-import-table th.p-sortable-column.p-highlight { background: var(--th-sticky-sorted-bg) !important; background-color: var(--th-sticky-sorted-bg) !important; color: var(--highlight-text-color, var(--primary-color, #3f51b5)); }
+        .rc-import-table th.rc-sortable-th.is-sorted:hover, .rc-import-table th.p-sortable-column.p-highlight:hover { background: var(--th-sticky-sorted-bg) !important; background-color: var(--th-sticky-sorted-bg) !important; }
         .rc-th-inner { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; vertical-align: middle; }
         .rc-sort-icon { font-size: 0.75rem; opacity: 0.45; flex-shrink: 0; }
         .rc-import-table th.rc-sortable-th.is-sorted .rc-sort-icon { opacity: 1; }
@@ -123,7 +132,6 @@ String getSharedCssBlock() {
         .rc-import-cand-row:hover:not(.is-disabled) { background: var(--surface-hover, rgba(128, 128, 128, 0.08)); }
         .rc-import-cand-row.is-selected { background: var(--highlight-bg, rgba(63, 81, 181, 0.1)); }
         .rc-import-cand-row.is-disabled { opacity: 0.62; cursor: default; background: var(--surface-ground, rgba(128, 128, 128, 0.04)); }
-        #importDetailSection .rc-sensor-picker-toolbar { flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0.85rem; margin-bottom: 0.75rem; border-radius: var(--border-radius, 0.5rem); }
         #importDetailSection .rc-sensor-picker-toolbar-actions { flex-wrap: wrap; gap: 0.5rem; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
         #importDetailSection .rc-device-search-wrap { min-width: 140px; max-width: 240px; flex: 0 1 220px; }
         @media (max-width: 1120px) { #importDetailSection .rc-device-search-wrap { max-width: 100%; flex: 1 1 200px; } }
@@ -133,7 +141,6 @@ String getSharedCssBlock() {
         input.p-inputtext.rc-device-search-input, .rc-device-search-input { padding: 0.35rem 1.9rem 0.35rem 2.25rem !important; font-size: 0.875rem !important; height: 2.2rem !important; min-height: 2.2rem !important; width: 100% !important; box-sizing: border-box !important; border-radius: 1.5rem !important; }
         .rc-device-search-clear { position: absolute; right: 0.5rem; background: transparent !important; border: none !important; color: var(--text-color-secondary, var(--text-secondary)); cursor: pointer; padding: 0.2rem; display: none; align-items: center; justify-content: center; line-height: 1; font-size: 0.82rem; }
         .rc-device-search-clear:hover { color: var(--text-color, var(--text-primary)); }
-        .rc-device-no-match { padding: 0.85rem; text-align: center; font-size: 0.875rem; color: var(--text-color-secondary, var(--text-secondary)); border: 1px solid var(--surface-border, var(--border-color)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.06)); }
         .rc-import-badge-hover { cursor: help; }
         .rc-import-doc-link { color: var(--primary-color, #3f51b5); text-decoration: none; font-size: 0.84rem; font-weight: 500; line-height: 1.35; display: inline-flex; align-items: center; gap: 0.28rem; }
         .rc-import-doc-link:hover { text-decoration: underline; }
@@ -238,7 +245,7 @@ String getSharedJsPrelude() {
             var src = trig.querySelector ? trig.querySelector('.rc-help-popup') : null;
             var sz = trig.getAttribute('data-help-width') || (src ? src.getAttribute('data-help-width') : '') || '';
             if (sz === 'lg' || trig.classList.contains('rc-topbar-help-trigger') || (src && src.classList.contains('rc-topbar-help-popup'))) return 460;
-            if (sz === 'md' || trig.hasAttribute('data-hover-html') || (src && src.classList.contains('rc-smoothing-help-popup'))) return 400;
+            if (sz === 'md' || trig.hasAttribute('data-hover-html')) return 400;
             return 340;
         }
         function positionPortal(trig) {
@@ -427,7 +434,7 @@ String getSharedJsPrelude() {
             if (sel.multiple) return;
             if (sel.closest && sel.closest('.capability')) return;
             if (sel._pvDropdown) { if (sel._pvSync) sel._pvSync(); return; }
-            var isCompact = Boolean((sel.closest && sel.closest('.rc-export-date-range')) || sel.classList.contains('rc-pv-select-compact'));
+            var isCompact = sel.classList.contains('rc-pv-select-compact');
             var dd = document.createElement('div');
             dd.className = 'p-dropdown p-component p-inputwrapper p-inputwrapper-filled border-round-3xl ' + (isCompact ? 'rc-pv-dropdown-compact' : 'w-full');
             dd.setAttribute('data-pc-name', 'dropdown');
@@ -1033,7 +1040,7 @@ String renderAppHeaderOverview(Boolean includeHeadStyles = true) {
                             <ol class="mt-2 pt-2 pl-4 mb-0 text-sm text-900 line-height-3 border-top-1 surface-border">
                                 <li class="mb-1"><strong>Enable/Disable &amp; Configure:</strong> Click the green/red <strong>bolt icon</strong> on the first card to pause or resume the Automation Engine, or click <strong>Configure</strong> (or the gear icon) to manage backup retention, Visual Flow Canvas live values, and the built-in MCP Server. All hub devices are available automatically.</li>
                                 <li class="mb-1"><strong>Create, Inspect &amp; Execute Steps:</strong> In <strong>Flow Management</strong>, click a Flow title to inspect its read-only diagram, live status, attributes, and execution trace; click <strong>Edit</strong> (or the top-bar diagram icon) to open the Visual Flow Canvas — select any step for <strong>Step actions &rarr; Disable / Execute / Delete</strong>, or use the <strong>Actions</strong> menu for Flow &amp; JSON operations; click any Flow's status circle to toggle Active/Paused, or use <strong>All On</strong> / <strong>All Off</strong>.</li>
-                                <li class="mb-1"><strong>Consolidated Rule Import (32 Sources):</strong> Expand <strong>Import Rules etc.</strong> to see the <strong>Supported Sources Overview</strong> table (Import compatibility with hover details, direct Documentation links, Native vs. Community type, and live Hub Status across all 32 sources), click <strong>Analyze</strong> to scan installed rules live and populate the <strong>Import Candidates</strong> detail table, and import selected rules from any mix of sources in one batch.</li>
+                                <li class="mb-1"><strong>Consolidated Rule Import (32 Sources):</strong> Expand <strong>Import Rules etc.</strong> to automatically scan installed Hubitat rules live, browse <strong>Installed Sources</strong> and <strong>Not Installed Sources</strong> (with direct Documentation links, Native vs. Community type &amp; rule counts, numerical Compatibility scores, and Compatibility remarks with hover details), and import selected rules from <strong>Import Candidates</strong> in one batch.</li>
                                 <li><strong>Backup &amp; Restore:</strong> Expand <strong>File Management</strong> (or click the top-bar folder icon) to export/import portable JSON flow bundles or manage daily GZIP backups in Hubitat File Manager.</li>
                             </ol>
                         </span>
@@ -1323,7 +1330,7 @@ String getMainPageCoreJs() {
   }
   syncThemeAuto();
 
-  ['importAccordion', 'mgmtAccordion'].forEach(function(id) {
+  ['importAccordion', 'importNotInstalledSourcesAccordion', 'mgmtAccordion'].forEach(function(id) {
       var el = document.getElementById(id);
       if (!el) return;
       el.open = false;
@@ -1360,14 +1367,33 @@ String getMainPageCoreJs() {
 
   function openConfigPage(e) {
       if (e) { e.preventDefault(); e.stopPropagation(); }
+      if (window.hideRcHelpPortal) window.hideRcHelpPortal();
       var t = findNativeConfigHref();
-      if (t) t.click();
-      else window.location.href = window.location.pathname + '?page=configPage';
+      if (t) {
+          if (typeof t.click === 'function') t.click();
+          else t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+          return;
+      }
+      var basePath = window.location.pathname.replace(/[/]+$/, '');
+      window.location.href = (basePath.indexOf('/mainPage') !== -1 ? basePath : (basePath + '/mainPage')) + '/configPage';
   }
   var openCfgBtn = document.getElementById('openConfigPageBtn');
   if (openCfgBtn) openCfgBtn.addEventListener('click', openConfigPage);
   var gearBtn = document.getElementById('topGearConfigBtn');
   if (gearBtn) gearBtn.addEventListener('click', openConfigPage);
+  if (window._rcMainCfgClickHandler) document.removeEventListener('click', window._rcMainCfgClickHandler, true);
+  window._rcMainCfgClickHandler = function(ev) {
+      var btn = ev && ev.target && ev.target.closest ? ev.target.closest('#topGearConfigBtn, #openConfigPageBtn') : null;
+      if (btn) openConfigPage(ev);
+  };
+  document.addEventListener('click', window._rcMainCfgClickHandler, true);
+  if (window._rcMainCfgKeyHandler) document.removeEventListener('keydown', window._rcMainCfgKeyHandler, true);
+  window._rcMainCfgKeyHandler = function(ev) {
+      if (!ev || ev.key !== 'Enter') return;
+      var btn = ev.target && ev.target.closest ? ev.target.closest('#topGearConfigBtn, #openConfigPageBtn') : null;
+      if (btn) openConfigPage(ev);
+  };
+  document.addEventListener('keydown', window._rcMainCfgKeyHandler, true);
 
   var appEnableBtn = document.getElementById('appEnableToggleBtn');
   if (appEnableBtn && urls.toggleEnabled) {
@@ -1495,17 +1521,28 @@ String getMainPageCoreJs() {
           try { handleMainIncomingPauseSync(JSON.parse(ev.newValue)); } catch (eP) {}
       }
   });
-  window.addEventListener('focus', function() {
-      refreshFlowsListFromServer();
-  });
-  document.addEventListener('visibilitychange', function() {
-      if (!document.hidden) refreshFlowsListFromServer();
-  });
-  setInterval(function() {
+  if (window._rcFlowsFocusHandler) window.removeEventListener('focus', window._rcFlowsFocusHandler);
+  window._rcFlowsFocusHandler = function() {
+      if (document.getElementById('subAppListContainer')) refreshFlowsListFromServer();
+  };
+  window.addEventListener('focus', window._rcFlowsFocusHandler);
+  if (window._rcFlowsVisHandler) document.removeEventListener('visibilitychange', window._rcFlowsVisHandler);
+  window._rcFlowsVisHandler = function() {
+      if (!document.hidden && document.getElementById('subAppListContainer')) refreshFlowsListFromServer();
+  };
+  document.addEventListener('visibilitychange', window._rcFlowsVisHandler);
+  if (window._rcFlowsPollTimer) clearInterval(window._rcFlowsPollTimer);
+  window._rcFlowsPollTimer = setInterval(function() {
+      if (!document.getElementById('subAppListContainer')) {
+          clearInterval(window._rcFlowsPollTimer);
+          window._rcFlowsPollTimer = null;
+          return;
+      }
       if (!document.hidden) refreshFlowsListFromServer();
   }, 8000);
 
   function refreshFlowsListFromServer() {
+      if (!document.getElementById('subAppListContainer')) return Promise.resolve(null);
       if (!urls.list || urls.list.indexOf('access_token=&') !== -1 || /[?]access_token=$/.test(urls.list)) {
           flowsLoaded = true;
           renderFlowsList();
@@ -1801,6 +1838,7 @@ String getMainPageCoreJs() {
           allOffBtn.classList.toggle('p-disabled', disOff);
           allOffBtn.title = activeCnt > 0 ? ('Pause all ' + activeCnt + ' active Flow' + (activeCnt === 1 ? '' : 's')) : 'All Flows are already paused';
       }
+      if (!box) return;
       if (list.length === 0) {
           box.innerHTML = '<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows created yet. Enter a name below and click Save to create one.</div>';
           return;
@@ -1916,7 +1954,7 @@ String getMainPageCoreJs() {
                       .then(function(d) {
                           if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
                           renderFlowsList();
-                          if (typeof refreshAllImportSourcesSummary === 'function') refreshAllImportSourcesSummary();
+                          if (typeof window.invalidateImportAnalysisCache === 'function') window.invalidateImportAnalysisCache();
                       });
               });
           };
@@ -1986,7 +2024,7 @@ String getMainPageCoreJs() {
                           }
                           if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
                           renderFlowsList();
-                          if (typeof refreshAllImportSourcesSummary === 'function') refreshAllImportSourcesSummary();
+                          if (typeof window.invalidateImportAnalysisCache === 'function') window.invalidateImportAnalysisCache();
                           showNoticeModal('Import Complete', 'Imported <strong>' + (d.importedCnt || 0) + '</strong> Flow(s).', false);
                       });
               } catch (err) {

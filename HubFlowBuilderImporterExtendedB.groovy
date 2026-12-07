@@ -112,9 +112,36 @@ Map translateRoomLightingStatusToFlow(Map statusData) {
     List<Map> actTrigs = []
     List<Long> motionAct = devIdsMap["motionSensors"] ?: devIdsMap["actMotion"] ?: devIdsMap["motion"] ?: []
     List<Long> contactAct = devIdsMap["contactSensors"] ?: devIdsMap["actContact"] ?: devIdsMap["contact"] ?: []
-    List<Long> switchAct = devIdsMap["switchesOn"] ?: devIdsMap["actSwitch"] ?: devIdsMap["activatorDevice"] ?: devIdsMap["actDev"] ?: []
+    List<Long> switchAct = new ArrayList<Long>(devIdsMap["switchesOn"] ?: devIdsMap["actSwitch"] ?: devIdsMap["activatorDevice"] ?: devIdsMap["actDev"] ?: [])
     List<Long> btnAct = devIdsMap["actButton"] ?: devIdsMap["buttonPush"] ?: devIdsMap["button"] ?: []
     List<Long> presAct = devIdsMap["actPresence"] ?: devIdsMap["presence"] ?: []
+
+    Long rlChildActId = extcExtractChildDeviceId(statusData, devLabels)
+    if (rlChildActId != null && devLabels.containsKey(rlChildActId) && !switchAct.contains(rlChildActId)) {
+        switchAct << rlChildActId
+    }
+    String configuredActName = (valMap.actName ?: valMap.activatorName ?: "").toString().trim()
+    Boolean wantsActivator = !configuredActName.isEmpty() || brParseBool(valMap.createActivator ?: valMap.useActivator, false)
+    if (switchAct.isEmpty() && wantsActivator) {
+        String lookupNm = configuredActName ?: "${cleanName} Activator"
+        try {
+            getAuthorizedDeviceMap().each { Long dId, def d ->
+                String dn = (d?.displayName ?: d?.label ?: d?.name ?: "").toString().trim()
+                if (switchAct.isEmpty() && !roomDevs.contains(dId) && dn.equalsIgnoreCase(lookupNm)) {
+                    switchAct << dId
+                    devLabels[dId] = dn
+                }
+            }
+        } catch (Exception ignored) {}
+        if (switchAct.isEmpty() && statusData?._allowCreateVirtual == true) {
+            def virtRl = ensureImportedVirtualDevice("Virtual Switch", "roomlight_${sourceAppId}", lookupNm)
+            if (virtRl != null && virtRl.id != null) {
+                Long vid = virtRl.id as Long
+                switchAct << vid
+                devLabels[vid] = (virtRl.displayName ?: virtRl.label ?: lookupNm).toString()
+            }
+        }
+    }
 
     if (!motionAct.isEmpty()) actTrigs << [id: nextId("trig"), kind: "trigger", type: "motion", label: "Motion Active: ${brSummarizeDevs(motionAct, devLabels)}", config: [deviceIds: motionAct, event: "active", matchMode: "any", staysSeconds: 0]]
     if (!contactAct.isEmpty()) actTrigs << [id: nextId("trig"), kind: "trigger", type: "contact", label: "Contact Open: ${brSummarizeDevs(contactAct, devLabels)}", config: [deviceIds: contactAct, event: "open", matchMode: "any", staysSeconds: 0]]
@@ -131,6 +158,9 @@ Map translateRoomLightingStatusToFlow(Map statusData) {
     if (brParseBool(valMap.actSunset, false)) actTrigs << [id: nextId("trig"), kind: "trigger", type: "sunriseSunset", label: "At Sunset", config: [anchor: "sunset", offsetMinutes: brParseInt(valMap.actSunsetOffset, 0)]]
     if (brParseBool(valMap.actSunrise, false)) actTrigs << [id: nextId("trig"), kind: "trigger", type: "sunriseSunset", label: "At Sunrise", config: [anchor: "sunrise", offsetMinutes: brParseInt(valMap.actSunriseOffset, 0)]]
 
+    if (actTrigs.isEmpty() && wantsActivator) {
+        actTrigs << [id: nextId("trig"), kind: "trigger", type: "systemStart", label: "Activator Preview (${configuredActName ?: cleanName})", disabled: true, config: [:]]
+    }
     if (actTrigs.isEmpty()) {
         return [success: false, sourceAppId: sourceAppId, name: cleanName, error: "Room Lighting '${cleanName}' (#${sourceAppId}) has no Means to Activate configured."]
     }
@@ -275,18 +305,33 @@ Map translateRuleMachineLegacyStatusToFlow(Map statusData) {
 
     // Normalize legacy RM 4.x / 3.x action method names into RM 5.1 canonical method names
     Map<String, String> legacyMethodAliases = [
-        "ifThenAct"     : "getIfThen",
-        "elseIfAct"     : "getElseIf",
-        "elseAct"       : "getElse",
-        "endIfAct"      : "getEndIf",
-        "repeatActs"    : "getRepeatActs",
-        "endRepAct"     : "getEndRep",
-        "stopRepeatActs": "getStopRepeat",
-        "delayActs"     : "getDelayedActs",
-        "waitEvents"    : "getWaitEvents",
-        "waitConds"     : "getWaitCond",
-        "runRuleAct"    : "getRunActions",
-        "exitRuleAct"   : "getExitRule"
+        "ifThenAct"      : "getIfThen",
+        "elseIfAct"      : "getElseIf",
+        "elseAct"        : "getElse",
+        "endIfAct"       : "getEndIf",
+        "repeatActs"     : "getRepeatActs",
+        "endRepAct"      : "getEndRep",
+        "stopRepeatActs" : "getStopRepeat",
+        "delayActs"      : "getDelayedActs",
+        "waitEvents"     : "getWaitEvents",
+        "waitConds"      : "getWaitCond",
+        "runRuleAct"     : "getRunActions",
+        "pauseRuleAct"   : "getPauseRules",
+        "resumeRuleAct"  : "getResumeRules",
+        "cancelRuleAct"  : "getCancelRules",
+        "exitRuleAct"    : "getExitRule",
+        "pingAct"        : "getPing",
+        "adjustCTAct"    : "getAdjustCT",
+        "setColorTempAct": "getSetColorTemp",
+        "fadeDimmerAct"  : "getFadeDimmer",
+        "adjustDimmerAct": "getAdjustDimmer",
+        "captureAct"     : "getCapture",
+        "restoreAct"     : "getRestore",
+        "customAct"      : "getCustomAction",
+        "setVarAct"      : "getSetVariable",
+        "setPBAct"       : "getSetPrivateBoolean",
+        "httpAct"        : "getHttpRequest",
+        "writeFileAct"   : "getWriteFile"
     ]
 
     if (stMap.actions instanceof Map) {
@@ -423,6 +468,37 @@ Map translateThermostatControllerStatusToFlow(Map statusData) {
 
     if (heatSp == null && coolSp == null) heatSp = 21.0d
 
+    // Detect or auto-create Virtual Thermostat wrapper device on import
+    Long wrapperId = extcExtractChildDeviceId(statusData, devLabels)
+    if (wrapperId != null && (!devLabels.containsKey(wrapperId) || thermDevs.contains(wrapperId))) {
+        wrapperId = null
+    }
+    String wrapperLabel = "${cleanName} Controller"
+    if (wrapperId == null) {
+        try {
+            getAuthorizedDeviceMap().each { Long dId, def d ->
+                String dn = (d?.displayName ?: d?.label ?: d?.name ?: "").toString().trim()
+                if (wrapperId == null && !thermDevs.contains(dId) && (dn.equalsIgnoreCase(wrapperLabel) || dn.equalsIgnoreCase(cleanName))) {
+                    wrapperId = dId
+                    devLabels[dId] = dn
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+    if (wrapperId == null && statusData?._allowCreateVirtual == true) {
+        def virtTherm = ensureImportedVirtualDevice("Virtual Thermostat", "tstatctrl_${sourceAppId}", wrapperLabel)
+        if (virtTherm != null && virtTherm.id != null) {
+            wrapperId = virtTherm.id as Long
+            devLabels[wrapperId] = (virtTherm.displayName ?: virtTherm.label ?: wrapperLabel).toString()
+            try {
+                if (heatSp != null && virtTherm.hasCommand("setHeatingSetpoint")) virtTherm.setHeatingSetpoint(heatSp)
+                if (coolSp != null && virtTherm.hasCommand("setCoolingSetpoint")) virtTherm.setCoolingSetpoint(coolSp)
+                if (tMode && virtTherm.hasCommand("setThermostatMode")) virtTherm.setThermostatMode(tMode)
+                if (fMode && virtTherm.hasCommand("setThermostatFanMode")) virtTherm.setThermostatFanMode(fMode)
+            } catch (Exception ignored) {}
+        }
+    }
+
     String tSensId = nextId("trig")
     String tPerId = nextId("trig")
     String tBootId = nextId("trig")
@@ -437,6 +513,7 @@ Map translateThermostatControllerStatusToFlow(Map statusData) {
         sensorDeviceIds: sensorDevs,
         sensorOffset   : offset
     ]
+    if (wrapperId != null) syncCfg.wrapperDeviceId = wrapperId
     if (heatSp != null) syncCfg.targetHeatingSetpoint = heatSp
     if (coolSp != null) syncCfg.targetCoolingSetpoint = coolSp
     if (tMode) syncCfg.thermostatMode = tMode
@@ -446,6 +523,11 @@ Map translateThermostatControllerStatusToFlow(Map statusData) {
     edges << [from: tSensId, to: syncActId, port: "next"]
     edges << [from: tPerId, to: syncActId, port: "next"]
     edges << [from: tBootId, to: syncActId, port: "next"]
+    if (wrapperId != null) {
+        String tWrapModeId = nextId("trig")
+        nodes << [id: tWrapModeId, kind: "trigger", type: "thermostatMode", label: "Controller Mode Changed: ${devLabels[wrapperId] ?: wrapperLabel}", config: [deviceIds: [wrapperId], event: "changes", matchMode: "any", staysSeconds: 0]]
+        edges << [from: tWrapModeId, to: syncActId, port: "next"]
+    }
 
     Map rest = extractCommonRestrictions(instApp, valMap, devIdsMap)
     List<Map> reqConds = new ArrayList<Map>((List<Map>) rest.conditions)
@@ -511,8 +593,48 @@ Map translateWebCoreStatusToFlow(Map statusData) {
         return out.unique()
     }
 
-    Map pistonObj = (stMap.piston instanceof Map) ? (Map) stMap.piston : [:]
+    Map pistonObj = (stMap.piston instanceof Map) ? new LinkedHashMap((Map) stMap.piston) : [:]
     List rawStmts = (pistonObj.s instanceof List) ? (List) pistonObj.s : ((pistonObj.statements instanceof List) ? (List) pistonObj.statements : [])
+
+    // Decompress Base64 + GZIP binary piston chunks (state.bin / piston.bin / chunk:*) when plain JSON statements are absent
+    if (rawStmts.isEmpty()) {
+        try {
+            StringBuilder b64Buf = new StringBuilder()
+            if (pistonObj.bin) {
+                b64Buf.append(pistonObj.bin.toString().trim())
+            } else if (stMap.bin) {
+                b64Buf.append(stMap.bin.toString().trim())
+            } else {
+                List<String> chunkKeys = stMap.keySet().findAll { it != null && it.toString().startsWith("chunk:") }.collect { it.toString() }.sort { String a, String b ->
+                    brParseInt(a.replace("chunk:", ""), 0) <=> brParseInt(b.replace("chunk:", ""), 0)
+                }
+                chunkKeys.each { String ck ->
+                    if (stMap[ck] != null) b64Buf.append(stMap[ck].toString().trim())
+                }
+            }
+            String rawB64 = b64Buf.toString().replaceAll(/\s+/, "")
+            if (rawB64.length() > 16) {
+                String stdB64 = rawB64.replace('-', '+').replace('_', '/')
+                int rem = stdB64.length() % 4
+                if (rem > 0) stdB64 = stdB64 + ("=" * (4 - rem))
+                byte[] compBytes = stdB64.decodeBase64()
+                byte[] uncompBytes = ((compBytes.length >= 2 && (compBytes[0] & 0xFF) == 0x1F && (compBytes[1] & 0xFF) == 0x8B)
+                    ? gzipDecompress(compBytes)
+                    : compBytes)
+                String jsonTxt = new String(uncompBytes, "UTF-8").trim()
+                if (jsonTxt.startsWith("{")) {
+                    def parsedBin = new JsonSlurper().parseText(jsonTxt)
+                    if (parsedBin instanceof Map) {
+                        Map pm = (Map) parsedBin
+                        List recStmts = (pm.s instanceof List) ? (List) pm.s : ((pm.statements instanceof List) ? (List) pm.statements : ((pm.piston instanceof Map && ((Map) pm.piston).s instanceof List) ? (List) ((Map) pm.piston).s : []))
+                        if (!recStmts.isEmpty()) rawStmts = recStmts
+                    }
+                }
+            }
+        } catch (Exception e) {
+            debugLog("webCoRE state.bin decode skipped: ${e.message}")
+        }
+    }
 
     List<Map> trigNodes = []
     List<Map> topNodes = []
@@ -697,20 +819,35 @@ Map translateZoneMotionControllerStatusToFlow(Map statusData) {
     }
 
     // Resolve target virtual zone device or controlled switches
-    List<Long> outDevs = devIdsMap["zoneDevice"] ?: devIdsMap["switches"] ?: devIdsMap["targetDevice"] ?: []
+    List<Long> outDevs = new ArrayList<Long>(devIdsMap["zoneDevice"] ?: devIdsMap["switches"] ?: devIdsMap["targetDevice"] ?: [])
     if (outDevs.isEmpty() && stMap.zoneDeviceId != null && stMap.zoneDeviceId.toString().isLong()) {
-        outDevs = [stMap.zoneDeviceId.toString().toLong()]
+        Long zid = stMap.zoneDeviceId.toString().toLong()
+        if (resolveAuthorizedDevice(zid) != null) outDevs << zid
     }
+    if (outDevs.isEmpty()) {
+        Long childZid = extcExtractChildDeviceId(statusData, devLabels)
+        if (childZid != null && devLabels.containsKey(childZid)) outDevs << childZid
+    }
+    String expectedZoneLabel = cleanName.toLowerCase().startsWith("mzone-") ? cleanName : "mZone-${cleanName}"
     if (outDevs.isEmpty()) {
         // Check child device created by Zone Motion Controller if listed in Hubitat device pool
         try {
             getAuthorizedDeviceMap().each { Long dId, def d ->
                 String dn = (d?.displayName ?: d?.label ?: d?.name ?: "").toString()
-                if (outDevs.isEmpty() && (dn.equalsIgnoreCase("mZone-${cleanName}") || dn.equalsIgnoreCase(cleanName))) {
+                if (outDevs.isEmpty() && (dn.equalsIgnoreCase(expectedZoneLabel) || dn.equalsIgnoreCase(cleanName))) {
                     outDevs << dId
+                    devLabels[dId] = dn
                 }
             }
         } catch (Exception ignored) {}
+    }
+    if (outDevs.isEmpty() && statusData?._allowCreateVirtual == true) {
+        def virtZone = ensureImportedVirtualDevice("Virtual Motion Sensor", "mzone_${sourceAppId}", expectedZoneLabel)
+        if (virtZone != null && virtZone.id != null) {
+            Long vid = virtZone.id as Long
+            outDevs << vid
+            devLabels[vid] = (virtZone.displayName ?: virtZone.label ?: expectedZoneLabel).toString()
+        }
     }
 
     List<Map> nodes = []
@@ -795,10 +932,6 @@ Map translateZoneMotionControllerStatusToFlow(Map statusData) {
     nodes << deactivateStep
     edges << [from: actId, to: waitInactId, port: "next"]
     edges << [from: waitInactId, to: deactId, port: "next"]
-
-    if (outDevs.isEmpty()) {
-        warnings << "Note: Zone virtual output device for '${cleanName}' was not found in the hub device pool; imported with Live Log actions (assign your target switch or virtual motion sensor in Canvas)."
-    }
 
     Map rest = extractCommonRestrictions(instApp, valMap, devIdsMap)
     List<Map> reqConds = (List<Map>) rest.conditions

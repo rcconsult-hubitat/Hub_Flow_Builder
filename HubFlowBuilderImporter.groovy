@@ -540,6 +540,13 @@ String describeFlowNodeHuman(Map n, Map<Long, String> devLabels, boolean afterWa
             case "appendToFile": return "${disPfx}Append to ${cfg.fileName ?: 'file'}${suffix}"
             case "mirrorDevices": return "${disPfx}Mirror state to ${devTxt ?: 'followers'}${suffix}"
             case "syncThermostatSensors": return "${disPfx}Sync ${devTxt ?: 'thermostat'} from remote sensors${suffix}"
+            case "adjustColorTemperature":
+                int dCt = brParseInt(cfg.delta, 200)
+                return "${disPfx}Adjust CT ${dCt >= 0 ? '+' + dCt : dCt}K on ${devTxt ?: 'lights'}${suffix}"
+            case "setCircadianCT":
+                return "${disPfx}Circadian CT (${brParseInt(cfg.minCT, 2700)}K..${brParseInt(cfg.maxCT, 5500)}K) on ${devTxt ?: 'lights'}${suffix}"
+            case "pingHost":
+                return "${disPfx}ICMP Ping ${cfg.host ?: 'host'}${suffix}"
             case "logMessage": return "${disPfx}Log ${(cfg.level ?: 'info').toString().toUpperCase()}${suffix}"
             case "runFlow": return "Run Flow ${cfg.flowName ?: cfg.targetFlowId ?: ''}${suffix}"
             case "pauseFlow": return "Pause Flow ${cfg.flowName ?: cfg.targetFlowId ?: ''}${suffix}"
@@ -777,7 +784,9 @@ synchronized Map importSingleSourceAppToFlow(String sourceType, Map statusData, 
     Map meta = resolveImportSourceMeta(sourceType, statusData)
     Map translated
     try {
-        translated = translateSourceAppStatusToFlow(meta.key as String, statusData)
+        Map importStatusPayload = (statusData instanceof Map) ? new LinkedHashMap((Map) statusData) : [:]
+        importStatusPayload._allowCreateVirtual = true
+        translated = translateSourceAppStatusToFlow(meta.key as String, importStatusPayload)
     } catch (Exception e) {
         warnLog("${meta.label} translation exception: ${e.message}")
         return [success: false, error: "Failed to parse ${meta.label}: ${e.message}"]
@@ -819,7 +828,7 @@ synchronized Map importSingleSourceAppToFlow(String sourceType, Map statusData, 
         }
     }
 
-    Boolean startPaused = !enableImportedFlow
+    Boolean startPaused = (translated.forceStartPaused == true) ? true : !enableImportedFlow
     Map createRes = mcpCreateFlow(flowName, doc, startPaused, false, meta.actor as String)
     if (createRes.success != true) {
         List<String> enrichedErrors = ((createRes.validationErrors instanceof List) ? (List) createRes.validationErrors : []).collect { def errObj ->
@@ -1340,7 +1349,16 @@ String canonicalNodeSemanticSig(Map n) {
                 break
             case "setColorTemperature":
                 String optLvl = (cfg.level != null && cfg.level.toString().trim() != "") ? brParseInt(cfg.level, 100).toString() : ""
-                rawActSig = "A:setColorTemperature:${devs}:${brParseInt(cfg.colorTemperature, 2700)}:${optLvl}"
+                rawActSig = "A:setColorTemperature:${devs}:${brParseInt(cfg.colorTemperature, 2700)}:${optLvl}:${cfg.sendTwice == true}"
+                break
+            case "adjustColorTemperature":
+                rawActSig = "A:adjustColorTemperature:${devs}:${brParseInt(cfg.delta, 200)}:${brParseInt(cfg.minCT, 1800)}:${brParseInt(cfg.maxCT, 6500)}"
+                break
+            case "setCircadianCT":
+                rawActSig = "A:setCircadianCT:${devs}:${brParseInt(cfg.minCT, 2700)}:${brParseInt(cfg.maxCT, 5500)}:${cfg.adjustBrightness == true}:${brParseInt(cfg.minLevel, 30)}:${brParseInt(cfg.maxLevel, 100)}"
+                break
+            case "pingHost":
+                rawActSig = "A:pingHost:${(cfg.host ?: '').toString().trim().toLowerCase()}:${brParseInt(cfg.count, 3)}:${(cfg.resultVar ?: '').toString().toLowerCase()}"
                 break
             case "sendNotification":
                 rawActSig = "A:sendNotification:${devs}:${cfg.randomPick == true}:${(cfg.message ?: '').toString().trim()}"

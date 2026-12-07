@@ -1285,11 +1285,22 @@ Map handleWaitNodeArrival(Map doc, Map waitNode, String runId, Boolean dryRun) {
     long nowMs = now()
 
     if (wType == "delay") {
-        int totalSec = resolveDurationSeconds(cfg, doc)
-        if (totalSec <= 0) {
+        int baseSec = resolveDurationSeconds(cfg, doc)
+        if (baseSec <= 0) {
             return [immediatePass: true, suspended: false, summary: "Delay 0s (immediate)"]
         }
-        String desc = "Delay ${formatDurationSeconds(totalSec)}"
+        int jitterSec = Math.max(((cfg.randomJitterSeconds ?: 0) as int), 0)
+        boolean randomUpTo = (cfg.randomUpTo == true)
+        int totalSec = baseSec
+        if (!dryRun) {
+            if (randomUpTo && baseSec > 1) {
+                totalSec = 1 + new Random().nextInt(baseSec)
+            } else if (jitterSec > 0) {
+                totalSec = Math.max(1, baseSec + new Random().nextInt((jitterSec * 2) + 1) - jitterSec)
+            }
+        }
+        String jitterNote = randomUpTo ? " (random <= ${formatDurationSeconds(baseSec)})" : (jitterSec > 0 ? " (\u00b1${formatDurationSeconds(jitterSec)})" : "")
+        String desc = "Delay ${formatDurationSeconds(totalSec)}${jitterNote}"
         if (!dryRun) {
             enqueuePendingWait([
                 waitId     : "w_${nowMs}_${Math.abs(new Random().nextInt(9999))}",
@@ -1512,7 +1523,11 @@ void processActiveRepeats(Map doc, long nowMs) {
                     postRepeatResumes << [nodeId: nodeId, rep: rep]
                 }
             } else {
-                int intervalSec = Math.max(resolveDurationSeconds(cfg, doc), 1)
+                int baseIntSec = Math.max(resolveDurationSeconds(cfg, doc), 1)
+                int jitterSec = Math.max(((cfg.randomJitterSeconds ?: 0) as int), 0)
+                int intervalSec = (jitterSec > 0)
+                    ? Math.max(1, baseIntSec + new Random().nextInt((jitterSec * 2) + 1) - jitterSec)
+                    : baseIntSec
                 rep.iterations = count
                 rep.nextTickEpoch = nowMs + (intervalSec * 1000L)
                 repeats[nodeId] = rep

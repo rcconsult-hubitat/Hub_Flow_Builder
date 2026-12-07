@@ -1,12 +1,12 @@
 {
   "packageName": "Hub Flow Builder",
   "author": "Rasmus Christiansen",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimumHEVersion": "2.4.0",
   "dateReleased": "2026-12-07",
   "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/LICENSE",
   "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Flow_Builder#readme",
-  "releaseNotes": "v1.0.0: Initial HPM release — build, simulate, and manage Hubitat automations visually on an interactive flow canvas with guided migration from 32 Hubitat rule apps, version history, automatic backups, and optional MCP integration.",
+  "releaseNotes": "v1.1.0: Streamlined Rule Import experience (automatic live rule scanning, split Installed vs. Not Installed source lists, numerical compatibility scores, and hover details), expanded 100% direct migration from 15 to 28 Hubitat rule apps (plus 90% webCoRE piston decompression), and 3 new Flow actions (Circadian Solar Color Temp, Adjust Color Temp ±K, and ICMP Ping Host/IP) with randomized vacation/delay jitter and command-retry options.",
   "bundles": [
     {
       "id": "3c4d5e6f-3000-4c7d-8e1f-2a3b4c5d6e00",

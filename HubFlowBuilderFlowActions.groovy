@@ -140,12 +140,25 @@ String buildInactiveDevicesSummaryText(Map doc) {
 }
 
 void eachMeteredDevice(List devs, Map cfg, Closure body) {
+    if (devs == null || devs.isEmpty()) return
+    List targetDevs = devs
+    int pickCnt = clampInt(cfg?.randomPickCount, 0, 100, 0)
+    if (pickCnt > 0 && pickCnt < devs.size()) {
+        targetDevs = new ArrayList(devs)
+        Collections.shuffle(targetDevs, new Random())
+        targetDevs = targetDevs.take(pickCnt)
+    }
     int meterMs = clampInt(cfg?.meteringMs, 0, 2000, 0)
-    devs.eachWithIndex { def d, int idx ->
+    boolean sendTwice = (cfg?.sendTwice == true)
+    targetDevs.eachWithIndex { def d, int idx ->
         if (idx > 0 && meterMs > 0) {
             try { pauseExecution(meterMs) } catch (Exception ignored) {}
         }
         body.call(d)
+        if (sendTwice) {
+            try { pauseExecution(150) } catch (Exception ignored) {}
+            body.call(d)
+        }
     }
 }
 
@@ -308,6 +321,69 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                             if (lvl != null && dur != null && dur > 0) d.setColorTemperature(ct, lvl, dur)
                             else if (lvl != null) d.setColorTemperature(ct, lvl)
                             else d.setColorTemperature(ct)
+                        }
+                    }
+                }
+                break
+
+            case "adjustColorTemperature":
+                double ctDeltaD = resolveNumericWithVar(doc, cfg.delta, cfg.deltaVar, 200d)
+                int ctDelta = (int) Math.round(ctDeltaD)
+                int minCt = clampInt(cfg.minCT, 1500, 9000, 1800)
+                int maxCt = Math.max(clampInt(cfg.maxCT, 1500, 9000, 6500), minCt)
+                Double dur = parseDoubleSafe(cfg.duration)
+                String ctSign = (ctDelta >= 0) ? "+${ctDelta}" : "${ctDelta}"
+                summary = "Adjust CT (${ctSign}K): ${devNames}"
+                if (!dryRun) {
+                    eachMeteredDevice(devs, cfg) { d ->
+                        safeDeviceCall(d, "setColorTemperature") {
+                            int curCt = clampInt(d.currentValue("colorTemperature"), minCt, maxCt, 2700)
+                            int nextCt = Math.min(Math.max(curCt + ctDelta, minCt), maxCt)
+                            if (dur != null && dur > 0 && d.currentValue("level") != null) {
+                                int curLvl = clampInt(d.currentValue("level"), 1, 100, 100)
+                                d.setColorTemperature(nextCt, curLvl, dur)
+                            } else {
+                                d.setColorTemperature(nextCt)
+                            }
+                        }
+                    }
+                }
+                break
+
+            case "setCircadianCT":
+                int minCt = clampInt(cfg.minCT, 1500, 9000, 2700)
+                int maxCt = Math.max(clampInt(cfg.maxCT, 1500, 9000, 5500), minCt)
+                boolean adjBri = (cfg.adjustBrightness == true)
+                int minLvl = clampInt(cfg.minLevel, 1, 100, 30)
+                int maxLvl = Math.max(clampInt(cfg.maxLevel, 1, 100, 100), minLvl)
+                boolean onlyOn = (cfg.onlyWhenOn != false)
+                double solarFactor = 0.0d
+                try {
+                    Map sun = getSunriseAndSunset() ?: [:]
+                    long srMs = (sun.sunrise instanceof Date) ? ((Date) sun.sunrise).time : 0L
+                    long ssMs = (sun.sunset instanceof Date) ? ((Date) sun.sunset).time : 0L
+                    long curMs = now()
+                    if (srMs > 0L && ssMs > srMs && curMs >= srMs && curMs <= ssMs) {
+                        double t = (curMs - srMs) / (double) (ssMs - srMs)
+                        double u = (2.0d * t) - 1.0d
+                        solarFactor = Math.max(0.0d, Math.min(1.0d, 1.0d - (u * u)))
+                    }
+                } catch (Exception ignored) {}
+                int targetCt = (int) Math.round(minCt + ((maxCt - minCt) * solarFactor))
+                Integer targetLvl = adjBri ? (int) Math.round(minLvl + ((maxLvl - minLvl) * solarFactor)) : null
+                summary = "Circadian CT: ${devNames} -> ${targetCt}K${targetLvl != null ? ' @ ' + targetLvl + '%' : ''}"
+                if (!dryRun) {
+                    eachMeteredDevice(devs, cfg) { d ->
+                        if (!onlyOn || d.currentValue("switch")?.toString() == "on") {
+                            safeDeviceCall(d, "setColorTemperature") {
+                                if (targetLvl != null && d.hasCommand("setColorTemperature")) {
+                                    d.setColorTemperature(targetCt, targetLvl)
+                                } else if (d.hasCommand("setColorTemperature")) {
+                                    d.setColorTemperature(targetCt)
+                                } else if (targetLvl != null && d.hasCommand("setLevel")) {
+                                    d.setLevel(targetLvl)
+                                }
+                            }
                         }
                     }
                 }
@@ -536,30 +612,71 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                 List<Double> temps = sDevs.collect { parseDoubleSafe(it.currentValue("temperature")) }.findAll { it != null }
                 double offset = parseDoubleSafe(cfg.sensorOffset) ?: 0.0d
                 Double avgSensor = temps.isEmpty() ? null : ((temps.sum() as double) / temps.size()) + offset
-                Double targetHeat = (cfg.targetHeatingSetpoint != null && cfg.targetHeatingSetpoint.toString().trim() != "") ? resolveNumericWithVar(doc, cfg.targetHeatingSetpoint, cfg.heatingSetpointVar, null) : null
-                Double targetCool = (cfg.targetCoolingSetpoint != null && cfg.targetCoolingSetpoint.toString().trim() != "") ? resolveNumericWithVar(doc, cfg.targetCoolingSetpoint, cfg.coolingSetpointVar, null) : null
+                def wrapDev = (cfg.wrapperDeviceId != null && cfg.wrapperDeviceId.toString().trim().isLong()) ? resolveDevice(cfg.wrapperDeviceId.toString().trim().toLong()) : null
+                Double wrapHeat = (wrapDev != null) ? parseDoubleSafe(wrapDev.currentValue("heatingSetpoint")) : null
+                Double wrapCool = (wrapDev != null) ? parseDoubleSafe(wrapDev.currentValue("coolingSetpoint")) : null
+                String wrapMode = (wrapDev != null && wrapDev.currentValue("thermostatMode") != null) ? wrapDev.currentValue("thermostatMode").toString().trim() : ""
+                String wrapFan = (wrapDev != null && wrapDev.currentValue("thermostatFanMode") != null) ? wrapDev.currentValue("thermostatFanMode").toString().trim() : ""
+                Double targetHeat = (wrapHeat != null) ? wrapHeat : ((cfg.targetHeatingSetpoint != null && cfg.targetHeatingSetpoint.toString().trim() != "") ? resolveNumericWithVar(doc, cfg.targetHeatingSetpoint, cfg.heatingSetpointVar, null) : null)
+                Double targetCool = (wrapCool != null) ? wrapCool : ((cfg.targetCoolingSetpoint != null && cfg.targetCoolingSetpoint.toString().trim() != "") ? resolveNumericWithVar(doc, cfg.targetCoolingSetpoint, cfg.coolingSetpointVar, null) : null)
+                String effMode = wrapMode ?: (cfg.thermostatMode ? cfg.thermostatMode.toString() : "")
+                String effFan = wrapFan ?: (cfg.fanMode ? cfg.fanMode.toString() : "")
                 summary = "Sync Thermostat (${devNames}) from ${sDevs.size()} sensor(s)${avgSensor != null ? ' (avg ' + Math.round(avgSensor * 10.0d) / 10.0d + ')' : ''}"
-                if (!dryRun && !devs.isEmpty()) {
-                    eachMeteredDevice(devs, cfg) { d ->
-                        if (cfg.thermostatMode) safeDeviceCall(d, "setThermostatMode") { d.setThermostatMode(cfg.thermostatMode.toString()) }
-                        if (cfg.fanMode) safeDeviceCall(d, "setThermostatFanMode") { d.setThermostatFanMode(cfg.fanMode.toString()) }
-                        Double tTemp = parseDoubleSafe(d.currentValue("temperature"))
-                        double calDelta = (avgSensor != null && tTemp != null) ? (tTemp - avgSensor) : 0.0d
-                        calDelta = Math.max(Math.min(calDelta, 10.0d), -10.0d)
-                        if (targetHeat != null && d.hasCommand("setHeatingSetpoint")) {
-                            double adjH = Math.round((targetHeat + calDelta) * 2.0d) / 2.0d
-                            Double curH = parseDoubleSafe(d.currentValue("heatingSetpoint"))
-                            if (curH == null || Math.abs(curH - adjH) >= 0.4d) {
-                                safeDeviceCall(d, "setHeatingSetpoint") { d.setHeatingSetpoint(adjH) }
+                if (!dryRun) {
+                    if (wrapDev != null && avgSensor != null && wrapDev.hasCommand("setTemperature")) {
+                        double roundedAvg = Math.round(avgSensor * 10.0d) / 10.0d
+                        Double curWrapT = parseDoubleSafe(wrapDev.currentValue("temperature"))
+                        if (curWrapT == null || Math.abs(curWrapT - roundedAvg) >= 0.1d) {
+                            safeDeviceCall(wrapDev, "setTemperature") { wrapDev.setTemperature(roundedAvg) }
+                        }
+                    }
+                    if (!devs.isEmpty()) {
+                        eachMeteredDevice(devs, cfg) { d ->
+                            if (effMode && d.currentValue("thermostatMode")?.toString() != effMode) safeDeviceCall(d, "setThermostatMode") { d.setThermostatMode(effMode) }
+                            if (effFan && d.currentValue("thermostatFanMode")?.toString() != effFan) safeDeviceCall(d, "setThermostatFanMode") { d.setThermostatFanMode(effFan) }
+                            Double tTemp = parseDoubleSafe(d.currentValue("temperature"))
+                            double calDelta = (avgSensor != null && tTemp != null) ? (tTemp - avgSensor) : 0.0d
+                            calDelta = Math.max(Math.min(calDelta, 10.0d), -10.0d)
+                            if (targetHeat != null && d.hasCommand("setHeatingSetpoint")) {
+                                double adjH = Math.round((targetHeat + calDelta) * 2.0d) / 2.0d
+                                Double curH = parseDoubleSafe(d.currentValue("heatingSetpoint"))
+                                if (curH == null || Math.abs(curH - adjH) >= 0.4d) {
+                                    safeDeviceCall(d, "setHeatingSetpoint") { d.setHeatingSetpoint(adjH) }
+                                }
+                            }
+                            if (targetCool != null && d.hasCommand("setCoolingSetpoint")) {
+                                double adjC = Math.round((targetCool + calDelta) * 2.0d) / 2.0d
+                                Double curC = parseDoubleSafe(d.currentValue("coolingSetpoint"))
+                                if (curC == null || Math.abs(curC - adjC) >= 0.4d) {
+                                    safeDeviceCall(d, "setCoolingSetpoint") { d.setCoolingSetpoint(adjC) }
+                                }
                             }
                         }
-                        if (targetCool != null && d.hasCommand("setCoolingSetpoint")) {
-                            double adjC = Math.round((targetCool + calDelta) * 2.0d) / 2.0d
-                            Double curC = parseDoubleSafe(d.currentValue("coolingSetpoint"))
-                            if (curC == null || Math.abs(curC - adjC) >= 0.4d) {
-                                safeDeviceCall(d, "setCoolingSetpoint") { d.setCoolingSetpoint(adjC) }
-                            }
+                    }
+                }
+                break
+
+            case "pingHost":
+                String host = interpolateMessage(doc, (cfg.host ?: "").toString().trim())
+                int cnt = clampInt(cfg.count, 1, 5, 3)
+                String resVar = (cfg.resultVar ?: "").toString().trim()
+                String resScope = ((cfg.resultScope ?: "local").toString().toLowerCase() == "global") ? "global" : "local"
+                String resField = ((cfg.resultField ?: "packetLoss").toString() == "rttAvg") ? "rttAvg" : "packetLoss"
+                summary = "ICMP Ping ${host} (${cnt}x)${resVar ? ' -> ' + resVar : ''}"
+                if (!dryRun && host) {
+                    if (SAFE_PING_HOST_PATTERN.matcher(host).matches()) {
+                        def pData = NetworkUtils.ping(host, cnt)
+                        Double metricVal = (resField == "rttAvg")
+                            ? parseDoubleSafe(pData?.rttAvg)
+                            : parseDoubleSafe(pData?.packetLoss != null ? pData.packetLoss : (pData?.packetsLost != null && cnt > 0 ? ((pData.packetsLost as double) * 100.0d / cnt) : 100.0d))
+                        if (metricVal == null) metricVal = (resField == "rttAvg") ? -1.0d : 100.0d
+                        summary = "ICMP Ping ${host}: loss=${pData?.packetLoss ?: 0}%, avg=${pData?.rttAvg ?: 0}ms"
+                        if (resVar) {
+                            executeSetVariableAction(doc, [scope: resScope, varName: resVar, operation: "set", value: metricVal.toString()], false)
                         }
+                    } else {
+                        warnLog("Skipping pingHost action: invalid host/IP '${host}'")
+                        summary = "ICMP Ping skipped (invalid host/IP)"
                     }
                 }
                 break
@@ -852,11 +969,15 @@ void startRepeatNode(Map doc, Map node, int intervalSec) {
     }
     int maxIter = ((cfg.maxIterations ?: 0) as int)
     if (maxIter == 1) return
+    int jitterSec = Math.max(((cfg.randomJitterSeconds ?: 0) as int), 0)
+    int firstTickSec = (jitterSec > 0)
+        ? Math.max(1, intervalSec + new Random().nextInt((jitterSec * 2) + 1) - jitterSec)
+        : intervalSec
     Map repeats = (state.activeRepeats instanceof Map) ? new LinkedHashMap((Map) state.activeRepeats) : [:]
     repeats[nId] = [
         nodeId       : nId,
         iterations   : 1,
-        nextTickEpoch: now() + (intervalSec * 1000L)
+        nextTickEpoch: now() + (firstTickSec * 1000L)
     ]
     state.activeRepeats = repeats
 }
@@ -1352,6 +1473,9 @@ Set<String> collectReferencedHubVars(Map doc) {
             addIfGlobal(cfg.scope, cfg.varName)
             if (cfg.operation == "fromVariable") addIfGlobal(cfg.sourceScope, cfg.sourceVarName)
             scanMsgTokens(cfg.value)
+        }
+        if (kind == "action" && type == "pingHost") {
+            addIfGlobal(cfg.resultScope, cfg.resultVar)
         }
         ["levelVar", "positionVar", "volumeVar", "ctVar", "deltaVar", "valueVar", "secondsVar", "heatingSetpointVar", "coolingSetpointVar"].each { String rk ->
             addFromRef(cfg[rk])

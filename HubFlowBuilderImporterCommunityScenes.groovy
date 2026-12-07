@@ -342,7 +342,7 @@ Map translateScene12StatusToFlow(Map statusData) {
         }
     }
 
-    // Extract Scene Activator child device if present in statusData.childDevices
+    // Extract Scene Activator child device if present in statusData.childDevices or matching hub device pool
     List<Long> activatorIds = []
     if (statusData?.childDevices instanceof Collection) {
         ((Collection) statusData.childDevices).each { def cd ->
@@ -359,10 +359,30 @@ Map translateScene12StatusToFlow(Map statusData) {
             }
         }
     }
+    if (activatorIds.isEmpty()) {
+        try {
+            getAuthorizedDeviceMap().each { Long dId, def d ->
+                String dn = (d?.displayName ?: d?.label ?: d?.name ?: "").toString().trim()
+                if (activatorIds.isEmpty() && dn.equalsIgnoreCase(cleanName)) {
+                    activatorIds << dId
+                    devLabels[dId] = dn
+                }
+            }
+        } catch (Exception ignored) {}
+    }
 
     List<Long> swTrigDevs = (new LinkedHashSet<Long>((devIdsMap["activateSwitch"] ?: []) + (devIdsMap["triggerSwitch"] ?: []) + activatorIds)) as List<Long>
     List<Long> btnTrigDevs = devIdsMap["pushButton"] ?: devIdsMap["onButton"] ?: devIdsMap["button"] ?: []
     Map trigModesCfg = brExtractModesConfig(valMap.triggerModes ?: valMap.activateModes)
+
+    if (swTrigDevs.isEmpty() && btnTrigDevs.isEmpty() && trigModesCfg == null && statusData?._allowCreateVirtual == true) {
+        def virtAct = ensureImportedVirtualDevice("Virtual Switch", "scene12_${sourceAppId}", cleanName)
+        if (virtAct != null && virtAct.id != null) {
+            Long vid = virtAct.id as Long
+            swTrigDevs << vid
+            devLabels[vid] = (virtAct.displayName ?: virtAct.label ?: cleanName).toString()
+        }
+    }
 
     List<String> onTrigIds = []
     if (!swTrigDevs.isEmpty()) {
@@ -386,13 +406,28 @@ Map translateScene12StatusToFlow(Map statusData) {
     List<Map> reqConds = new ArrayList<Map>((List<Map>) rest.conditions)
 
     if (onTrigIds.isEmpty()) {
-        // Manual-only Scene without an activator switch/button: attach a gated systemStart placeholder so Flow validates and can be triggered via Run / Run Flow
         String tId = nextId("trig")
-        nodes << [id: tId, kind: "trigger", type: "systemStart", label: "Manual Scene Entry", config: [:]]
+        nodes << [id: tId, kind: "trigger", type: "systemStart", label: "Scene Activator Entry", disabled: true, config: [:]]
         onTrigIds << tId
-        warnings << "Note: Scene '${cleanName}' had no external trigger switch/button or Scene Activator device available. Imported with a placeholder trigger so you can activate it via Run Flow or attach any button/switch/mode trigger in Canvas."
-    } else if (!activatorIds.isEmpty()) {
-        warnings << "Note: Scene '${cleanName}' triggers when Scene Activator (${brSummarizeDevs(activatorIds, devLabels)}) turns On. Keep the Scene Activator virtual device if other dashboards/integrations switch it, or replace the trigger in Canvas."
+    }
+
+    // Optional live Re-Capture trigger (captureSwitch / captureButton)
+    List<Long> capSwDevs = devIdsMap["captureSwitch"] ?: []
+    List<Long> capBtnDevs = devIdsMap["captureButton"] ?: []
+    if (!capSwDevs.isEmpty() || !capBtnDevs.isEmpty()) {
+        String capActId = nextId("act")
+        nodes << [id: capActId, kind: "action", type: "captureDevices", label: "Capture Live Scene Preset", config: [deviceIds: turnOffFallbackIds, slot: "scenePreset"]]
+        if (!capSwDevs.isEmpty()) {
+            String ctId = nextId("trig")
+            nodes << [id: ctId, kind: "trigger", type: "switch", label: "Capture Switch On", config: [deviceIds: capSwDevs, event: "on"]]
+            edges << [from: ctId, to: capActId, port: "next"]
+        }
+        if (!capBtnDevs.isEmpty()) {
+            int cbNum = brParseInt(valMap.captureButtonNum ?: valMap.captureBtnNum, 1)
+            String cbId = nextId("trig")
+            nodes << [id: cbId, kind: "trigger", type: "button", label: "Capture Button #${cbNum} pushed", config: [deviceIds: capBtnDevs, event: "pushed", buttonNumber: cbNum]]
+            edges << [from: cbId, to: capActId, port: "next"]
+        }
     }
 
     // Wire activation action chain
@@ -563,15 +598,22 @@ Map translateGentleWakeUpStatusToFlow(Map statusData) {
             ]]
         ]
     ]
+    List<Map> rampInnerActs = [
+        [type: "adjustLevel", config: [deviceIds: dimmers, delta: rawDelta]]
+    ]
     if (startHue >= 0 && endHue >= 0 && startHue != endHue) {
         int hDelta = (int) Math.round((endHue - startHue) / (double) stepCnt)
         if (hDelta == 0) hDelta = (endHue > startHue) ? 1 : -1
-        repCfg.actions = [
-            [type: "adjustLevel", config: [deviceIds: dimmers, delta: rawDelta]],
-            [type: "setColor", config: [deviceIds: dimmers, mode: "stepHue", deltaHue: hDelta, saturation: wakeSat, preserveLevel: true]]
-        ]
+        rampInnerActs << [type: "setColor", config: [deviceIds: dimmers, mode: "stepHue", deltaHue: hDelta, saturation: wakeSat, preserveLevel: true]]
+    } else if (startCt != null && endCt != null && startCt != endCt) {
+        int ctDelta = (int) Math.round((endCt - startCt) / (double) stepCnt)
+        if (ctDelta == 0) ctDelta = (endCt > startCt) ? 25 : -25
+        rampInnerActs << [type: "adjustColorTemperature", config: [deviceIds: dimmers, delta: ctDelta, minCT: Math.min(startCt, endCt), maxCT: Math.max(startCt, endCt)]]
+    }
+    if (rampInnerActs.size() > 1) {
+        repCfg.actions = rampInnerActs
     } else {
-        repCfg.action = [type: "adjustLevel", config: [deviceIds: dimmers, delta: rawDelta]]
+        repCfg.action = rampInnerActs[0]
     }
 
     seqSteps << [
@@ -615,10 +657,6 @@ Map translateGentleWakeUpStatusToFlow(Map statusData) {
     if (autoOffMin > 0 && endLvl > 0) {
         seqSteps << [kind: "wait", type: "delay", label: "Auto-Off Delay (${autoOffMin}m)", config: [minutes: autoOffMin, seconds: 0]]
         seqSteps << [kind: "action", type: "turnOff", label: "Auto Turn Off", config: [deviceIds: dimmers]]
-    }
-
-    if (startCt != null && endCt != null && startCt != endCt) {
-        warnings << "Not 100% identical: Step-by-step intermediate color-temperature interpolation is simplified in Flow repeat loops. Closest match applied: Starts at ${startCt}K (${startLvl}%), ramps brightness over ${durationMin}m in ${stepCnt} steps, and finishes at ${endCt}K (${endLvl}%)."
     }
 
     String firstStepId = null

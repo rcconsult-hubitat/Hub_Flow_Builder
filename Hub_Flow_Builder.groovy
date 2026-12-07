@@ -8,12 +8,13 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
-@Field static final String HFB_STATIC_VERSION = "hfb77"
+@Field static final String HFB_STATIC_VERSION = "hfb87"
 @Field static final int MAX_FLOW_HISTORY_ENTRIES = 30
 @Field static final java.util.regex.Pattern LIB_MARKER_PATTERN = ~/ \/\/ library marker [A-Za-z0-9_.:-]+, line \d+/
 @Field static final java.util.regex.Pattern HTML_BADGE_PATTERN = ~/<span[^>]*>.*?<\/span>/
 @Field static final java.util.regex.Pattern LEADING_NUM_PATTERN = ~/^\s*(-?\d+(?:\.\d+)?)/
 @Field static final java.util.regex.Pattern SAFE_APPEND_FILE_PATTERN = ~/^[A-Za-z0-9._ -]{1,100}$/
+@Field static final java.util.regex.Pattern SAFE_PING_HOST_PATTERN = ~/^[A-Za-z0-9._:-]{1,253}$/
 @Field static final List<Map> DEVICE_POOL_CATALOG = [
     [input: "actuatorDevices",     cap: "capability.actuator",               icon: "fa-sliders",        title: "Actuators",                shortLabel: "Actuators"],
     [input: "alarmDevices",        cap: "capability.alarm",                  icon: "fa-bell-on",        title: "Alarms & Sirens",          shortLabel: "Alarms"],
@@ -57,11 +58,11 @@ import java.util.zip.GZIPOutputStream
     "delay", "waitForConditions", "waitUntilTime"
 ] as Set
 @Field static final Set<String> VALID_ACTION_TYPES = [
-    "adjustLevel", "appendToFile", "cancelPendingWaits", "captureDevices", "closeShade", "controlGarageDoor",
+    "adjustColorTemperature", "adjustLevel", "appendToFile", "cancelPendingWaits", "captureDevices", "closeShade", "controlGarageDoor",
     "controlPlayer", "controlSiren", "controlThermostat", "controlValve", "customCommand",
     "httpRequest", "lock", "logMessage", "mirrorDevices", "openShade",
-    "playChime", "pushButton", "repeatAction", "restoreDevices", "runFlow",
-    "sendNotification", "setColor", "setColorTemperature", "setFanSpeed", "setHsm",
+    "pingHost", "playChime", "pushButton", "repeatAction", "restoreDevices", "runFlow",
+    "sendNotification", "setCircadianCT", "setColor", "setColorTemperature", "setFanSpeed", "setHsm",
     "setLevel", "setLightEffect", "setMode", "setShadePosition", "setVariable", "setVolume", "speak",
     "startLevelChange", "stopLevelChange", "syncThermostatSensors", "toggle", "turnOff", "turnOn", "unlock"
 ] as Set
@@ -465,6 +466,16 @@ Map<Long, Object> getAuthorizedDeviceMap() {
             }
         }
     }
+    try {
+        (getChildDevices() ?: []).each { dev ->
+            if (dev != null && dev.id != null) {
+                Long id = dev.id as Long
+                if (!map.containsKey(id)) {
+                    map.put(id, dev)
+                }
+            }
+        }
+    } catch (Exception ignored) {}
     if (state.cachedAuthorizedDevCnt != map.size()) state.cachedAuthorizedDevCnt = map.size()
     return map
 }
@@ -493,7 +504,40 @@ def resolveAuthorizedDevice(Long deviceId) {
             }
         }
     }
+    try {
+        for (def dev : (getChildDevices() ?: [])) {
+            if (dev != null && dev.id != null && (dev.id as Long) == deviceId) {
+                return dev
+            }
+        }
+    } catch (Exception ignored) {}
     return null
+}
+
+def ensureImportedVirtualDevice(String driverName, String dniSuffix, String deviceLabel) {
+    String cleanLbl = (deviceLabel ?: "Flow Virtual Device").toString().trim()
+    String dni = "hfb_virt_${app.id}_${dniSuffix}".replaceAll(/[^A-Za-z0-9_:-]/, "_")
+    try {
+        def existingChild = getChildDevice(dni)
+        if (existingChild != null) return existingChild
+    } catch (Exception ignored) {}
+    try {
+        def byLabel = getAuthorizedDeviceMap().values().find { d ->
+            String dn = (d?.displayName ?: d?.label ?: d?.name ?: "").toString().trim()
+            dn.equalsIgnoreCase(cleanLbl)
+        }
+        if (byLabel != null) return byLabel
+    } catch (Exception ignored) {}
+    try {
+        def created = addChildDevice("hubitat", driverName, dni, [name: cleanLbl, label: cleanLbl, isComponent: false])
+        if (created != null) {
+            infoLog("Auto-created virtual child device '${cleanLbl}' (${driverName}, #${created.id}) for imported Flow")
+        }
+        return created
+    } catch (Exception e) {
+        warnLog("Could not auto-create virtual device '${cleanLbl}' (${driverName}): ${e.message}")
+        return null
+    }
 }
 
 List<Map> buildDeviceCatalogForUi() {
@@ -906,7 +950,7 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
         } else if (kind == "action") {
             if (!VALID_ACTION_TYPES.contains(type)) {
                 addIssue(nId, "type", "Action '${nId}' has unsupported type '${type}'.")
-            } else if (!(type in ["appendToFile", "cancelPendingWaits", "httpRequest", "logMessage", "repeatAction", "runFlow", "setHsm", "setMode", "setVariable"])) {
+            } else if (!(type in ["appendToFile", "cancelPendingWaits", "httpRequest", "logMessage", "pingHost", "repeatAction", "runFlow", "setHsm", "setMode", "setVariable"])) {
                 validateDevList(nId, "deviceIds", cfg.deviceIds, false)
                 if (type == "customCommand" && !(cfg.command ?: "").toString().trim()) {
                     addIssue(nId, "command", "customCommand '${nId}' requires a non-blank 'command' name.")
@@ -914,6 +958,17 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
                     validateDevList(nId, "sourceDeviceId", [cfg.sourceDeviceId], false)
                 } else if (type == "syncThermostatSensors") {
                     validateDevList(nId, "sensorDeviceIds", cfg.sensorDeviceIds, false)
+                    if (cfg.wrapperDeviceId != null && cfg.wrapperDeviceId.toString().trim() != "") {
+                        validateDevList(nId, "wrapperDeviceId", [cfg.wrapperDeviceId], false)
+                    }
+                }
+            } else if (type == "pingHost") {
+                String ph = (cfg.host ?: "").toString().trim()
+                if (!ph || !SAFE_PING_HOST_PATTERN.matcher(ph).matches()) {
+                    addIssue(nId, "host", "pingHost '${nId}' requires a valid IP address or hostname.")
+                }
+                if ((cfg.resultVar ?: "").toString().trim() != "") {
+                    validateVarExists(nId, "resultVar", cfg.resultScope ?: "local", cfg.resultVar)
                 }
             } else if (type == "appendToFile") {
                 String fn = (cfg.fileName ?: "").toString().trim()
@@ -1867,7 +1922,7 @@ List<Map> readFlowHistoryEntries(Long flowId, def seedFromChild = null, Boolean 
                     }
                 }
             } catch (Exception e) {
-                debugLog("Could not parse history file ${fn}: ${e.message}")
+                warnLog("Could not parse history file ${fn}: ${e.message}")
             }
         }
     }

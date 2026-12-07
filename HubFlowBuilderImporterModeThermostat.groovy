@@ -522,9 +522,10 @@ Map translateThermostatSchedulerStatusToFlow(Map statusData) {
         edges << [from: offTrigId, to: offActId, port: "next"]
     }
 
-    if (brParseBool(stMap.hold, false)) {
-        warnings << "Not 100% identical: Thermostat Scheduler manual 'Hold' state was active on the source app. Closest match applied: Imported the full schedule (use Flow Pause/Resume whenever you want to hold current setpoints)."
-    }
+    Boolean holdWasActive = brParseBool(stMap.hold, false)
+    List<Map> tsLocalVars = [
+        [name: "thermostatHold", type: "boolean", initialValue: holdWasActive]
+    ]
 
     // Mode lookup
     Map<Long, String> modeNameById = new LinkedHashMap<Long, String>()
@@ -790,13 +791,14 @@ Map translateThermostatSchedulerStatusToFlow(Map statusData) {
         }
     }
 
+    reqConds << [id: "req_therm_hold", type: "variable", config: [scope: "local", varName: "thermostatHold", operator: "eq", compareSource: "constant", value: "false"]]
     List<String> loggingList = brParseBool(valMap.logging, false) ? ["events", "triggers", "actions"] : ["triggers", "actions"]
     Map flowDoc = [
         version           : 1,
         origin            : "Import from Thermostat Scheduler",
         retriggerMode     : "parallel",
         logging           : loggingList,
-        localVariables    : [],
+        localVariables    : tsLocalVars,
         requiredExpression: [
             enabled             : !reqConds.isEmpty(),
             operator            : "all",
@@ -808,11 +810,12 @@ Map translateThermostatSchedulerStatusToFlow(Map statusData) {
     ]
 
     return [
-        success     : true,
-        sourceAppId : sourceAppId,
-        name        : cleanName,
-        document    : flowDoc,
-        deviceLabels: devLabels,
-        warnings    : warnings
+        success         : true,
+        sourceAppId     : sourceAppId,
+        name            : cleanName,
+        document        : flowDoc,
+        deviceLabels    : devLabels,
+        warnings        : warnings,
+        forceStartPaused: holdWasActive
     ]
 }

@@ -14,7 +14,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Auto Lock",
                 icon      : "fa-lock",
                 comm      : true,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Auto Lock", url: "https://community.hubitat.com/t/release-auto-lock/55437"],
                     [label: "GitHub", url: "https://github.com/heidrickla/Hubitat"]
@@ -28,7 +29,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Bathroom / Smarter Humidity Fan",
                 icon      : "fa-fan",
                 comm      : true,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Smarter Humidity Fan", url: "https://community.hubitat.com/t/release-smarter-humidity-fan/51939"]
                 ],
@@ -41,7 +43,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Basic Rules",
                 icon      : "fa-wand-magic-sparkles",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Basic Rules", url: "https://docs2.hubitat.com/en/apps/basic-rules"]
                 ],
@@ -54,7 +57,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Battery Monitor 2.0",
                 icon      : "fa-battery-half",
                 comm      : true,
-                is100     : false,
+                compat    : 85,
+                remark    : "No battery replacement date logs, drain-rate trend math, or cell-type inventory",
                 docs      : [
                     [label: "Hubitat Community — Battery Monitor 2.0", url: "https://community.hubitat.com/t/release-battery-monitor-2-0/138545"],
                     [label: "GitHub", url: "https://github.com/jdthomas24/Hubitat-Apps-Drivers"]
@@ -68,7 +72,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Button Controllers",
                 icon      : "fa-sliders",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Button Controller 5.1", url: "https://docs2.hubitat.com/en/apps/button-controller-5-1"]
                 ],
@@ -81,20 +86,22 @@ String renderImportRulesAccordionHtml() {
                 title     : "Circadian / Adaptive Daylight",
                 icon      : "fa-sun-bright",
                 comm      : true,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Circadian Daylight", url: "https://community.hubitat.com/t/release-app-circadian-daylight-port/5770"]
                 ],
-                full100   : "Target CT &amp; dimmer lights, warm/cool Kelvin bounds (<code>minCT</code>..<code>maxCT</code>), optional dynamic brightness bounds, switch-on immediate sync, 15-minute periodic updates while lights are active, and mode/switch restrictions.",
-                not100    : "Continuous minute-by-minute parabolic solar color-temperature curve interpolation.",
-                workaround: "Models solar progression via 15-minute <code>periodic</code> + <code>switch on</code> triggers and a 4-phase solar-window <code>IF / ELSE-IF / ELSE</code> decision (Morning Rise, Solar Midday, Golden Hour, Night)."
+                full100   : "Target CT &amp; dimmer lights, continuous parabolic solar elevation color-temperature &amp; dynamic brightness interpolation (<code>setCircadianCT</code> between <code>minCT</code>..<code>maxCT</code> and <code>minLevel</code>..<code>maxLevel</code>), switch-on immediate sync, periodic updates while lights are active, and mode/switch restrictions.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "colorAnimation",
                 title     : "Color Animation",
                 icon      : "fa-rainbow",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Color Animation", url: "https://docs2.hubitat.com/en/apps/color-animation"]
                 ],
@@ -107,7 +114,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Combined Presence",
                 icon      : "fa-location-dot",
                 comm      : true,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Combined Presence", url: "https://community.hubitat.com/t/release-combined-presence/6577"]
                 ],
@@ -120,7 +128,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Device Activity Check",
                 icon      : "fa-heart-pulse",
                 comm      : true,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Device Activity Check", url: "https://community.hubitat.com/t/release-device-activity-check-get-notifications-for-inactive-devices-or-view-in-report/43207"],
                     [label: "GitHub", url: "https://github.com/bertabcd1234/Hubitat/tree/master/apps/DeviceActivityCheck"]
@@ -134,21 +143,23 @@ String renderImportRulesAccordionHtml() {
                 title     : "Dimmer Button Controller",
                 icon      : "fa-circle-dot",
                 comm      : true,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Dimmer Button Controller", url: "https://community.hubitat.com/t/release-dimmer-button-controller-configure-pico-to-emulate-hue-dimmer-or-any-button-device-to-easily-control-lights/5975"],
                     [label: "GitHub", url: "https://github.com/bertabcd1234/Hubitat/tree/master/apps/DimmerButtonController"]
                 ],
-                full100   : "RMoRobert Dimmer Button Controller v3 child rules &mdash; <code>pushed</code> / <code>held</code> / <code>doubleTapped</code> / <code>released</code>, multi-press cycle counters (Press 1..9), per-device &amp; Set-for-All level/CT/RGB/Hub Variable levels, command-metering pacing (<code>meteringMs</code>), step dimming (<code>adjustLevel</code>), hold-to-ramp (<code>startLevelChange</code> / <code>stopLevelChange</code>), Scene/CoCoHue activators, off-devices, and mode gates.",
-                not100    : "Rare 'Send on/off commands twice' hardware workaround or 'Turn off last used scene' history.",
-                workaround: "Models multi-press cycle state via a Flow local counter variable (<code>pressCount</code>) with native <code>meteringMs</code> pacing and notes any hardware retry option in Notes."
+                full100   : "RMoRobert Dimmer Button Controller v3 child rules &mdash; <code>pushed</code> / <code>held</code> / <code>doubleTapped</code> / <code>released</code>, multi-press cycle counters (Press 1..9), per-device &amp; Set-for-All level/CT/RGB/Hub Variable levels, command-metering pacing (<code>meteringMs</code>), double-command hardware retry (<code>sendTwice</code>), step dimming (<code>adjustLevel</code>), hold-to-ramp (<code>startLevelChange</code> / <code>stopLevelChange</code>), Scene/CoCoHue activators, <em>Turn off last used scene</em> history (<code>lastSceneIdx</code>), off-devices, and mode gates.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "eventEngine",
                 title     : "Event Engine",
                 icon      : "fa-cog",
                 comm      : true,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Event Engine", url: "https://community.hubitat.com/t/release-event-engine-automate-your-world-with-easy-to-use-cogs-rev-up-complex-automations-with-just-a-clicks/48906"],
                     [label: "GitHub", url: "https://github.com/bptworld/Hubitat/tree/master/Apps/Event%20Engine"]
@@ -162,7 +173,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Groups and Scenes — Group 2.1",
                 icon      : "fa-layer-group",
                 comm      : false,
-                is100     : false,
+                compat    : 95,
+                remark    : "Loop-safe device mirroring instead of Zigbee radio group broadcast (zbGroups)",
                 docs      : [
                     [label: "Hubitat Docs — Groups and Scenes", url: "https://docs2.hubitat.com/en/apps/groups-and-scenes"]
                 ],
@@ -175,20 +187,22 @@ String renderImportRulesAccordionHtml() {
                 title     : "Groups and Scenes — Scene Transition",
                 icon      : "fa-sliders-simple",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Groups and Scenes", url: "https://docs2.hubitat.com/en/apps/groups-and-scenes"]
                 ],
-                full100   : "Scene Transition Activator switch triggers, start/end Scene activation, configurable transition duration &amp; step intervals, gradual dimmer ramps (<code>repeatAction</code> + <code>adjustLevel</code>), and mode/switch restrictions.",
-                not100    : "Cross-app internal per-bulb color/CT snapshot math stored privately inside two external Scene child apps.",
-                workaround: "Activates the Start Scene, runs a timed <code>repeatAction</code> dimmer ramp (or transition delay when referencing external Scene activators), and activates the End Scene."
+                full100   : "Scene Transition Activator switch triggers (with automatic Virtual Switch provisioning on import when needed), cross-app Start/End Scene per-bulb snapshot inspection, configurable transition duration &amp; step intervals, gradual per-bulb brightness/CT/hue interpolation (<code>repeatAction</code> + <code>adjustLevel</code> + <code>adjustColorTemperature</code> + <code>stepHue</code>), and mode/switch restrictions.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "hsmCustomRules",
                 title     : "HSM Custom Monitoring Rules",
                 icon      : "fa-shield-halved",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Hubitat Safety Monitor", url: "https://docs2.hubitat.com/en/apps/hubitat-safety-monitor"]
                 ],
@@ -201,7 +215,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Hubitat Safety Monitor (Built-In Rules)",
                 icon      : "fa-shield-check",
                 comm      : false,
-                is100     : false,
+                compat    : 85,
+                remark    : "Hardware keypad PIN/beeps &amp; native HSM Dashboard tile remain on driver/HSM",
                 docs      : [
                     [label: "Hubitat Docs — Hubitat Safety Monitor", url: "https://docs2.hubitat.com/en/apps/hubitat-safety-monitor"]
                 ],
@@ -214,7 +229,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Mirror / Switch Bindings",
                 icon      : "fa-clone",
                 comm      : "both",
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Mirror", url: "https://docs2.hubitat.com/en/apps/mirror"],
                     [label: "Hubitat Community — Switch Bindings 2.0", url: "https://community.hubitat.com/t/release-switch-bindings-2-0/8097"]
@@ -228,7 +244,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Mode Manager",
                 icon      : "fa-clock",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Mode Manager", url: "https://docs2.hubitat.com/en/apps/mode-manager"]
                 ],
@@ -241,20 +258,22 @@ String renderImportRulesAccordionHtml() {
                 title     : "Motion and Mode Lighting",
                 icon      : "fa-lightbulb",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Motion and Mode Lighting Apps", url: "https://docs2.hubitat.com/en/apps/motion-and-mode-lighting-apps"]
                 ],
-                full100   : "Motion sensors, per-mode dimmer &amp; color-temperature levels, fade rates, active-mode level adjustment, additional motion/contact/button sensors, per-mode inactivity turn-off delays, and override/restriction switches.",
-                not100    : "Implicit physical wall-dimmer manual-level override detection and legacy Scene activator links.",
-                workaround: "Maps restriction/override switches and button triggers 1:1, triggers Scene activator switches directly, and notes manual-level overrides."
+                full100   : "Motion sensors, per-mode dimmer &amp; color-temperature levels, fade rates, active-mode level adjustment, physical wall-dimmer manual-level override detection (<code>physical</code> level filter + <code>manualOverride</code> local variable), additional motion/contact/button sensors, Scene activator triggers, per-mode inactivity turn-off delays, and override/restriction switches.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "notifier",
                 title     : "Notifier 2.0",
                 icon      : "fa-bell",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Notifications", url: "https://docs2.hubitat.com/en/apps/notifications"]
                 ],
@@ -267,7 +286,8 @@ String renderImportRulesAccordionHtml() {
                 title     : "Power and Energy Manager",
                 icon      : "fa-plug-circle-bolt",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Power and Energy Manager", url: "https://docs2.hubitat.com/en/apps/power-and-energy-manager"]
                 ],
@@ -280,60 +300,65 @@ String renderImportRulesAccordionHtml() {
                 title     : "Room Lighting",
                 icon      : "fa-lamp",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Room Lighting", url: "https://docs2.hubitat.com/en/apps/room-lighting"]
                 ],
-                full100   : "Means to Activate (motion, contact, activator/switch, button, presence, mode, clock &amp; sunrise/sunset), per-device &amp; per-mode switch/level/CT/RGB tables, fade transitions, command metering (<code>meteringMs</code>), Means to Turn Off (motion-stays-inactive, timers &amp; off-switches), and illuminance/mode/switch restrictions.",
-                not100    : "Room Lighting's virtual Activator child device auto-creation (existing Activator devices are wired directly).",
-                workaround: "Translates per-mode preset tables into visual <code>IF / ELSE</code> branches with native fade durations and command metering."
+                full100   : "Means to Activate (motion, contact, activator/switch with automatic Virtual Switch Activator creation on import when needed, button, presence, mode, clock &amp; sunrise/sunset), per-device &amp; per-mode switch/level/CT/RGB tables, fade transitions, command metering (<code>meteringMs</code>), Means to Turn Off (motion-stays-inactive, timers &amp; off-switches), and illuminance/mode/switch restrictions.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "ruleMachine",
                 title     : "Rule Machine 5.1",
                 icon      : "fa-gears",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Rule 5.1", url: "https://docs2.hubitat.com/en/apps/rule-machine/rule-5-1"]
                 ],
-                full100   : "Required Expressions (including parenthesized <code>AND</code>/<code>OR</code>/<code>NOT</code> sub-groups &amp; cancel-on-false), Conditional Triggers (<code>ONLY IF</code>), <code>stays</code> durations, clock/solar/<code>DateTime</code>-variable &amp; <code>Periodic</code> cron schedules, <code>Physical</code> / <code>Digital</code> switch &amp; dimmer filters, disabled triggers &amp; action steps, <code>IF / ELSE-IF / ELSE / END-IF</code>, <code>Repeat .. END-REP</code> loop subgraphs, Waits, Delays, Capture/Restore, Variables, Modes, HSM, Notifications, TTS, custom commands, and HTTP requests.",
-                not100    : "Rare legacy RM-specific helper actions without a generic Hubitat device/hub equivalent (such as built-in ICMP ping).",
-                workaround: "Preserves disabled steps/triggers in-place with Canvas <code>Disable / Enable</code> toggles, wires <code>Repeat</code> loops via dedicated <code>LOOP</code> ports, and records any rare RM helper action as a trace note."
+                full100   : "Required Expressions (including parenthesized <code>AND</code>/<code>OR</code>/<code>NOT</code> sub-groups &amp; cancel-on-false), Conditional Triggers (<code>ONLY IF</code>), <code>stays</code> durations, clock/solar/<code>DateTime</code>-variable &amp; <code>Periodic</code> cron schedules, <code>Physical</code> / <code>Digital</code> switch &amp; dimmer filters, disabled triggers &amp; action steps, <code>IF / ELSE-IF / ELSE / END-IF</code>, <code>Repeat .. END-REP</code> loop subgraphs, Waits, fixed &amp; random Delays, Capture/Restore, Variables, Modes, HSM, Notifications, TTS, local file append, ICMP Ping (<code>pingHost</code>), Color Temperature stepping (<code>adjustColorTemperature</code>), custom commands, and HTTP requests.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "ruleMachineLegacy",
                 title     : "Rule Machine Legacy (4.0 / 4.1)",
                 icon      : "fa-clock-rotate-left",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Rule Machine", url: "https://docs2.hubitat.com/en/apps/rule-machine"],
                     [label: "Official Legacy Guide", url: "https://community.hubitat.com/t/rule-machine-and-rule-machine-legacy/80387"]
                 ],
-                full100   : "Rule-4.1, Rule-4.0, and Rule-3.0 True/False rules &mdash; legacy action method aliases, parenthesized <code>AND</code>/<code>OR</code>/<code>NOT</code> expressions, <code>IF / ELSE-IF / ELSE / END-IF</code>, <code>Repeat .. END-REP</code> loops, Waits, Delays, Variables, Private Boolean, disabled steps, and restrictions.",
-                not100    : "Rare deprecated RM 3.x/4.x internal helper actions.",
-                workaround: "Normalizes RM 3.x True/False splits and RM 4.x action tables directly into full visual DAG Flows and records any deprecated helper action in Notes."
+                full100   : "Rule-4.1, Rule-4.0, and Rule-3.0 True/False rules &mdash; full legacy action method alias normalization, parenthesized <code>AND</code>/<code>OR</code>/<code>NOT</code> expressions, <code>IF / ELSE-IF / ELSE / END-IF</code>, <code>Repeat .. END-REP</code> loops, Waits, Delays, Capture/Restore, ICMP Ping, CT/Dimmer stepping, Variables, Private Boolean, disabled steps, and restrictions.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "scene12",
                 title     : "Scene-1.2",
                 icon      : "fa-palette",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Groups and Scenes", url: "https://docs2.hubitat.com/en/apps/groups-and-scenes"]
                 ],
-                full100   : "Captured per-device switch, dimmer level, color temperature, RGB hue/saturation, and window shade presets, transition fade durations, Scene Activator / switch / button / mode triggers, turn-off handling, and mode restrictions.",
-                not100    : "Live <em>Capture Scene</em> re-snapshot button inside the legacy Groups &amp; Scenes UI.",
-                workaround: "Imports all captured device presets into explicit visual Flow action steps (and <code>captureDevices</code> / <code>restoreDevices</code> steps remain available in Canvas)."
+                full100   : "Captured per-device switch, dimmer level, color temperature, RGB hue/saturation, and window shade presets, transition fade durations, Scene Activator / switch / button / mode triggers (with automatic Virtual Switch Activator provisioning on import), live Capture Switch / Button re-snapshot support (<code>captureDevices</code>), turn-off handling, and mode restrictions.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "simpleAutomationRules",
                 title     : "Simple Automation Rules 1.2",
                 icon      : "fa-bolt",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Simple Automation Rules", url: "https://docs2.hubitat.com/en/apps/simple-automation-rules"]
                 ],
@@ -346,46 +371,50 @@ String renderImportRulesAccordionHtml() {
                 title     : "Thermostat Controller",
                 icon      : "fa-temperature-half",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Thermostat Controller", url: "https://docs2.hubitat.com/en/apps/thermostat-controller"]
                 ],
-                full100   : "Multi-sensor remote temperature averaging, sensor calibration offsets, dynamic heating/cooling setpoint compensation on controlled thermostats via native <code>syncThermostatSensors</code>, periodic 15-minute &amp; System Start sync, operating/fan modes, and free/restriction switches.",
-                not100    : "Virtual child wrapper thermostat device exposed by Hubitat's Thermostat Controller app.",
-                workaround: "Drives your physical thermostat's calibrated setpoints directly whenever remote sensor temperatures change."
+                full100   : "Multi-sensor remote temperature averaging, sensor calibration offsets, Virtual Thermostat controller wrapper binding/auto-creation, dynamic heating/cooling setpoint compensation on controlled thermostats via native <code>syncThermostatSensors</code>, periodic 15-minute &amp; System Start sync, operating/fan modes, and free/restriction switches.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "thermostatScheduler",
                 title     : "Thermostat Scheduler",
                 icon      : "fa-sliders-up",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Thermostat Scheduler", url: "https://docs2.hubitat.com/en/apps/thermostat-scheduler"]
                 ],
-                full100   : "Per-mode and Wake/Leave/Return/Sleep day-group schedules (clock, solar &amp; dynamic <code>DateTime</code> Hub Variables), heating/cooling setpoints, Hub Variable setpoints, EcoMode offsets, fan/operating modes, System Start initialization, and restriction switches.",
-                not100    : "Legacy Thermostat Scheduler UI manual <em>Hold</em> toggle button state.",
-                workaround: "Maps restriction switches 1:1, uses Flow Active/Paused state in place of manual Hold, and notes if Hold was active."
+                full100   : "Per-mode and Wake/Leave/Return/Sleep day-group schedules (clock, solar &amp; dynamic <code>DateTime</code> Hub Variables), heating/cooling setpoints, Hub Variable setpoints, EcoMode offsets, fan/operating modes, live manual <em>Hold</em> preservation (<code>thermostatHold</code> local variable gate + initial Paused hold sync), System Start initialization, and restriction switches.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "vacationLighting",
                 title     : "Vacation Lighting Simulator",
                 icon      : "fa-plane-departure",
                 comm      : true,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Vacation Lighting Simulator", url: "https://community.hubitat.com/t/release-vacation-lighting-simulator/151978"]
                 ],
-                full100   : "Sunset/evening time-window &amp; Away-mode Required Expression Gates, optional always-on anchor lights, periodic target-light cycling (<code>repeatAction</code>), and automatic end-of-window turn-off cleanup.",
-                not100    : "Per-cycle pseudo-random light subset picking and random minute jitter.",
-                workaround: "Cycles selected vacation lights at your configured interval during the evening window and turns all lights off cleanly when the window ends."
+                full100   : "Sunset/evening time-window &amp; Away-mode Required Expression Gates, optional always-on anchor lights, per-cycle pseudo-random light subset picking (<code>randomPickCount</code>) and random interval jitter (<code>randomJitterSeconds</code>), and automatic end-of-window turn-off cleanup.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "visualRuleBuilder",
                 title     : "Visual Rule Builder 2.0",
                 icon      : "fa-diagram-project",
                 comm      : false,
-                is100     : true,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Visual Rules Builder", url: "https://docs2.hubitat.com/en/apps/visual-rules-builder"]
                 ],
@@ -398,57 +427,69 @@ String renderImportRulesAccordionHtml() {
                 title     : "Wake-Up / Gentle Wake-Up",
                 icon      : "fa-sun",
                 comm      : true,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Community — Gentle Wake Up", url: "https://community.hubitat.com/t/deprecated-gentle-wake-up/19973"]
                 ],
-                full100   : "Clock, sunrise/sunset, switch &amp; button triggers, gradual start &rarr; end dimmer brightness ramps, dynamic RGB hue-spectrum stepping (<code>stepHue</code>), start/end color temperatures, controller-switch cancellation, completion switches/modes/notifications, and auto-off timers.",
-                not100    : "Intermediate Kelvin-by-Kelvin color-temperature interpolation and legacy Child Controller progress attributes (<code>percentComplete</code>).",
-                workaround: "Builds a multi-action <code>repeatAction</code> ramp (<code>adjustLevel</code> + <code>stepHue</code>) with start/end CT presets and controller-switch stop gate."
+                full100   : "Clock, sunrise/sunset, switch &amp; button triggers, gradual start &rarr; end dimmer brightness ramps (<code>adjustLevel</code>), step-by-step Kelvin color-temperature interpolation (<code>adjustColorTemperature</code>), dynamic RGB hue-spectrum stepping (<code>stepHue</code>), controller-switch cancellation, completion switches/modes/notifications, and auto-off timers.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "webcore",
                 title     : "webCoRE",
                 icon      : "fa-code-branch",
                 comm      : "both",
-                is100     : false,
+                compat    : 90,
+                remark    : "JSON &amp; GZIP state.bin pistons compile to DAG; dynamic expression formulas use starter Flow",
                 docs      : [
                     [label: "Hubitat Docs — webCoRE", url: "https://docs2.hubitat.com/en/apps/webcore"]
                 ],
-                full100   : "Readable JSON Piston AST statements (<code>if / else</code>, <code>on events</code>, <code>every</code> periodic timers, <code>wait</code> delays, switch/level/CT/lock/notification/TTS/log/custom device commands).",
-                not100    : "Binary-chunked/encrypted piston storage (<code>state.bin</code>) and dynamic webCoRE math/string expression formulas.",
-                workaround: "Compiles readable piston ASTs directly into visual DAG branches and generates a device-bound starter Flow with Notes when a piston is stored as compressed binary chunks."
+                full100   : "Readable JSON and Base64+GZIP binary-chunked (<code>state.bin</code> / <code>chunk:*</code>) Piston AST statements (<code>if / else</code>, <code>on events</code>, <code>every</code> periodic timers, <code>wait</code> delays, switch/level/CT/lock/notification/TTS/log/custom device commands).",
+                not100    : "Encrypted external cloud-only piston tokens and dynamic webCoRE math/string expression formulas.",
+                workaround: "Decompresses local GZIP binary piston chunks and compiles ASTs directly into visual DAG branches, falling back to a device-bound starter Flow only when statements are externally encrypted."
             ],
             [
                 key       : "zoneMotionControllers",
                 title     : "Zone Motion Controllers",
                 icon      : "fa-bullseye",
                 comm      : false,
-                is100     : false,
+                compat    : 100,
+                remark    : "",
                 docs      : [
                     [label: "Hubitat Docs — Zone Motion Controllers", url: "https://docs2.hubitat.com/en/apps/zone-motion-controller"]
                 ],
-                full100   : "All 3 Hubitat Motion Zone modes &mdash; <em>Motion Aggregation</em>, <em>Triggered Activation</em> (contact/switch confirmation window), and <em>False Motion Reduction</em> (all-sensors active gate) &mdash; plus inactivity timeouts and virtual motion (<code>active()</code>/<code>inactive()</code>) or switch outputs.",
-                not100    : "Auto-creation of a brand-new <code>mZone-*</code> virtual child device (existing <code>mZone-*</code> devices are detected and wired automatically).",
-                workaround: "Automatically binds your existing <code>mZone-*</code> virtual motion device or target switch and models all 3 zone modes 1:1."
+                full100   : "All 3 Hubitat Motion Zone modes &mdash; <em>Motion Aggregation</em>, <em>Triggered Activation</em> (contact/switch confirmation window), and <em>False Motion Reduction</em> (all-sensors active gate) &mdash; plus inactivity timeouts and automatic binding or auto-creation of <code>mZone-*</code> Virtual Motion Sensor child devices.",
+                not100    : "",
+                workaround: ""
             ]
         ]
         sources.sort { Map a, Map b -> (a.title as String).toLowerCase() <=> (b.title as String).toLowerCase() }
 
         String ovRowsHtml = sources.collect { Map c ->
+            int score = (c.compat instanceof Number) ? ((Number) c.compat).intValue() : 100
             String typeBadge = (c.comm == "both")
                 ? '<span class="rc-import-type-badge is-native">Native / Community</span>'
                 : ((c.comm == true)
                     ? '<span class="rc-import-type-badge is-community">Community</span>'
                     : '<span class="rc-import-type-badge is-native">Native</span>')
 
-            String compatHoverHtml = (c.is100 == true)
-                ? """<div class="font-semibold text-900 mb-1">${c.title} &mdash; 100% Import Compatibility</div><div><strong class="text-green-600"><i class="fa-regular fa-circle-check mr-1"></i>100% Supported:</strong> ${c.full100}</div>"""
-                : """<div class="font-semibold text-900 mb-1">${c.title} &mdash; Closest-Match Compatibility</div><div class="mb-2"><strong class="text-orange-500"><i class="fa-regular fa-triangle-exclamation mr-1"></i>Not Covered 100%:</strong> ${c.not100}</div><div class="mb-2"><strong class="text-primary"><i class="fa-regular fa-wand-magic-sparkles mr-1"></i>Workaround on Import:</strong> ${c.workaround}</div><div><strong class="text-green-600"><i class="fa-regular fa-circle-check mr-1"></i>Covered 100%:</strong> ${c.full100}</div>"""
+            String compatBadgeHtml = (score >= 100)
+                ? '<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap">100%</span>'
+                : """<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap">${score}%</span>"""
 
-            String compatBadgeHtml = (c.is100 == true)
-                ? """<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="${escapeHtml(compatHoverHtml)}">100%</span>"""
-                : """<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="${escapeHtml(compatHoverHtml)}">Closest match</span>"""
+            String remarksHtml
+            String remarkSortVal = ""
+            if (score >= 100) {
+                remarksHtml = '<span class="text-500">-</span>'
+            } else {
+                int notCoveredPct = Math.max(0, 100 - score)
+                String compatHoverHtml = """<div class="font-semibold text-900 mb-2">${c.title} &mdash; ${score}% Compatibility</div><div class="mb-2"><strong class="text-green-600"><i class="fa-regular fa-circle-check mr-1"></i>Covered (${score}%):</strong> ${c.full100}</div><div class="mb-2"><strong class="text-orange-500"><i class="fa-regular fa-triangle-exclamation mr-1"></i>Not covered (${notCoveredPct}%):</strong> ${c.not100}</div><div><strong class="text-primary"><i class="fa-regular fa-wand-magic-sparkles mr-1"></i>Workaround:</strong> ${c.workaround}</div>"""
+                String remarkRaw = (c.remark ?: "") as String
+                remarkSortVal = remarkRaw
+                remarksHtml = """<span class="rc-import-remark-text rc-import-badge-hover" tabindex="0" data-hover-html="${escapeHtml(compatHoverHtml)}">${remarkRaw}</span>"""
+            }
 
             List<Map> docLinks = (c.docs instanceof List) ? (List<Map>) c.docs : []
             String docsHtml = docLinks.collect { Map dl ->
@@ -457,27 +498,46 @@ String renderImportRulesAccordionHtml() {
             String primaryDocSort = docLinks.isEmpty() ? "" : (docLinks[0].label as String)
 
             return """
-                <tr class="rc-import-overview-row" data-import-source="${c.key}" data-ov-compat="${c.is100 == true ? '100' : 'closest'}" data-ov-doc="${escapeHtml(primaryDocSort)}">
+                <tr class="rc-import-overview-row" data-import-source="${c.key}" data-ov-compat="${score}" data-ov-doc="${escapeHtml(primaryDocSort)}" data-ov-remark="${escapeHtml(remarkSortVal)}">
                     <td>
                         <div class="flex align-items-center gap-2 min-w-0">
                             <span class="rc-import-src-icon p-tag p-tag-info"><i class="fa-regular ${c.icon}"></i></span>
                             <span class="font-medium text-900 rc-cell-ellipsis" title="${escapeHtml(c.title as String)}">${escapeHtml(c.title as String)}</span>
                         </div>
                     </td>
-                    <td class="white-space-nowrap">${compatBadgeHtml}</td>
                     <td><div class="flex flex-wrap align-items-center row-gap-1">${docsHtml}</div></td>
-                    <td class="white-space-nowrap">${typeBadge}</td>
-                    <td class="white-space-nowrap" data-ov-hub="${c.key}"><span class="rc-import-muted-badge">Checking...</span></td>
-                    <td data-ov-ana="${c.key}"><span class="text-xs text-500">&mdash;</span></td>
+                    <td><div class="flex flex-wrap align-items-center gap-1" data-ov-typecount="${c.key}">${typeBadge}</div></td>
+                    <td class="white-space-nowrap">${compatBadgeHtml}</td>
+                    <td>${remarksHtml}</td>
                 </tr>"""
         }.join("\n")
+
+        Closure<String> buildOverviewTableHead = { String tablePrefix ->
+            return """
+                                <colgroup>
+                                    <col style="width:21%;">
+                                    <col style="width:22%;">
+                                    <col style="width:19%;">
+                                    <col style="width:11%;">
+                                    <col style="width:27%;">
+                                </colgroup>
+                                <thead class="p-datatable-thead">
+                                    <tr>
+                                        <th class="rc-sortable-th p-sortable-column is-sorted p-highlight" data-ov-table="${tablePrefix}" data-ov-sort="source" tabindex="0" role="columnheader" aria-sort="ascending"><span class="rc-th-inner"><span>Source</span><i class="fa-regular fa-arrow-up rc-sort-icon"></i></span></th>
+                                        <th class="rc-sortable-th p-sortable-column" data-ov-table="${tablePrefix}" data-ov-sort="docs" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Documentation</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
+                                        <th class="rc-sortable-th p-sortable-column" data-ov-table="${tablePrefix}" data-ov-sort="type" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Type &amp; Count</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
+                                        <th class="rc-sortable-th p-sortable-column" data-ov-table="${tablePrefix}" data-ov-sort="compat" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Compatibility</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
+                                        <th class="rc-sortable-th p-sortable-column" data-ov-table="${tablePrefix}" data-ov-sort="remarks" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Compatibility remarks</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
+                                    </tr>
+                                </thead>"""
+        }
 
         return stripLibraryMarkers("""
             <details id="importAccordion" class="p-card p-component border-1 surface-border border-round-lg shadow-none mb-3 hubitat-accordion" data-pc-name="card" data-pc-section="root">
                 <summary>
                     <div class="hubitat-summary-left flex align-items-center">
                         <span>Import Rules etc.</span>
-                        <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Consolidated read-only importer covering 32 Hubitat Native and Community automation apps. Review Import compatibility (hover any badge for details), open official Documentation in a new window, and click Analyze to inspect installed rules live and import selected rules in one batch.</span></span>
+                        <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Consolidated read-only importer covering 32 Hubitat Native and Community automation apps, split into Installed Sources and Not Installed Sources. Expanding this section automatically scans installed rules live, checks match levels against existing Flows, and populates Import Candidates for batch import.</span></span>
                     </div>
                     <div class="hubitat-summary-right">
                         <span id="importAccordionSummaryMeta" class="text-sm text-500 font-normal">32 sources</span>
@@ -485,62 +545,50 @@ String renderImportRulesAccordionHtml() {
                     </div>
                 </summary>
                 <div class="rc-accordion-body flex flex-column gap-3">
-                    <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column md:flex-row align-items-stretch md:align-items-center justify-content-between gap-3">
-                        <div class="flex align-items-start gap-3 flex-1 min-w-0">
-                            <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info"><i class="fa-regular fa-file-import text-xl"></i></div>
-                            <div class="flex-1 min-w-0">
-                                <div class="font-semibold text-900 text-base">Consolidated Rule Discovery &amp; Import</div>
-                                <p id="importAnalysisHeadline" class="text-sm text-600 m-0 mt-1 line-height-3">Supports 32 Native and Community Hubitat automation apps. Click <strong>Analyze</strong> to inspect installed rules, check match levels against existing Flows, and populate import candidates.</p>
+                    <details id="importInstalledSourcesAccordion" class="p-card p-component border-1 surface-border border-round-lg shadow-none hubitat-accordion rc-import-sub-accordion" open>
+                        <summary>
+                            <div class="hubitat-summary-left flex align-items-center gap-2">
+                                <span>Installed Sources</span>
+                                <span id="importInstalledCountBadge" class="rc-sensor-badge">Checking...</span>
                             </div>
-                        </div>
-                        <div class="flex align-items-center gap-2 flex-shrink-0">
-                            <button type="button" id="runImportAnalysisBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0">
-                                <span id="runImportAnalysisIcon" class="p-button-icon p-button-icon-left fa-regular fa-magnifying-glass"></span>
-                                <span id="runImportAnalysisLabel" class="p-button-label">Analyze</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="surface-card border-1 surface-border border-round-lg overflow-hidden">
-                        <div class="rc-import-section-hdr">
-                            <div class="font-semibold text-sm text-900 flex align-items-center gap-2">
-                                <span>Supported Sources Overview</span>
-                                <span class="rc-sensor-badge">32</span>
+                            <div class="hubitat-summary-right">
+                                <span id="importOverviewSubhint" class="text-xs text-500 font-normal">Hover compatibility remarks for coverage &amp; workarounds</span>
+                                <span class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span>
                             </div>
-                            <span id="importOverviewSubhint" class="text-xs text-500">Hover compatibility badges for coverage &amp; workarounds</span>
-                        </div>
+                        </summary>
                         <div class="rc-import-table-scroll p-datatable p-component p-datatable-sm p-datatable-hoverable-rows">
-                            <table id="importOverviewTable" class="rc-import-table p-datatable-table">
-                                <colgroup>
-                                    <col style="width:20%;">
-                                    <col style="width:15%;">
-                                    <col style="width:25%;">
-                                    <col style="width:11%;">
-                                    <col style="width:13%;">
-                                    <col style="width:16%;">
-                                </colgroup>
-                                <thead class="p-datatable-thead">
-                                    <tr>
-                                        <th class="rc-sortable-th p-sortable-column is-sorted p-highlight" data-ov-sort="source" tabindex="0" role="columnheader" aria-sort="ascending"><span class="rc-th-inner"><span>Source</span><i class="fa-regular fa-arrow-up rc-sort-icon"></i></span></th>
-                                        <th class="rc-sortable-th p-sortable-column" data-ov-sort="compat" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Import compatibility</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
-                                        <th class="rc-sortable-th p-sortable-column" data-ov-sort="docs" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Documentation</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
-                                        <th class="rc-sortable-th p-sortable-column" data-ov-sort="type" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Type</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
-                                        <th class="rc-sortable-th p-sortable-column" data-ov-sort="hub" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Hub Status</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
-                                        <th class="rc-sortable-th p-sortable-column" data-ov-sort="analysis" tabindex="0" role="columnheader" aria-sort="none"><span class="rc-th-inner"><span>Analysis</span><i class="fa-regular fa-sort rc-sort-icon"></i></span></th>
-                                    </tr>
-                                </thead>
-                                <tbody id="importOverviewTbody" class="p-datatable-tbody">${ovRowsHtml}
+                            <table id="importInstalledTable" class="rc-import-table p-datatable-table">${buildOverviewTableHead("installed")}
+                                <tbody id="importInstalledTbody" class="p-datatable-tbody">
+                                    <tr><td colspan="5" class="p-3 text-center text-sm text-500"><i class="fa-regular fa-spinner fa-spin mr-2"></i>Checking installed sources on this hub...</td></tr>
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </details>
 
-                    <div id="importDetailSection" class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column gap-3">
-                        <div>
-                            <div class="rc-sensor-picker-toolbar">
-                                <div class="rc-sensor-picker-summary flex-wrap">
-                                    <i id="brImportSummaryIcon" class="fa-regular fa-circle-info text-600" aria-hidden="true"></i>
-                                    <span class="font-semibold text-sm text-900">Import Candidates</span>
+                    <details id="importNotInstalledSourcesAccordion" class="p-card p-component border-1 surface-border border-round-lg shadow-none hubitat-accordion rc-import-sub-accordion">
+                        <summary>
+                            <div class="hubitat-summary-left flex align-items-center gap-2">
+                                <span>Not Installed Sources</span>
+                                <span id="importNotInstalledCountBadge" class="rc-sensor-badge">32</span>
+                            </div>
+                            <div class="hubitat-summary-right">
+                                <span id="importNotInstalledSubhint" class="text-xs text-500 font-normal">Supported sources not installed on this hub</span>
+                                <span class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span>
+                            </div>
+                        </summary>
+                        <div class="rc-import-table-scroll p-datatable p-component p-datatable-sm p-datatable-hoverable-rows">
+                            <table id="importNotInstalledTable" class="rc-import-table p-datatable-table">${buildOverviewTableHead("notInstalled")}
+                                <tbody id="importNotInstalledTbody" class="p-datatable-tbody">${ovRowsHtml}
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+
+                    <div id="importDetailSection" class="flex flex-column gap-3">
+                        <div id="importCandidatesCard" class="p-card p-component border-1 surface-border border-round-lg shadow-none rc-import-candidates-card" data-pc-name="card" data-pc-section="root">
+                            <div class="rc-import-section-hdr">
+                                <div class="flex align-items-center gap-2 flex-wrap">
+                                    <span class="rc-import-candidates-title">Import Candidates</span>
                                     <span id="brImportSelectedBadge" class="rc-sensor-badge">0 / 0 selected</span>
                                 </div>
                                 <div class="rc-sensor-picker-toolbar-actions">
@@ -556,7 +604,7 @@ String renderImportRulesAccordionHtml() {
                                 </div>
                             </div>
 
-                            <div class="rc-import-candidates-scroll border-1 surface-border border-round p-datatable p-component p-datatable-sm p-datatable-hoverable-rows">
+                            <div class="rc-import-candidates-scroll p-datatable p-component p-datatable-sm p-datatable-hoverable-rows">
                                 <table id="importCandidateTable" class="rc-import-table p-datatable-table">
                                     <colgroup>
                                         <col style="width:68px;">
@@ -575,7 +623,7 @@ String renderImportRulesAccordionHtml() {
                                         </tr>
                                     </thead>
                                     <tbody id="brImportFlowsList" class="p-datatable-tbody">
-                                        <tr><td colspan="5" class="p-4 text-center text-sm text-600"><i class="fa-regular fa-magnifying-glass mr-2 text-primary"></i>Click <strong>Analyze</strong> above to scan installed Hubitat rules and populate potential import candidates here.</td></tr>
+                                        <tr><td colspan="5" class="p-4 text-center text-sm text-600"><i class="fa-regular fa-spinner fa-spin mr-2 text-primary"></i>Scanning installed Hubitat rules and streaming candidates...</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -621,7 +669,7 @@ String getGuidedImportControllerJs() {
           singular: 'Auto Lock rule',
           icon: 'fa-lock',
           comm: true,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return /^Auto Lock/i.test(t) && !/Parent/i.test(t); },
           matchParent: function(t) { return /^Auto Lock.*Parent/i.test(t) || t === 'Auto Lock'; },
           matchCode: function(n) { return /Auto Lock/i.test(n); }
@@ -632,7 +680,7 @@ String getGuidedImportControllerJs() {
           singular: 'Smarter Humidity Fan rule',
           icon: 'fa-fan',
           comm: true,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return /Smarter Humidity Fan|Bathroom Humidity Fan/i.test(t) && !/Parent/i.test(t); },
           matchParent: function(t) { return /Humidity Fan.*Parent/i.test(t); },
           matchCode: function(n) { return /Smarter Humidity Fan|Bathroom Humidity Fan/i.test(n); }
@@ -643,7 +691,7 @@ String getGuidedImportControllerJs() {
           singular: 'Basic Rule',
           icon: 'fa-wand-magic-sparkles',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return t === 'Basic Rule-1.0' || /^Basic Rule[- ]/i.test(t); },
           matchParent: function(t) { return t === 'Basic Rules'; },
           matchCode: null
@@ -654,7 +702,7 @@ String getGuidedImportControllerJs() {
           singular: 'Battery Monitor 2.0 app',
           icon: 'fa-battery-half',
           comm: true,
-          is100: false,
+          compat: 85,
           matchType: function(t) { return /^Battery Monitor/i.test(t) || /^Battery Notifier/i.test(t) || /^Low Battery/i.test(t); },
           matchParent: function() { return false; },
           matchCode: function(n) { return /Battery Monitor|Battery Notifier/i.test(n); }
@@ -665,7 +713,7 @@ String getGuidedImportControllerJs() {
           singular: 'Button Controller',
           icon: 'fa-sliders',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) {
               return t === 'Button Controller-5.1' || t === 'Button Controller-5.0' ||
                   t.indexOf('Button Controller-') === 0 || t.indexOf('Basic Button Controller') === 0;
@@ -679,7 +727,7 @@ String getGuidedImportControllerJs() {
           singular: 'Circadian Daylight app',
           icon: 'fa-sun-bright',
           comm: true,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return /Circadian Daylight|Adaptive Daylight/i.test(t) && !/Parent|Coordinator/i.test(t); },
           matchParent: function(t) { return /Circadian Daylight.*Parent|Circadian Daylight Coordinator/i.test(t); },
           matchCode: function(n) { return /Circadian Daylight|Adaptive Daylight/i.test(n); }
@@ -690,7 +738,7 @@ String getGuidedImportControllerJs() {
           singular: 'Color Animation instance',
           icon: 'fa-rainbow',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return /^Color Animation[- ]/i.test(t) || t === 'Color Animation Child' || t === 'Color Animation App'; },
           matchParent: function(t) { return t === 'Color Animation' || t === 'Color Animations'; },
           matchCode: null
@@ -701,7 +749,7 @@ String getGuidedImportControllerJs() {
           singular: 'Combined Presence rule',
           icon: 'fa-location-dot',
           comm: true,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return (/Combined Presence/i.test(t) && t !== 'Combined Presence') || /Presence Combiner|Presence Governor/i.test(t); },
           matchParent: function(t) { return t === 'Combined Presence' || t === 'Presence Governor'; },
           matchCode: function(n) { return /Combined Presence|Presence Governor/i.test(n); }
@@ -712,7 +760,7 @@ String getGuidedImportControllerJs() {
           singular: 'Device Activity Check app',
           icon: 'fa-heart-pulse',
           comm: true,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return /^Device Activity Check/i.test(t); },
           matchParent: function() { return false; },
           matchCode: function(n) { return /Device Activity Check/i.test(n); }
@@ -723,7 +771,7 @@ String getGuidedImportControllerJs() {
           singular: 'Dimmer Button Controller rule',
           icon: 'fa-circle-dot',
           comm: true,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return t.indexOf('Dimmer Button Controller (Child App)') === 0; },
           matchParent: function(t) { return t.indexOf('Dimmer Button Controller') === 0 && t.indexOf('(Child App)') === -1; },
           matchCode: function(n) { return /Dimmer Button Controller/i.test(n); }
@@ -734,7 +782,7 @@ String getGuidedImportControllerJs() {
           singular: 'Event Engine Cog',
           icon: 'fa-cog',
           comm: true,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return /Event Engine Cog/i.test(t) || /^EE[- ]Cog/i.test(t); },
           matchParent: function(t) { return t === 'Event Engine'; },
           matchCode: function(n) { return /Event Engine/i.test(n); }
@@ -745,7 +793,7 @@ String getGuidedImportControllerJs() {
           singular: 'Group-2.1 group',
           icon: 'fa-layer-group',
           comm: false,
-          is100: false,
+          compat: 95,
           matchType: function(t) { return t === 'Group-2.1' || t === 'Group-2.0' || /^Group[- ]2[.]/i.test(t); },
           matchParent: function(t) { return t === 'Groups and Scenes'; },
           matchCode: null
@@ -756,7 +804,7 @@ String getGuidedImportControllerJs() {
           singular: 'Scene Transition',
           icon: 'fa-sliders-simple',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return /^Scene Transition/i.test(t); },
           matchParent: function(t) { return t === 'Groups and Scenes'; },
           matchCode: null
@@ -767,7 +815,7 @@ String getGuidedImportControllerJs() {
           singular: 'HSM Custom Rule',
           icon: 'fa-shield-halved',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return t === 'AlertCustom' || /^Custom Monitoring/i.test(t) || /^HSM Custom/i.test(t); },
           matchParent: function(t) { return /Safety Monitor/i.test(t); },
           matchCode: null
@@ -778,7 +826,7 @@ String getGuidedImportControllerJs() {
           singular: 'Hubitat Safety Monitor configuration',
           icon: 'fa-shield-check',
           comm: false,
-          is100: false,
+          compat: 85,
           matchType: function(t) { return t === 'Hubitat Safety Monitor' || t === 'Hubitat\u00ae Safety Monitor'; },
           matchParent: function() { return false; },
           matchCode: null
@@ -790,7 +838,7 @@ String getGuidedImportControllerJs() {
           singular: 'Mirror / Switch Binding',
           icon: 'fa-clone',
           comm: 'both',
-          is100: true,
+          compat: 100,
           matchType: function(t) { return t === 'Mirror Me' || /^Mirror Me[- ]/i.test(t) || /^Switch Binding/i.test(t); },
           matchParent: function(t) { return t === 'Mirror' || /^Switch Bindings/i.test(t); },
           matchCode: function(n) { return /Switch Binding/i.test(n); }
@@ -801,7 +849,7 @@ String getGuidedImportControllerJs() {
           singular: 'Mode Manager configuration',
           icon: 'fa-clock',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return t === 'Mode Manager' || t.indexOf('Mode Manager ') === 0 || t.indexOf('Mode Manager-') === 0; },
           matchParent: function() { return false; },
           matchCode: null
@@ -812,7 +860,7 @@ String getGuidedImportControllerJs() {
           singular: 'Motion/Mode Lighting rule',
           icon: 'fa-lightbulb',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) {
               return t === 'Motion Lighting' || t === 'Mode Lighting' ||
                   t.indexOf('Motion Lighting ') === 0 || t.indexOf('Motion Lighting-') === 0 ||
@@ -827,7 +875,7 @@ String getGuidedImportControllerJs() {
           singular: 'Notifier rule',
           icon: 'fa-bell',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return t === 'Notifier' || t.indexOf('Notifier ') === 0 || t.indexOf('Notifier-') === 0; },
           matchParent: function(t) { return t === 'Notifications'; },
           matchCode: null
@@ -838,7 +886,7 @@ String getGuidedImportControllerJs() {
           singular: 'Power and Energy rule',
           icon: 'fa-plug-circle-bolt',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return /Load Shedding|Maximum Usage|Power Auto[- ]?Off/i.test(t); },
           matchParent: function(t) { return t === 'Power and Energy Manager'; },
           matchCode: null
@@ -849,7 +897,7 @@ String getGuidedImportControllerJs() {
           singular: 'Room Lighting instance',
           icon: 'fa-lamp',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return t === 'Room Lights' || /^Room Light/i.test(t) && t !== 'Room Lighting'; },
           matchParent: function(t) { return t === 'Room Lighting'; },
           matchCode: null
@@ -860,7 +908,7 @@ String getGuidedImportControllerJs() {
           singular: 'Rule Machine 5.1 rule',
           icon: 'fa-gears',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return t === 'Rule-5.1' || t === 'Rule-5.0' || /^Rule-5[.]/i.test(t); },
           matchParent: function(t) { return t === 'Rule Machine'; },
           matchCode: null
@@ -871,7 +919,7 @@ String getGuidedImportControllerJs() {
           singular: 'Legacy Rule Machine rule',
           icon: 'fa-clock-rotate-left',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return /^Rule-[34][.]/i.test(t); },
           matchParent: function(t) { return t === 'Rule Machine Legacy'; },
           matchCode: null
@@ -882,7 +930,7 @@ String getGuidedImportControllerJs() {
           singular: 'Scene-1.2 scene',
           icon: 'fa-palette',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return t === 'Scene-1.2' || t === 'Scene-1.1' || /^Scene[- ]1[.]/i.test(t); },
           matchParent: function(t) { return t === 'Groups and Scenes'; },
           matchCode: null
@@ -893,7 +941,7 @@ String getGuidedImportControllerJs() {
           singular: 'Simple Automation Rule',
           icon: 'fa-bolt',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return t === 'Simple Automation Rule 1.2' || t.indexOf('Simple Automation Rule ') === 0 || t.indexOf('Simple Automation Rule-') === 0; },
           matchParent: function(t) { return t === 'Simple Automation Rules'; },
           matchCode: null
@@ -904,7 +952,7 @@ String getGuidedImportControllerJs() {
           singular: 'Thermostat Controller instance',
           icon: 'fa-temperature-half',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return /^Thermostat Controller[- ]2/i.test(t) || t === 'Thermostat Controller Child' || (t.indexOf('Thermostat Controller') === 0 && t !== 'Thermostat Controllers'); },
           matchParent: function(t) { return t === 'Thermostat Controllers'; },
           matchCode: null
@@ -915,7 +963,7 @@ String getGuidedImportControllerJs() {
           singular: 'Thermostat Scheduler',
           icon: 'fa-sliders-up',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return t === 'Thermostat Scheduler 2.0' || t === 'Thermostat Scheduler' || t.indexOf('Thermostat Scheduler ') === 0 || t.indexOf('Thermostat Scheduler-') === 0; },
           matchParent: function(t) { return t === 'Thermostat Schedulers'; },
           matchCode: null
@@ -926,7 +974,7 @@ String getGuidedImportControllerJs() {
           singular: 'Vacation Lighting rule',
           icon: 'fa-plane-departure',
           comm: true,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return /Vacation Lighting|At Home Simulator/i.test(t) && !/Parent/i.test(t); },
           matchParent: function(t) { return /Vacation Lighting.*Parent/i.test(t); },
           matchCode: function(n) { return /Vacation Lighting|At Home Simulator/i.test(n); }
@@ -937,7 +985,7 @@ String getGuidedImportControllerJs() {
           singular: 'Visual Rule Builder rule',
           icon: 'fa-diagram-project',
           comm: false,
-          is100: true,
+          compat: 100,
           matchType: function(t) { return t === 'Visual Rule Builder 2.0' || t.indexOf('Visual Rule Builder ') === 0 || t.indexOf('Visual Rule Builder-') === 0; },
           matchParent: function(t) { return t === 'Visual Rule Builder'; },
           matchCode: null
@@ -948,7 +996,7 @@ String getGuidedImportControllerJs() {
           singular: 'Wake-Up rule',
           icon: 'fa-sun',
           comm: true,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return /Gentle Wake/i.test(t) || /^Wake[- ]?Up/i.test(t); },
           matchParent: function() { return false; },
           matchCode: function(n) { return /Gentle Wake|Wake[- ]?Up/i.test(n); }
@@ -959,7 +1007,7 @@ String getGuidedImportControllerJs() {
           singular: 'webCoRE Piston',
           icon: 'fa-code-branch',
           comm: 'both',
-          is100: false,
+          compat: 90,
           matchType: function(t) { return /webCoRE Piston/i.test(t); },
           matchParent: function(t) { return /^webCoRE$/i.test(t); },
           matchCode: function(n) { return /webCoRE/i.test(n); }
@@ -970,7 +1018,7 @@ String getGuidedImportControllerJs() {
           singular: 'Motion Zone',
           icon: 'fa-bullseye',
           comm: false,
-          is100: false,
+          compat: 100,
           matchType: function(t) { return /^Motion Zone/i.test(t); },
           matchParent: function(t) { return t === 'Zone Motion Controllers'; },
           matchCode: null
@@ -984,13 +1032,27 @@ String getGuidedImportControllerJs() {
   var TOTAL_IMPORT_SOURCES_CNT = SORTED_IMPORT_SOURCE_KEYS.length;
 
   var impAccEl = document.getElementById('importAccordion');
+  var installedAccEl = document.getElementById('importInstalledSourcesAccordion');
+  var notInstalledAccEl = document.getElementById('importNotInstalledSourcesAccordion');
+  var installedCountBadgeEl = document.getElementById('importInstalledCountBadge');
+  var notInstalledCountBadgeEl = document.getElementById('importNotInstalledCountBadge');
   var impSummaryMetaEl = document.getElementById('importAccordionSummaryMeta');
-  var impHeadlineEl = document.getElementById('importAnalysisHeadline');
   var impOverviewSubhintEl = document.getElementById('importOverviewSubhint');
-  var ovTbodyEl = document.getElementById('importOverviewTbody');
-  var runAnalyzeBtn = document.getElementById('runImportAnalysisBtn');
-  var runAnalyzeIcon = document.getElementById('runImportAnalysisIcon');
-  var runAnalyzeLbl = document.getElementById('runImportAnalysisLabel');
+  var installedTbodyEl = document.getElementById('importInstalledTbody');
+  var notInstalledTbodyEl = document.getElementById('importNotInstalledTbody');
+  if (notInstalledAccEl) notInstalledAccEl.open = false;
+
+  // Cache all 32 overview row DOM nodes and base Type badge HTML so dynamic list splitting never drops a row
+  var overviewRowBySource = {};
+  var baseTypeHtmlBySource = {};
+  document.querySelectorAll('.rc-import-overview-row').forEach(function(r) {
+      var k = r.getAttribute('data-import-source') || '';
+      if (!k) return;
+      overviewRowBySource[k] = r;
+      var tc = r.querySelector('[data-ov-typecount="' + k + '"]');
+      if (tc) baseTypeHtmlBySource[k] = tc.innerHTML;
+  });
+
   var srcFilterMountEl = document.getElementById('brImportSourceFilterMount');
   var visFilterMountEl = document.getElementById('brImportVisibilityMount');
   var brFilterInput = document.getElementById('brImportFilterInput');
@@ -999,7 +1061,6 @@ String getGuidedImportControllerJs() {
   var brSelNoneBtn = document.getElementById('brImportSelectNoneBtn');
   var brListEl = document.getElementById('brImportFlowsList');
   var brSelBadge = document.getElementById('brImportSelectedBadge');
-  var brSumIcon = document.getElementById('brImportSummaryIcon');
   var brAutoSwRow = document.getElementById('brAutoSwitchRow');
   var brAutoSwWrap = document.getElementById('brImportAutoSwitchWrap');
   var brAutoSwCb = document.getElementById('brImportAutoSwitchCb');
@@ -1013,21 +1074,22 @@ String getGuidedImportControllerJs() {
   var importSourcesSummary = {};
   var allAnalyzedCandidates = [];
   var hasRunFullAnalysis = false;
-  var presenceChecking = false;
-  var lastPresenceCheckAt = 0;
+  var lastAnalysisFinishedAt = 0;
   var brAnalyzing = false;
   var brImporting = false;
   var showAlreadyImported = false;
 
-  // Sort states (Candidate default: grouped by Source ascending, then Name ascending)
-  var ovSortCol = 'source';
-  var ovSortDir = 'asc';
+  // Independent sort states for Installed Sources, Not Installed Sources, and Candidate table (alphabetical default)
+  var ovSortState = {
+      installed: { col: 'source', dir: 'asc' },
+      notInstalled: { col: 'source', dir: 'asc' }
+  };
   var candSortCol = 'source';
   var candSortDir = 'asc';
 
   SORTED_IMPORT_SOURCE_KEYS.forEach(function(k) {
       hubPresenceBySource[k] = { checked: false, ruleCount: 0, parentInstalled: false, codeInstalled: false, stubs: [] };
-      importSourcesSummary[k] = { state: 'idle', total: 0, ready100: 0, similarFlow: 0, closestMatch: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
+      importSourcesSummary[k] = { state: 'idle', total: 0, ready100: 0, similarFlow: 0, partialCompat: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
   });
 
   // PrimeVue Multi-Select (Source filter) & Single-Select (Candidates vs Include Imported)
@@ -1068,9 +1130,44 @@ String getGuidedImportControllerJs() {
   function hideImportDiffPopup() {
       if (window.hideRcHelpPortal) window.hideRcHelpPortal();
   }
-  if (candScrollEl) {
-      candScrollEl.addEventListener('scroll', hideImportDiffPopup, { passive: true });
+  document.querySelectorAll('.rc-import-table-scroll, .rc-import-candidates-scroll').forEach(function(scEl) {
+      scEl.addEventListener('scroll', hideImportDiffPopup, { passive: true });
+  });
+
+  function syncTableMaxTenRows(tableId, rowSelector) {
+      var tbl = document.getElementById(tableId);
+      if (!tbl || !tbl.parentElement) return;
+      var scrollEl = tbl.parentElement;
+      var tbody = tbl.querySelector('tbody');
+      var rows = tbody ? tbody.querySelectorAll(rowSelector) : [];
+      if (!rows || rows.length <= 10) {
+          scrollEl.style.maxHeight = 'none';
+          scrollEl.style.overflowY = 'visible';
+          return;
+      }
+      scrollEl.style.overflowY = 'auto';
+      var thead = tbl.querySelector('thead');
+      var hdrH = thead ? thead.getBoundingClientRect().height : 0;
+      var firstRowH = rows[0] ? rows[0].getBoundingClientRect().height : 0;
+      if (hdrH > 0 && firstRowH > 0) {
+          var totalH = hdrH;
+          for (var i = 0; i < 10; i++) {
+              totalH += rows[i].getBoundingClientRect().height;
+          }
+          scrollEl.style.maxHeight = Math.ceil(totalH + 1) + 'px';
+      } else {
+          scrollEl.style.maxHeight = '520px';
+      }
   }
+
+  function syncAllImportTableHeights() {
+      syncTableMaxTenRows('importInstalledTable', '.rc-import-overview-row');
+      syncTableMaxTenRows('importNotInstalledTable', '.rc-import-overview-row');
+      syncTableMaxTenRows('importCandidateTable', '.rc-import-cand-row');
+  }
+  window.addEventListener('resize', function() {
+      if (impAccEl && impAccEl.open) syncAllImportTableHeights();
+  });
 ''' + "\n" + '''
   function natStrCmp(a, b) {
       return String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' });
@@ -1141,131 +1238,116 @@ String getGuidedImportControllerJs() {
       });
   }
 
-  function getHubStatusRank(pres) {
-      if (!pres || !pres.checked) return 0;
-      if (pres.ruleCount > 0) return 1000 + pres.ruleCount;
-      if (pres.parentInstalled) return 2;
-      if (pres.codeInstalled) return 1;
-      return 0;
+  function isSourceInstalledOnHub(pres) {
+      return Boolean(pres && pres.checked && (pres.ruleCount > 0 || pres.parentInstalled || pres.codeInstalled));
   }
 
-  function sortOverviewRowsDom() {
-      if (!ovTbodyEl) return;
-      var rows = Array.prototype.slice.call(ovTbodyEl.querySelectorAll('.rc-import-overview-row'));
-      var mul = (ovSortDir === 'desc') ? -1 : 1;
+  function sortOverviewRowList(rows, sortState) {
+      var col = (sortState && sortState.col) || 'source';
+      var mul = (sortState && sortState.dir === 'desc') ? -1 : 1;
       rows.sort(function(ra, rb) {
           var ka = ra.getAttribute('data-import-source') || '';
           var kb = rb.getAttribute('data-import-source') || '';
-          var sa = IMPORT_SOURCE_CATALOG[ka] || { title: ka, comm: false, is100: false };
-          var sb = IMPORT_SOURCE_CATALOG[kb] || { title: kb, comm: false, is100: false };
+          var sa = IMPORT_SOURCE_CATALOG[ka] || { title: ka, comm: false, compat: 100 };
+          var sb = IMPORT_SOURCE_CATALOG[kb] || { title: kb, comm: false, compat: 100 };
           var pa = hubPresenceBySource[ka] || {};
           var pb = hubPresenceBySource[kb] || {};
-          var ua = importSourcesSummary[ka] || {};
-          var ub = importSourcesSummary[kb] || {};
           var cmp = 0;
-          if (ovSortCol === 'compat') {
-              var ca = sa.is100 ? 0 : 1;
-              var cb = sb.is100 ? 0 : 1;
-              cmp = (ca - cb) * mul;
-          } else if (ovSortCol === 'docs') {
+          if (col === 'compat') {
+              cmp = ((sa.compat || 0) - (sb.compat || 0)) * mul;
+          } else if (col === 'docs') {
               var da = ra.getAttribute('data-ov-doc') || '';
               var db = rb.getAttribute('data-ov-doc') || '';
               cmp = natStrCmp(da, db) * mul;
-          } else if (ovSortCol === 'type') {
+          } else if (col === 'type') {
               var ta = sa.comm === 'both' ? 'Native / Community' : (sa.comm ? 'Community' : 'Native');
               var tb = sb.comm === 'both' ? 'Native / Community' : (sb.comm ? 'Community' : 'Native');
               cmp = natStrCmp(ta, tb) * mul;
-          } else if (ovSortCol === 'hub') {
-              cmp = (getHubStatusRank(pa) - getHubStatusRank(pb)) * mul;
-          } else if (ovSortCol === 'analysis') {
-              var aa = (ua.importable || 0) * 1000 + (ua.alreadyImported || 0);
-              var ab = (ub.importable || 0) * 1000 + (ub.alreadyImported || 0);
-              cmp = (aa - ab) * mul;
+              if (cmp === 0) cmp = ((pb.ruleCount || 0) - (pa.ruleCount || 0)) * mul;
+          } else if (col === 'remarks') {
+              var ma = ra.getAttribute('data-ov-remark') || '';
+              var mb = rb.getAttribute('data-ov-remark') || '';
+              if (Boolean(ma) !== Boolean(mb)) {
+                  cmp = (ma ? -1 : 1) * mul;
+              } else {
+                  cmp = natStrCmp(ma, mb) * mul;
+              }
           } else {
               cmp = natStrCmp(sa.title, sb.title) * mul;
           }
           if (cmp !== 0) return cmp;
           return natStrCmp(sa.title, sb.title);
       });
-      rows.forEach(function(r) { ovTbodyEl.appendChild(r); });
+  }
 
-      document.querySelectorAll('#importOverviewTable th.rc-sortable-th').forEach(function(th) {
+  function syncOverviewSortHeadersDom(tableKey, tableSelector) {
+      var st = ovSortState[tableKey] || { col: 'source', dir: 'asc' };
+      document.querySelectorAll(tableSelector + ' th.rc-sortable-th').forEach(function(th) {
           var col = th.getAttribute('data-ov-sort');
-          var active = (col === ovSortCol);
+          var active = (col === st.col);
           th.classList.toggle('is-sorted', active);
           th.classList.toggle('p-highlight', active);
-          th.setAttribute('aria-sort', active ? (ovSortDir === 'desc' ? 'descending' : 'ascending') : 'none');
+          th.setAttribute('aria-sort', active ? (st.dir === 'desc' ? 'descending' : 'ascending') : 'none');
           var ic = th.querySelector('.rc-sort-icon');
           if (ic) {
-              ic.className = 'fa-regular ' + (active ? (ovSortDir === 'desc' ? 'fa-arrow-down' : 'fa-arrow-up') : 'fa-sort') + ' rc-sort-icon';
+              ic.className = 'fa-regular ' + (active ? (st.dir === 'desc' ? 'fa-arrow-down' : 'fa-arrow-up') : 'fa-sort') + ' rc-sort-icon';
           }
       });
   }
 
   function renderOverviewRowDom(srcKey) {
-      var hubCell = document.querySelector('[data-ov-hub="' + srcKey + '"]');
-      var anaCell = document.querySelector('[data-ov-ana="' + srcKey + '"]');
-      var rowEl = document.querySelector('.rc-import-overview-row[data-import-source="' + srcKey + '"]');
+      var rowEl = overviewRowBySource[srcKey];
+      if (!rowEl) return;
+      var tcCell = rowEl.querySelector('[data-ov-typecount="' + srcKey + '"]');
       var sc = IMPORT_SOURCE_CATALOG[srcKey];
       var pres = hubPresenceBySource[srcKey] || { checked: false, ruleCount: 0, parentInstalled: false, codeInstalled: false };
-      var sum = importSourcesSummary[srcKey] || { state: 'idle', total: 0, ready100: 0, similarFlow: 0, closestMatch: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
+      var sum = importSourcesSummary[srcKey] || { state: 'idle', total: 0, ready100: 0, similarFlow: 0, partialCompat: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
+      var isInst = isSourceInstalledOnHub(pres);
 
-      if (hubCell) {
-          if (!pres.checked) {
-              hubCell.innerHTML = '<span class="rc-import-muted-badge">Checking...</span>';
-          } else if (pres.ruleCount > 0) {
-              hubCell.innerHTML = '<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap">In use (' + pres.ruleCount + ')</span>';
-          } else if (pres.parentInstalled) {
-              hubCell.innerHTML = '<span class="rc-sensor-badge">Installed (0 used)</span>';
-          } else if (pres.codeInstalled) {
-              hubCell.innerHTML = '<span class="rc-sensor-badge">Code installed (0 used)</span>';
-          } else {
-              hubCell.innerHTML = '<span class="rc-import-muted-badge">Not installed</span>';
-          }
-      }
-
-      if (anaCell) {
-          if (sum.state === 'queued') {
-              anaCell.innerHTML = '<span class="text-xs text-500">Queued (' + pres.ruleCount + ')...</span>';
-          } else if (sum.state === 'analyzing') {
-              anaCell.innerHTML = '<span class="text-xs text-primary font-medium"><i class="fa-regular fa-spinner fa-spin mr-1"></i>Analyzing (' + pres.ruleCount + ')...</span>';
-          } else if (sum.state === 'error') {
-              anaCell.innerHTML = '<span class="p-tag p-tag-danger text-xs px-2 py-1 border-round white-space-nowrap">Check failed</span>';
-          } else if (sum.state === 'ready') {
-              if (sum.total === 0) {
-                  anaCell.innerHTML = '<span class="text-xs text-500">&mdash;</span>';
+      if (tcCell) {
+          var baseHtml = baseTypeHtmlBySource[srcKey] || '';
+          var pills = [baseHtml];
+          if (isInst) {
+              if (sum.state === 'queued') {
+                  pills.push('<span class="rc-sensor-badge">' + pres.ruleCount + ' queued</span>');
+              } else if (sum.state === 'analyzing') {
+                  pills.push('<span class="p-tag p-tag-info text-xs px-2 py-1 border-round white-space-nowrap"><i class="fa-regular fa-spinner fa-spin mr-1"></i>' + pres.ruleCount + '</span>');
+              } else if (sum.state === 'error') {
+                  pills.push('<span class="p-tag p-tag-danger text-xs px-2 py-1 border-round white-space-nowrap">Check failed</span>');
+              } else if (sum.state === 'ready') {
+                  if (sum.total === 0) {
+                      pills.push('<span class="rc-sensor-badge">0 rules</span>');
+                  } else {
+                      if (sum.ready100 > 0) {
+                          pills.push('<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap">' + sum.ready100 + ' ready</span>');
+                      }
+                      if (sum.partialCompat > 0) {
+                          var pScore = (sc && sc.compat < 100) ? sc.compat : 95;
+                          pills.push('<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap">' + sum.partialCompat + ' at ' + pScore + '%</span>');
+                      }
+                      if (sum.similarFlow > 0) {
+                          pills.push('<span class="p-tag p-tag-info text-xs px-2 py-1 border-round white-space-nowrap">' + sum.similarFlow + ' similar</span>');
+                      }
+                      if (sum.alreadyImported > 0) {
+                          var impTxt = (sum.alreadyImported === sum.total)
+                              ? ('All ' + sum.total + ' imported')
+                              : (sum.alreadyImported + ' imported');
+                          pills.push('<span class="rc-sensor-badge"><i class="fa-regular fa-check mr-1"></i>' + impTxt + '</span>');
+                      }
+                      if (sum.cannotImport > 0) {
+                          pills.push('<span class="p-tag p-tag-danger text-xs px-2 py-1 border-round white-space-nowrap">' + sum.cannotImport + ' unsupported</span>');
+                      }
+                  }
+              } else if (pres.ruleCount > 0) {
+                  pills.push('<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap">' + pres.ruleCount + (pres.ruleCount === 1 ? ' rule' : ' rules') + '</span>');
               } else {
-                  var chips = [];
-                  if (sum.ready100 > 0) {
-                      chips.push('<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap">' + sum.ready100 + ' ready</span>');
-                  }
-                  if (sum.closestMatch > 0) {
-                      chips.push('<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap">' + sum.closestMatch + ' closest match</span>');
-                  }
-                  if (sum.similarFlow > 0) {
-                      chips.push('<span class="p-tag p-tag-info text-xs px-2 py-1 border-round white-space-nowrap">' + sum.similarFlow + ' similar ' + (sum.similarFlow === 1 ? 'Flow' : 'Flows') + '</span>');
-                  }
-                  if (sum.alreadyImported > 0) {
-                      var impTxt = (sum.alreadyImported === sum.total)
-                          ? ('All ' + sum.total + ' imported')
-                          : (sum.alreadyImported + ' imported');
-                      chips.push('<span class="rc-sensor-badge"><i class="fa-regular fa-check mr-1"></i>' + impTxt + '</span>');
-                  }
-                  if (sum.cannotImport > 0) {
-                      chips.push('<span class="p-tag p-tag-danger text-xs px-2 py-1 border-round white-space-nowrap">' + sum.cannotImport + ' unsupported</span>');
-                  }
-                  anaCell.innerHTML = '<div class="flex flex-wrap align-items-center gap-1">' + chips.join('') + '</div>';
-              }
-          } else {
-              if (pres.checked && pres.ruleCount > 0) {
-                  anaCell.innerHTML = '<span class="text-xs text-600">Pending analysis</span>';
-              } else {
-                  anaCell.innerHTML = '<span class="text-xs text-500">&mdash;</span>';
+                  pills.push('<span class="rc-sensor-badge">0 rules</span>');
               }
           }
+          tcCell.innerHTML = pills.join('');
       }
 
-      if (rowEl && sc) {
+      if (sc) {
           var canClickFilter = hasRunFullAnalysis && pres.ruleCount > 0;
           var isFilteredOnly = Boolean(
               canClickFilter && sourceMultiSelect && !sourceMultiSelect.isAllSelected() &&
@@ -1276,16 +1358,74 @@ String getGuidedImportControllerJs() {
       }
   }
 
+  function partitionAndSortOverviewTables() {
+      var anyChecked = SORTED_IMPORT_SOURCE_KEYS.some(function(k) { return hubPresenceBySource[k] && hubPresenceBySource[k].checked; });
+      var instRows = [];
+      var notInstRows = [];
+      var totalInstRules = 0;
+
+      SORTED_IMPORT_SOURCE_KEYS.forEach(function(k) {
+          var rowEl = overviewRowBySource[k];
+          if (!rowEl) return;
+          var pres = hubPresenceBySource[k];
+          if (isSourceInstalledOnHub(pres)) {
+              instRows.push(rowEl);
+              totalInstRules += (pres.ruleCount || 0);
+          } else {
+              notInstRows.push(rowEl);
+          }
+      });
+
+      sortOverviewRowList(instRows, ovSortState.installed);
+      sortOverviewRowList(notInstRows, ovSortState.notInstalled);
+
+      if (installedTbodyEl) {
+          installedTbodyEl.innerHTML = '';
+          if (!anyChecked) {
+              installedTbodyEl.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-sm text-500"><i class="fa-regular fa-spinner fa-spin mr-2"></i>Checking installed sources on this hub...</td></tr>';
+          } else if (instRows.length === 0) {
+              installedTbodyEl.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-sm text-600">No supported rule sources are currently installed on this hub.</td></tr>';
+          } else {
+              instRows.forEach(function(r) { installedTbodyEl.appendChild(r); });
+          }
+      }
+
+      if (notInstalledTbodyEl) {
+          notInstalledTbodyEl.innerHTML = '';
+          if (notInstRows.length === 0) {
+              notInstalledTbodyEl.innerHTML = '<tr><td colspan="5" class="p-3 text-center text-sm text-600">All ' + TOTAL_IMPORT_SOURCES_CNT + ' supported sources are installed on this hub.</td></tr>';
+          } else {
+              notInstRows.forEach(function(r) { notInstalledTbodyEl.appendChild(r); });
+          }
+      }
+
+      if (installedCountBadgeEl) {
+          if (!anyChecked) {
+              installedCountBadgeEl.textContent = 'Checking...';
+          } else {
+              installedCountBadgeEl.textContent = instRows.length + (totalInstRules > 0 ? (' \u00b7 ' + totalInstRules + (totalInstRules === 1 ? ' rule' : ' rules')) : '');
+          }
+      }
+      if (notInstalledCountBadgeEl) {
+          notInstalledCountBadgeEl.textContent = String(notInstRows.length);
+      }
+
+      syncOverviewSortHeadersDom('installed', '#importInstalledTable');
+      syncOverviewSortHeadersDom('notInstalled', '#importNotInstalledTable');
+      syncTableMaxTenRows('importInstalledTable', '.rc-import-overview-row');
+      syncTableMaxTenRows('importNotInstalledTable', '.rc-import-overview-row');
+  }
+
   function renderAllOverviewRows() {
       SORTED_IMPORT_SOURCE_KEYS.forEach(renderOverviewRowDom);
-      sortOverviewRowsDom();
+      partitionAndSortOverviewTables();
   }
 
   function recomputeSourceSummaryFromCandidates(srcKey) {
       var list = allAnalyzedCandidates.filter(function(r) { return r.sourceKey === srcKey; });
       var r100 = 0;
       var simFlow = 0;
-      var closest = 0;
+      var partial = 0;
       var alr = 0;
       var bad = 0;
       list.forEach(function(r) {
@@ -1295,7 +1435,7 @@ String getGuidedImportControllerJs() {
               bad++;
           } else {
               if (Array.isArray(r.warnings) && r.warnings.length > 0) {
-                  closest++;
+                  partial++;
               } else {
                   r100++;
               }
@@ -1309,20 +1449,22 @@ String getGuidedImportControllerJs() {
           total: list.length,
           ready100: r100,
           similarFlow: simFlow,
-          closestMatch: closest,
-          importable: r100 + closest,
+          partialCompat: partial,
+          importable: r100 + partial,
           alreadyImported: alr,
           cannotImport: bad
       };
       renderOverviewRowDom(srcKey);
-      if (ovSortCol === 'analysis') sortOverviewRowsDom();
+      if (ovSortState.installed.col === 'type') partitionAndSortOverviewTables();
   }
 
   function syncOverallSummaryHeadline() {
+      var instSources = 0;
       var usedSources = 0;
       var totalStubs = 0;
       SORTED_IMPORT_SOURCE_KEYS.forEach(function(k) {
           var p = hubPresenceBySource[k];
+          if (isSourceInstalledOnHub(p)) instSources++;
           if (p && p.ruleCount > 0) {
               usedSources++;
               totalStubs += p.ruleCount;
@@ -1331,91 +1473,21 @@ String getGuidedImportControllerJs() {
 
       if (!hasRunFullAnalysis) {
           if (impSummaryMetaEl) {
-              impSummaryMetaEl.textContent = totalStubs > 0
-                  ? (usedSources + (usedSources === 1 ? ' source' : ' sources') + ' in use \u00b7 ' + totalStubs + (totalStubs === 1 ? ' rule' : ' rules'))
+              impSummaryMetaEl.textContent = brAnalyzing
+                  ? 'Scanning...'
                   : (TOTAL_IMPORT_SOURCES_CNT + ' sources');
-          }
-          if (impHeadlineEl && lastPresenceCheckAt > 0 && !brAnalyzing) {
-              if (totalStubs > 0) {
-                  impHeadlineEl.innerHTML = 'Detected <strong>' + totalStubs + (totalStubs === 1 ? ' rule' : ' rules') + '</strong> across <strong>' + usedSources + '</strong> active Hubitat ' + (usedSources === 1 ? 'source' : 'sources') + '. Click <strong>Analyze</strong> to inspect rules, check match levels against existing Flows, and populate candidates.';
-              } else {
-                  impHeadlineEl.innerHTML = 'Checked all ' + TOTAL_IMPORT_SOURCES_CNT + ' supported Native and Community sources &mdash; no rules are currently configured in those apps on this hub.';
-              }
           }
           return;
       }
 
       var totalCand = allAnalyzedCandidates.filter(function(r) { return r.canImport && !r.alreadyImported; }).length;
       var totalAlr = allAnalyzedCandidates.filter(function(r) { return r.alreadyImported; }).length;
-      var total100 = allAnalyzedCandidates.filter(function(r) {
-          return r.canImport && !r.alreadyImported && (!Array.isArray(r.warnings) || r.warnings.length === 0);
-      }).length;
-      var totalClosest = totalCand - total100;
 
       if (impSummaryMetaEl) {
           impSummaryMetaEl.textContent = totalCand > 0
               ? (totalCand + (totalCand === 1 ? ' candidate' : ' candidates') + (totalAlr > 0 ? (' \u00b7 ' + totalAlr + ' imported') : ''))
-              : (totalAlr > 0 ? ('All ' + totalAlr + ' imported') : '0 candidates');
+              : (totalAlr > 0 ? ('All ' + totalAlr + ' imported') : (instSources + ' installed'));
       }
-      if (impHeadlineEl && !brAnalyzing) {
-          if (allAnalyzedCandidates.length === 0) {
-              impHeadlineEl.innerHTML = 'Analysis complete &mdash; no installed rules were found across the ' + TOTAL_IMPORT_SOURCES_CNT + ' supported sources.';
-          } else if (totalCand === 0 && totalAlr === allAnalyzedCandidates.length) {
-              impHeadlineEl.innerHTML = 'Analysis complete (<strong>' + allAnalyzedCandidates.length + '</strong> rules across <strong>' + usedSources + '</strong> sources): all <strong>' + totalAlr + '</strong> rules are already 100% imported into Flows.';
-          } else {
-              var detailParts = [];
-              if (total100 > 0) detailParts.push(total100 + ' at 100%');
-              if (totalClosest > 0) detailParts.push(totalClosest + ' closest match');
-              var breakdownStr = detailParts.length > 0 ? (' (' + detailParts.join(', ') + ')') : '';
-              impHeadlineEl.innerHTML = 'Analysis complete (<strong>' + allAnalyzedCandidates.length + '</strong> rules across <strong>' + usedSources + '</strong> sources): <strong>' + totalCand + '</strong> import ' + (totalCand === 1 ? 'candidate' : 'candidates') + ' ready' + breakdownStr + (totalAlr > 0 ? (' &middot; <strong>' + totalAlr + '</strong> already imported.') : '.');
-          }
-      }
-  }
-
-  async function checkImportSourcesPresence(forceRefresh) {
-      if (presenceChecking || brAnalyzing || brImporting) return;
-      if (!forceRefresh && lastPresenceCheckAt > 0 && (Date.now() - lastPresenceCheckAt) < 8000) return;
-      presenceChecking = true;
-      try {
-          var results = await Promise.all([
-              fetch('/hub2/appsList', { cache: 'no-store' }).then(function(r) { return r.ok ? r.json() : null; }),
-              fetch('/app/list/data', { cache: 'no-store' }).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; })
-          ]);
-          var appsData = results[0];
-          var codeList = Array.isArray(results[1]) ? results[1] : [];
-          var appsTree = (appsData && Array.isArray(appsData.apps)) ? appsData.apps : [];
-
-          SORTED_IMPORT_SOURCE_KEYS.forEach(function(k) {
-              var sc = IMPORT_SOURCE_CATALOG[k];
-              var found = [];
-              var stateRef = { parentInstalled: false };
-              parseSourceTreeWithPresence(appsTree, sc, found, stateRef);
-              found.sort(function(a, b) { return natStrCmp(a.name, b.name) || (a.id - b.id); });
-              var codeFound = false;
-              if (sc.matchCode && codeList.length > 0) {
-                  codeFound = codeList.some(function(c) {
-                      var nm = String((c && (c.name || c.title)) || '');
-                      return sc.matchCode(nm);
-                  });
-              }
-              hubPresenceBySource[k] = {
-                  checked: true,
-                  ruleCount: found.length,
-                  parentInstalled: stateRef.parentInstalled,
-                  codeInstalled: codeFound,
-                  stubs: found
-              };
-          });
-          lastPresenceCheckAt = Date.now();
-          renderAllOverviewRows();
-          syncOverallSummaryHeadline();
-      } catch (err) {
-          SORTED_IMPORT_SOURCE_KEYS.forEach(function(k) {
-              hubPresenceBySource[k].checked = true;
-          });
-          renderAllOverviewRows();
-      }
-      presenceChecking = false;
   }
 ''' + "\n" + '''
   async function fetchSourceItemStatusWithChildren(item) {
@@ -1431,6 +1503,34 @@ String getGuidedImportControllerJs() {
                       .catch(function() { return null; });
               }));
               mainJson.childRules = childPayloads.filter(function(cp) { return cp != null; });
+          }
+          if (item.sourceKey === 'sceneTransition' && Array.isArray(mainJson.appSettings)) {
+              var findSceneStubId = function(settingNames) {
+                  for (var si = 0; si < mainJson.appSettings.length; si++) {
+                      var sObj = mainJson.appSettings[si];
+                      if (!sObj || settingNames.indexOf(String(sObj.name || '')) === -1) continue;
+                      var rawV = String(sObj.value != null ? sObj.value : '').trim();
+                      if (!rawV) continue;
+                      if (/^[0-9]+$/.test(rawV)) {
+                          var numId = Number(rawV);
+                          var sceneStubs = (hubPresenceBySource.scene12 && Array.isArray(hubPresenceBySource.scene12.stubs)) ? hubPresenceBySource.scene12.stubs : [];
+                          if (sceneStubs.some(function(st) { return st.id === numId; })) return numId;
+                      }
+                      var stubs2 = (hubPresenceBySource.scene12 && Array.isArray(hubPresenceBySource.scene12.stubs)) ? hubPresenceBySource.scene12.stubs : [];
+                      var byNm = stubs2.find(function(st) { return st.name && rawV.toLowerCase().indexOf(st.name.toLowerCase()) !== -1; });
+                      if (byNm) return byNm.id;
+                  }
+                  return null;
+              };
+              var startScId = findSceneStubId(['scene1', 'startScene', 'firstScene']);
+              var endScId = findSceneStubId(['scene2', 'endScene', 'secondScene']);
+              var scPromises = [
+                  startScId ? fetch('/installedapp/statusJson/' + encodeURIComponent(startScId), { cache: 'no-store' }).then(function(sr) { return sr.ok ? sr.json() : null; }).catch(function() { return null; }) : Promise.resolve(null),
+                  endScId ? fetch('/installedapp/statusJson/' + encodeURIComponent(endScId), { cache: 'no-store' }).then(function(er) { return er.ok ? er.json() : null; }).catch(function() { return null; }) : Promise.resolve(null)
+              ];
+              var scResults = await Promise.all(scPromises);
+              if (scResults[0]) mainJson.startSceneStatus = scResults[0];
+              if (scResults[1]) mainJson.endSceneStatus = scResults[1];
           }
           return mainJson;
       } catch (e) {
@@ -1594,7 +1694,9 @@ String getGuidedImportControllerJs() {
   function getRuleStatusSearchText(r) {
       var notesTxt = getCandidatePlainNotesText(r);
       var hasWarns = Array.isArray(r.warnings) && r.warnings.length > 0;
-      var compatTxt = hasWarns ? 'closest match' : '100% compatible';
+      var sc = IMPORT_SOURCE_CATALOG[r.sourceKey];
+      var cScore = (sc && sc.compat < 100) ? sc.compat : 95;
+      var compatTxt = hasWarns ? (cScore + '% compatible') : '100% compatible';
       if (r.alreadyImported) return 'already imported ' + compatTxt + ' ' + notesTxt;
       if (!r.canImport) return 'cannot import ' + notesTxt;
       var simTxt = (r.matchPercent >= 25) ? ('similar flow ' + r.matchPercent + '% ') : 'no match new ';
@@ -1620,9 +1722,6 @@ String getGuidedImportControllerJs() {
       if (brSelBadge) {
           brSelBadge.textContent = selTotal + ' / ' + selectableAll.length + ' selected';
           brSelBadge.className = 'rc-sensor-badge ' + (selTotal > 0 ? 'is-active' : '');
-      }
-      if (brSumIcon) {
-          brSumIcon.className = selTotal > 0 ? 'fa-regular fa-circle-check text-green-500' : 'fa-regular fa-circle-info text-600';
       }
       if (brSelAllBtn) {
           var allDis = !hasRunFullAnalysis || brImporting || brAnalyzing || visibleSelectable.length === 0 || visibleSelectedCnt === visibleSelectable.length;
@@ -1685,12 +1784,14 @@ String getGuidedImportControllerJs() {
           pills.push('<span class="rc-import-muted-badge rc-import-badge-hover white-space-nowrap" tabindex="0" data-hover-html="' + escapeHtml(newHover) + '">No match</span>');
       }
 
-      // Only add a yellow notification badge when this candidate cannot be imported 100% identically
+      // Only add a yellow compatibility score badge when this candidate has compatibility remarks (<100%)
       var warnArr = Array.isArray(r.warnings) ? r.warnings : [];
       if (warnArr.length > 0) {
-          var wHover = '<strong><i class="fa-regular fa-triangle-exclamation mr-1"></i>Not 100% identical (' + warnArr.length + (warnArr.length === 1 ? ' workaround' : ' workarounds') + '):</strong><ul class="rc-import-diff-list mt-1">' +
+          var scCand = IMPORT_SOURCE_CATALOG[r.sourceKey];
+          var candScore = (scCand && scCand.compat < 100) ? scCand.compat : 95;
+          var wHover = '<strong><i class="fa-regular fa-triangle-exclamation mr-1"></i>' + candScore + '% Compatibility (' + warnArr.length + (warnArr.length === 1 ? ' remark' : ' remarks') + '):</strong><ul class="rc-import-diff-list mt-1">' +
               warnArr.map(function(w) { return '<li>' + escapeHtml(formatCleanWarningText(w, r.name)) + '</li>'; }).join('') + '</ul>';
-          pills.push('<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(wHover) + '"><i class="fa-regular fa-triangle-exclamation mr-1"></i>Closest match</span>');
+          pills.push('<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(wHover) + '"><i class="fa-regular fa-triangle-exclamation mr-1"></i>' + candScore + '%</span>');
       }
 
       return '<div class="flex flex-wrap align-items-center gap-1">' + pills.join('') + '</div>';
@@ -1701,17 +1802,12 @@ String getGuidedImportControllerJs() {
       hideImportDiffPopup();
       syncCandidateSortHeadersDom();
 
-      if (!hasRunFullAnalysis && !brAnalyzing && allAnalyzedCandidates.length === 0) {
-          brListEl.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-sm text-600"><i class="fa-regular fa-magnifying-glass mr-2 text-primary"></i>Click <strong>Analyze</strong> above to scan installed Hubitat rules and populate potential import candidates here.</td></tr>';
-          syncCandidateSelectionSummary();
-          return;
-      }
-
       if (allAnalyzedCandidates.length === 0) {
-          var emptyMsg = brAnalyzing
+          var emptyMsg = (!hasRunFullAnalysis || brAnalyzing)
               ? '<i class="fa-regular fa-spinner fa-spin mr-2 text-primary"></i>Scanning installed Hubitat rules and streaming candidates...'
               : ('No installed rules were found across the ' + TOTAL_IMPORT_SOURCES_CNT + ' supported Hubitat sources.');
           brListEl.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-sm text-600">' + emptyMsg + '</td></tr>';
+          syncTableMaxTenRows('importCandidateTable', '.rc-import-cand-row');
           syncCandidateSelectionSummary();
           return;
       }
@@ -1733,6 +1829,7 @@ String getGuidedImportControllerJs() {
           } else {
               brListEl.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-sm text-600">No candidate rules match the current filter.</td></tr>';
           }
+          syncTableMaxTenRows('importCandidateTable', '.rc-import-cand-row');
           syncCandidateSelectionSummary();
           return;
       }
@@ -1780,25 +1877,31 @@ String getGuidedImportControllerJs() {
           };
       });
 
+      syncTableMaxTenRows('importCandidateTable', '.rc-import-cand-row');
       syncCandidateSelectionSummary();
   }
 
-  async function runConsolidatedImportAnalysis() {
+  async function runConsolidatedImportAnalysis(forceRefresh) {
       if (brAnalyzing || brImporting) return;
-      brAnalyzing = true;
-      if (runAnalyzeBtn) {
-          runAnalyzeBtn.disabled = true;
-          runAnalyzeBtn.classList.add('p-disabled');
-      }
-      if (runAnalyzeIcon) runAnalyzeIcon.className = 'p-button-icon p-button-icon-left fa-regular fa-spinner fa-spin';
-      if (runAnalyzeLbl) runAnalyzeLbl.textContent = 'Analyzing...';
-      if (brStatusWrap) brStatusWrap.style.display = 'none';
-      if (brStatusLog) brStatusLog.innerHTML = '';
+      if (!forceRefresh && hasRunFullAnalysis && lastAnalysisFinishedAt > 0 && (Date.now() - lastAnalysisFinishedAt) < 60000) return;
 
-      allAnalyzedCandidates = [];
-      if (sourceMultiSelect) sourceMultiSelect.resetAll(true);
-      syncFilterControlsState();
-      renderCandidateDetailRows();
+      var isSilentRefresh = hasRunFullAnalysis;
+      var prevSelectedById = {};
+      if (isSilentRefresh) {
+          allAnalyzedCandidates.forEach(function(prev) {
+              if (prev && prev.id != null) prevSelectedById[String(prev.id)] = Boolean(prev.selected);
+          });
+      }
+
+      brAnalyzing = true;
+      var stagedCandidates = [];
+      if (!isSilentRefresh) {
+          allAnalyzedCandidates = [];
+          if (sourceMultiSelect) sourceMultiSelect.resetAll(true);
+          syncOverallSummaryHeadline();
+          syncFilterControlsState();
+          renderCandidateDetailRows();
+      }
 
       try {
           if (window._rcDevicePoolSyncPromise) {
@@ -1833,24 +1936,27 @@ String getGuidedImportControllerJs() {
                   codeInstalled: codeFound,
                   stubs: found
               };
-              if (found.length > 0) {
-                  importSourcesSummary[k] = { state: 'queued', total: found.length, ready100: 0, similarFlow: 0, closestMatch: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
+              if (found.length > 0 && !isSilentRefresh) {
+                  importSourcesSummary[k] = { state: 'queued', total: found.length, ready100: 0, similarFlow: 0, partialCompat: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
+                  activeSources.push(k);
+              } else if (found.length > 0) {
                   activeSources.push(k);
               } else {
-                  importSourcesSummary[k] = { state: 'ready', total: 0, ready100: 0, similarFlow: 0, closestMatch: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
+                  importSourcesSummary[k] = { state: 'ready', total: 0, ready100: 0, similarFlow: 0, partialCompat: 0, importable: 0, alreadyImported: 0, cannotImport: 0 };
               }
           });
-          lastPresenceCheckAt = Date.now();
-          renderAllOverviewRows();
+          if (!isSilentRefresh) renderAllOverviewRows();
 
           for (var sIdx = 0; sIdx < activeSources.length; sIdx++) {
               var srcKey = activeSources[sIdx];
               var scCur = IMPORT_SOURCE_CATALOG[srcKey];
               var srcStubs = hubPresenceBySource[srcKey].stubs || [];
-              importSourcesSummary[srcKey].state = 'analyzing';
-              renderOverviewRowDom(srcKey);
-              if (impHeadlineEl) {
-                  impHeadlineEl.innerHTML = '<i class="fa-regular fa-spinner fa-spin mr-1 text-primary"></i>Analyzing <strong>' + escapeHtml(scCur.title) + '</strong> (' + (sIdx + 1) + ' of ' + activeSources.length + ' active sources)...';
+              if (!isSilentRefresh) {
+                  importSourcesSummary[srcKey].state = 'analyzing';
+                  renderOverviewRowDom(srcKey);
+              }
+              if (impOverviewSubhintEl) {
+                  impOverviewSubhintEl.innerHTML = '<i class="fa-regular fa-spinner fa-spin mr-1 text-primary"></i>' + (isSilentRefresh ? 'Refreshing ' : 'Analyzing ') + '<strong>' + escapeHtml(scCur.title) + '</strong> (' + (sIdx + 1) + ' of ' + activeSources.length + ')...';
               }
 
               var statusPayloads = await Promise.all(srcStubs.map(function(item) {
@@ -1899,59 +2005,71 @@ String getGuidedImportControllerJs() {
                       item.warnings = Array.isArray(a.warnings) ? a.warnings : [];
                       item.analysisError = String(a.error || '');
                       item.canSelect = Boolean(a.canImport && !a.alreadyImported);
-                      item.selected = item.canSelect;
+                      item.selected = item.canSelect
+                          ? (Object.prototype.hasOwnProperty.call(prevSelectedById, String(item.id)) ? prevSelectedById[String(item.id)] : true)
+                          : false;
                   }
-                  allAnalyzedCandidates.push(item);
+                  if (isSilentRefresh) {
+                      stagedCandidates.push(item);
+                  } else {
+                      allAnalyzedCandidates.push(item);
+                  }
               });
 
-              recomputeSourceSummaryFromCandidates(srcKey);
-              syncFilterControlsState();
-              renderCandidateDetailRows();
+              if (!isSilentRefresh) {
+                  recomputeSourceSummaryFromCandidates(srcKey);
+                  syncFilterControlsState();
+                  renderCandidateDetailRows();
+              }
+          }
+
+          if (isSilentRefresh) {
+              allAnalyzedCandidates = stagedCandidates;
+              SORTED_IMPORT_SOURCE_KEYS.forEach(function(k) {
+                  if (hubPresenceBySource[k] && hubPresenceBySource[k].ruleCount > 0) {
+                      recomputeSourceSummaryFromCandidates(k);
+                  }
+              });
           }
 
           hasRunFullAnalysis = true;
+          lastAnalysisFinishedAt = Date.now();
           brAnalyzing = false;
           if (impOverviewSubhintEl) {
-              impOverviewSubhintEl.innerHTML = 'Hover compatibility badges for details &middot; Click an active row to filter candidates';
+              impOverviewSubhintEl.innerHTML = 'Hover compatibility remarks for details &middot; Click an active row to filter candidates';
           }
           syncFilterControlsState();
           renderAllOverviewRows();
           syncOverallSummaryHeadline();
       } catch (err) {
+          SORTED_IMPORT_SOURCE_KEYS.forEach(function(k) {
+              hubPresenceBySource[k].checked = true;
+          });
           brAnalyzing = false;
-          if (impHeadlineEl) {
-              impHeadlineEl.innerHTML = '<span class="text-red-500">Analysis failed: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</span>';
+          if (impOverviewSubhintEl) {
+              impOverviewSubhintEl.innerHTML = '<span class="text-red-500">Analysis failed: ' + escapeHtml(err && err.message ? err.message : String(err)) + '</span>';
           }
+          renderAllOverviewRows();
       }
 
-      if (runAnalyzeBtn) {
-          runAnalyzeBtn.disabled = false;
-          runAnalyzeBtn.classList.remove('p-disabled');
-      }
-      if (runAnalyzeIcon) runAnalyzeIcon.className = 'p-button-icon p-button-icon-left fa-regular ' + (hasRunFullAnalysis ? 'fa-rotate-right' : 'fa-magnifying-glass');
-      if (runAnalyzeLbl) runAnalyzeLbl.textContent = hasRunFullAnalysis ? 'Re-analyze' : 'Analyze';
       syncFilterControlsState();
       renderCandidateDetailRows();
   }
 ''' + "\n" + '''
-  if (runAnalyzeBtn) {
-      runAnalyzeBtn.onclick = function(e) {
-          e.preventDefault();
-          runConsolidatedImportAnalysis();
-      };
-  }
-
-  // Sortable header bindings for Overview Table & Candidate Detail Table
-  document.querySelectorAll('#importOverviewTable th.rc-sortable-th').forEach(function(th) {
+  // Sortable header bindings for Installed & Not Installed Overview Tables & Candidate Detail Table
+  document.querySelectorAll('#importInstalledTable th.rc-sortable-th, #importNotInstalledTable th.rc-sortable-th').forEach(function(th) {
       function toggleOvSort() {
+          var tbl = th.getAttribute('data-ov-table') || 'installed';
+          var st = ovSortState[tbl];
+          if (!st) return;
           var col = th.getAttribute('data-ov-sort') || 'source';
-          if (ovSortCol === col) {
-              ovSortDir = (ovSortDir === 'asc') ? 'desc' : 'asc';
+          if (st.col === col) {
+              st.dir = (st.dir === 'asc') ? 'desc' : 'asc';
           } else {
-              ovSortCol = col;
-              ovSortDir = (col === 'hub' || col === 'analysis') ? 'desc' : 'asc';
+              st.col = col;
+              st.dir = (col === 'compat') ? 'desc' : 'asc';
           }
-          sortOverviewRowsDom();
+          partitionAndSortOverviewTables();
       }
       th.addEventListener('click', toggleOvSort);
       th.addEventListener('keydown', function(e) {
@@ -1976,10 +2094,11 @@ String getGuidedImportControllerJs() {
       });
   });
 
-  document.querySelectorAll('.rc-import-overview-row').forEach(function(rowEl) {
+  SORTED_IMPORT_SOURCE_KEYS.forEach(function(srcKey) {
+      var rowEl = overviewRowBySource[srcKey];
+      if (!rowEl) return;
       rowEl.addEventListener('click', function(e) {
           if (e.target && e.target.closest && e.target.closest('a, .rc-import-badge-hover')) return;
-          var srcKey = rowEl.getAttribute('data-import-source') || '';
           var sc = IMPORT_SOURCE_CATALOG[srcKey];
           var pres = hubPresenceBySource[srcKey];
           if (!hasRunFullAnalysis || !sc || !pres || pres.ruleCount === 0 || !sourceMultiSelect) return;
@@ -2062,16 +2181,45 @@ String getGuidedImportControllerJs() {
   }
 
   if (impAccEl) {
-      impAccEl.addEventListener('toggle', function() {
+      impAccEl.addEventListener('toggle', function(e) {
+          if (e && e.target && e.target !== impAccEl) return;
           if (impAccEl.open) {
-              checkImportSourcesPresence(false);
+              requestAnimationFrame(syncAllImportTableHeights);
+              runConsolidatedImportAnalysis(false);
           } else {
+              if (notInstalledAccEl) notInstalledAccEl.open = false;
               hideImportDiffPopup();
           }
       });
       if (impAccEl.open) {
-          setTimeout(function() { checkImportSourcesPresence(false); }, 60);
+          setTimeout(function() { runConsolidatedImportAnalysis(false); }, 60);
       }
+  }
+  window.invalidateImportAnalysisCache = function() {
+      lastAnalysisFinishedAt = 0;
+      if (impAccEl && impAccEl.open) {
+          runConsolidatedImportAnalysis(true);
+      }
+  };
+  if (notInstalledAccEl) {
+      notInstalledAccEl.addEventListener('toggle', function(e) {
+          if (e && e.target && e.target !== notInstalledAccEl) return;
+          if (notInstalledAccEl.open) {
+              requestAnimationFrame(function() { syncTableMaxTenRows('importNotInstalledTable', '.rc-import-overview-row'); });
+          } else {
+              hideImportDiffPopup();
+          }
+      });
+  }
+  if (installedAccEl) {
+      installedAccEl.addEventListener('toggle', function(e) {
+          if (e && e.target && e.target !== installedAccEl) return;
+          if (installedAccEl.open) {
+              requestAnimationFrame(function() { syncTableMaxTenRows('importInstalledTable', '.rc-import-overview-row'); });
+          } else {
+              hideImportDiffPopup();
+          }
+      });
   }
 
   function appendBrStatusLine(cls, htmlText) {
@@ -2096,10 +2244,6 @@ String getGuidedImportControllerJs() {
           brImporting = true;
           brRunBtn.disabled = true;
           brRunBtn.classList.add('p-disabled');
-          if (runAnalyzeBtn) {
-              runAnalyzeBtn.disabled = true;
-              runAnalyzeBtn.classList.add('p-disabled');
-          }
           if (brAutoSwCb) brAutoSwCb.disabled = true;
           if (brAutoSwWrap) brAutoSwWrap.classList.add('p-disabled');
           if (brStatusLog) brStatusLog.innerHTML = '';
@@ -2221,10 +2365,7 @@ String getGuidedImportControllerJs() {
           appendBrStatusLine('font-semibold text-900', 'Finished (' + targets.length + ' processed): ' + importedCnt + ' imported, ' + skippedCnt + ' already imported, ' + failedCnt + ' failed.');
 
           brImporting = false;
-          if (runAnalyzeBtn) {
-              runAnalyzeBtn.disabled = false;
-              runAnalyzeBtn.classList.remove('p-disabled');
-          }
+          lastAnalysisFinishedAt = Date.now();
           if (brAutoSwCb) brAutoSwCb.disabled = false;
           if (brAutoSwWrap) brAutoSwWrap.classList.remove('p-disabled');
           syncFilterControlsState();

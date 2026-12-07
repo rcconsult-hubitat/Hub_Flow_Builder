@@ -739,6 +739,7 @@ String getCanvasJsPart1() {
   };
   var WAIT_TYPE_LABELS = { waitForConditions: 'Wait for Conditions', waitUntilTime: 'Wait Until Time', delay: 'Fixed Delay' };
   var ACTION_TYPE_LABELS = {
+    adjustColorTemperature: 'Adjust Color Temperature (±K)',
     adjustLevel: 'Adjust Dimmer Level (±)',
     appendToFile: 'Append to Local File',
     cancelPendingWaits: 'Cancel Pending Waits', captureDevices: 'Capture Device State',
@@ -746,9 +747,11 @@ String getCanvasJsPart1() {
     controlPlayer: 'Control Media Player', controlSiren: 'Control Alarm / Siren', controlThermostat: 'Control Thermostat',
     controlValve: 'Control Valve', customCommand: 'Run Custom Device Command', httpRequest: 'Send HTTP Request',
     lock: 'Lock', logMessage: 'Write to Hubitat Logs', mirrorDevices: 'Mirror / Sync Devices', openShade: 'Open Shade',
+    pingHost: 'ICMP Ping Host / IP',
     playChime: 'Play Chime / Tone', pushButton: 'Push / Hold Button',
     repeatAction: 'Repeat Action', restoreDevices: 'Restore Device State',
     runFlow: 'Run / Control Flow', sendNotification: 'Send Notification',
+    setCircadianCT: 'Set Circadian Solar CT',
     setColor: 'Set RGB Color', setColorTemperature: 'Set Color Temperature',
     setFanSpeed: 'Set Fan Speed', setHsm: 'Set HSM Arm State',
     setLevel: 'Set Dimmer Level', setLightEffect: 'Set Light Effect', setMode: 'Set System Mode',
@@ -1083,7 +1086,9 @@ String getCanvasJsPart1() {
     if (kind === 'action') {
       if (type === 'turnOn' || type === 'turnOff' || type === 'toggle') return 'fa-regular fa-power-off';
       if (type === 'setLevel' || type === 'adjustLevel' || type === 'startLevelChange' || type === 'stopLevelChange' || type === 'setLightEffect') return 'fa-regular fa-lightbulb';
-      if (type === 'setColor' || type === 'setColorTemperature') return 'fa-regular fa-palette';
+      if (type === 'setColor' || type === 'setColorTemperature' || type === 'adjustColorTemperature') return 'fa-regular fa-palette';
+      if (type === 'setCircadianCT') return 'fa-regular fa-sun-bright';
+      if (type === 'pingHost') return 'fa-regular fa-network-wired';
       if (type === 'sendNotification') return 'fa-regular fa-bell';
       if (type === 'speak' || type === 'setVolume') return 'fa-regular fa-volume-high';
       if (type === 'setVariable') return 'fa-regular fa-brackets-curly';
@@ -1194,7 +1199,7 @@ String getCanvasJsPart1() {
       } else if (act === 'setLevel' || act === 'adjustLevel' || act === 'startLevelChange' || act === 'stopLevelChange') {
         if (a.switch !== undefined) parts.push(formatSingleAttrValue('switch', a.switch));
         if (a.level !== undefined) parts.push(formatSingleAttrValue('level', a.level));
-      } else if (act === 'setColorTemperature') {
+      } else if (act === 'setColorTemperature' || act === 'adjustColorTemperature' || act === 'setCircadianCT') {
         if (a.switch !== undefined) parts.push(formatSingleAttrValue('switch', a.switch));
         if (a.colorTemperature !== undefined) parts.push(formatSingleAttrValue('colorTemperature', a.colorTemperature));
       } else if (act === 'setColor') {
@@ -1393,6 +1398,14 @@ String getCanvasJsPart1() {
         var ctLvlDisp = cfg.levelVar ? formatVarRefInline(cfg.levelVar) : (esc(cfg.level) + '%');
         lines.push('<div class="hfb-sub-line"><span>Dimmer Level: ' + ctLvlDisp + '</span></div>');
       }
+    } else if (actType === 'adjustColorTemperature') {
+      var dCtVal = Number(cfg.delta !== undefined ? cfg.delta : 200);
+      var dCtDisp = cfg.deltaVar ? formatVarRefInline(cfg.deltaVar) : (esc((dCtVal >= 0 ? '+' : '') + dCtVal) + 'K');
+      lines.push('<div class="hfb-sub-line">' + pfx + '<span>Adjust CT: ' + dCtDisp + ' (' + esc(cfg.minCT || 1800) + 'K..' + esc(cfg.maxCT || 6500) + 'K)</span></div>');
+    } else if (actType === 'setCircadianCT') {
+      lines.push('<div class="hfb-sub-line">' + pfx + '<span>Solar CT: ' + esc(cfg.minCT || 2700) + 'K..' + esc(cfg.maxCT || 5500) + 'K' + (cfg.adjustBrightness ? (' (' + esc(cfg.minLevel || 30) + '%..' + esc(cfg.maxLevel || 100) + '%)') : '') + '</span></div>');
+    } else if (actType === 'pingHost') {
+      lines.push('<div class="hfb-sub-line">' + pfx + '<span>ICMP Ping: <strong>' + esc(cfg.host || '(host)') + '</strong> (' + esc(cfg.count || 3) + 'x)' + (cfg.resultVar ? (' &rarr; ' + esc(cfg.resultVar)) : '') + '</span></div>');
     } else if (actType === 'sendNotification') {
       lines.push('<div class="hfb-sub-line">' + pfx + '<span>Send Notification' + (cfg.randomPick ? ' (Random)' : '') + ': &ldquo;' + esc(cfg.message || '') + '&rdquo;</span></div>');
     } else if (actType === 'speak') {

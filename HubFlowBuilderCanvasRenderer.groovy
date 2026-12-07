@@ -997,6 +997,7 @@ String getCanvasJsPart2() {
   function promptInsertNodeModal(edgeIdx, tailFrom, tailPort) {
     openModal('Insert Step into Flow',
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+        '<button class="hfb-btn" data-pick="action:adjustColorTemperature" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-palette"></i> Adjust Color Temp (±K)</button>' +
         '<button class="hfb-btn" data-pick="action:adjustLevel" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-sliders"></i> Adjust Dimmer Level (±)</button>' +
         '<button class="hfb-btn" data-pick="action:captureDevices" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-camera"></i> Capture Device State</button>' +
         '<button class="hfb-btn" data-pick="action:controlSiren" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-bell-on"></i> Control Alarm / Siren</button>' +
@@ -1006,6 +1007,7 @@ String getCanvasJsPart2() {
         '<button class="hfb-btn" data-pick="action:setLevel" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-lightbulb"></i> Dim / Set Level</button>' +
         '<button class="hfb-btn" data-pick="wait:delay" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-stopwatch"></i> Fixed Delay</button>' +
         '<button class="hfb-btn" data-pick="decision:ifElse" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-code-branch"></i> IF / ELSE-IF / ELSE Branch</button>' +
+        '<button class="hfb-btn" data-pick="action:pingHost" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-network-wired"></i> ICMP Ping Host / IP</button>' +
         '<button class="hfb-btn" data-pick="action:playChime" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-music"></i> Play Chime / Tone</button>' +
         '<button class="hfb-btn" data-pick="action:sendNotification" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-bell"></i> Push Notification</button>' +
         '<button class="hfb-btn" data-pick="action:repeatAction" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-arrows-rotate"></i> Repeat Action Loop</button>' +
@@ -1013,6 +1015,7 @@ String getCanvasJsPart2() {
         '<button class="hfb-btn" data-pick="action:runFlow" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-diagram-project"></i> Run / Control Flow</button>' +
         '<button class="hfb-btn" data-pick="action:customCommand" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-code"></i> Run Custom Device Command</button>' +
         '<button class="hfb-btn" data-pick="action:httpRequest" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-file-code"></i> Send HTTP Request</button>' +
+        '<button class="hfb-btn" data-pick="action:setCircadianCT" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-sun-bright"></i> Set Circadian Solar CT</button>' +
         '<button class="hfb-btn" data-pick="action:setHsm" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-shield-halved"></i> Set HSM Arm State</button>' +
         '<button class="hfb-btn" data-pick="action:setColor" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-palette"></i> Set RGB Color</button>' +
         '<button class="hfb-btn" data-pick="action:setVariable" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-brackets-curly"></i> Set Variable (Local / Global)</button>' +
@@ -1040,6 +1043,9 @@ String getCanvasJsPart2() {
     if (kind === 'action') {
       if (type === 'setLevel') { newNode.label = 'Dim Lights'; newNode.config = { deviceIds: defaultDeviceIdsForCap('SwitchLevel'), level: 100 }; }
       else if (type === 'adjustLevel') { newNode.label = 'Adjust Dimmer +10%'; newNode.config = { deviceIds: defaultDeviceIdsForCap('SwitchLevel'), delta: 10, wrap: false }; }
+      else if (type === 'adjustColorTemperature') { newNode.label = 'Adjust CT +200K'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ColorTemperature'), delta: 200, minCT: 1800, maxCT: 6500 }; }
+      else if (type === 'setCircadianCT') { newNode.label = 'Circadian Solar CT'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ColorTemperature'), minCT: 2700, maxCT: 5500, adjustBrightness: false, minLevel: 30, maxLevel: 100, onlyWhenOn: true }; }
+      else if (type === 'pingHost') { newNode.label = 'ICMP Ping'; newNode.config = { host: '192.168.1.1', count: 3, resultScope: 'local', resultVar: '', resultField: 'packetLoss' }; }
       else if (type === 'setVariable') {
         var firstLv = getDocLocalVars()[0];
         var firstHv = getSortedHubVars()[0];

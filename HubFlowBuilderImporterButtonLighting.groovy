@@ -671,6 +671,33 @@ List<Map> rm51TranslateSingleAction(String k, String method, Map meta, Map<Strin
             Double ctFade = brParseDouble(cVal["ctFadeT.${k}"] ?: cVal["dimRA.${k}"])
             if (ctFade != null && ctFade > 0d) ctCfg.duration = ctFade
             return [[kind: "action", type: "setColorTemperature", label: "Set CT ${ct}K: ${brSummarizeDevs(ctBulbs, devLabels)}", config: ctCfg]]
+        case "getAdjustCT":
+        case "getRaiseLowerCT":
+            List<Long> actBulbs = cDevs["ctBulb.${k}"] ?: cDevs["bulb.${k}"] ?: swDevs
+            if (actBulbs.isEmpty()) return []
+            int ctDelta = brParseInt(cVal["ctAdj.${k}"] ?: cVal["ctL.${k}"] ?: cVal["dimLA.${k}"], 200)
+            return [[kind: "action", type: "adjustColorTemperature", label: "Adjust CT ${ctDelta >= 0 ? '+' + ctDelta : ctDelta}K", config: [deviceIds: actBulbs, delta: ctDelta, minCT: 1800, maxCT: 6500]]]
+        case "getPing":
+        case "ping":
+            String pingIp = (cVal["pingIP.${k}"] ?: cVal["ip.${k}"] ?: cVal["host.${k}"] ?: "").toString().trim()
+            if (!pingIp) return []
+            int pCnt = Math.min(Math.max(brParseInt(cVal["pingCount.${k}"] ?: cVal["count.${k}"], 3), 1), 5)
+            Map pCfg = [host: pingIp, count: pCnt]
+            String pVar = (cVal["pingVar.${k}"] ?: cVal["var.${k}"] ?: "").toString().trim()
+            if (pVar) {
+                boolean isGvP = false
+                try { isGvP = (getAllGlobalVars() ?: [:]).containsKey(pVar) } catch (Exception ignored) {}
+                pCfg.resultScope = isGvP ? "global" : "local"
+                pCfg.resultVar = pVar
+                pCfg.resultField = "packetLoss"
+            }
+            return [[kind: "action", type: "pingHost", label: "ICMP Ping ${pingIp}", config: pCfg]]
+        case "getWriteFile":
+        case "getAppendFile":
+            String wfName = (cVal["fileName.${k}"] ?: cVal["file.${k}"] ?: "").toString().trim()
+            String wfText = (cVal["fileStr.${k}"] ?: cVal["msg.${k}"] ?: "").toString()
+            if (!wfName || !wfText) return []
+            return [[kind: "action", type: "appendToFile", label: "Append to ${wfName}", config: [fileName: wfName, message: wfText, addNewline: true]]]
         case "getPushButton":
             List<Long> pbDevs = cDevs["pushBut.${k}"] ?: cDevs["button.${k}"] ?: swDevs
             if (pbDevs.isEmpty()) return []
@@ -802,7 +829,10 @@ List<Map> rm51TranslateSingleAction(String k, String method, Map meta, Map<Strin
             int dm = brParseInt(cVal["delayMin.${k}"], 0)
             int ds = brParseInt(cVal["delaySec.${k}"], 0)
             int tot = Math.max((dh * 3600) + (dm * 60) + ds, 1)
-            return [[kind: "wait", type: "delay", label: "Delay ${formatDurationCompact(tot)}", config: [minutes: (int) (tot / 60), seconds: (tot % 60)]]]
+            boolean isRand = brParseBool(cVal["randomAct.${k}"] ?: cVal["rand.${k}"], false)
+            Map dlCfg = [hours: (int) (tot / 3600), minutes: (int) ((tot % 3600) / 60), seconds: (tot % 60)]
+            if (isRand) dlCfg.randomUpTo = true
+            return [[kind: "wait", type: "delay", label: "${isRand ? 'Random ' : ''}Delay ${formatDurationCompact(tot)}", config: dlCfg]]
         case "getWaitExpr":
             int exprTimeoutSec = (brParseInt(cVal["wTimeoutH.${k}"], 0) * 3600) + (brParseInt(cVal["wTimeoutM.${k}"], 0) * 60) + brParseInt(cVal["wTimeoutS.${k}"], 0)
             int exprStaysSec = (brParseInt(cVal["wStaysH.${k}"] ?: cVal["SHours.${k}"], 0) * 3600) + (brParseInt(cVal["wStaysM.${k}"] ?: cVal["SMins.${k}"], 0) * 60) + brParseInt(cVal["wStaysS.${k}"] ?: cVal["SSecs.${k}"], 0)
@@ -1045,10 +1075,25 @@ Map translateDimmerButtonControllerToFlow(Long sourceAppId, String cleanName, Ma
     Double transSec = (transMs != null && transMs > 0d) ? Math.round((transMs / 1000d) * 100d) / 100d : null
     int maxPress = Math.min(Math.max(brParseInt(valMap.maxPressNum, 5), 1), 9)
 
-    if (brParseBool(valMap.boolDblCmd, false)) {
-        warnings << "Not 100% identical: 'Send on/off and level commands twice' workaround in '${cleanName}' is specific to Dimmer Button Controller. Closest match applied: Standard single-command device actions imported."
-    }
+    Boolean sendTwice = brParseBool(valMap.boolDblCmd, false)
     int meterDelayMs = Math.min(Math.max(brParseInt(valMap.meterDelay, 0), 0), 2000)
+
+    Boolean usesOffLastScene = false
+    for (int sb = 1; sb <= 12; sb++) {
+        ["pushed", "held", "doubleTapped", "released"].each { String sEvt ->
+            if ((valMap["btn${sb}.${sEvt}.Action"] ?: "").toString().trim() == "offLastScene") usesOffLastScene = true
+        }
+    }
+    Map<String, Integer> sceneGroupIndexByKey = new LinkedHashMap<String, Integer>()
+    Map<Integer, List<Long>> sceneDevicesByIndex = new LinkedHashMap<Integer, List<Long>>()
+    if (usesOffLastScene) {
+        localVars << [name: "lastSceneIdx", type: "number", initialValue: 0]
+    }
+    Closure<Map> applyDbcOpts = { Map cfg ->
+        if (meterDelayMs > 0 && cfg.meteringMs == null) cfg.meteringMs = meterDelayMs
+        if (sendTwice) cfg.sendTwice = true
+        return cfg
+    }
 
     Closure<List<Map>> buildPressActions = { int btnNum, String evt, int pNum ->
         String pfx = "btn${btnNum}.${evt}.Press${pNum}"
@@ -1062,14 +1107,24 @@ Map translateDimmerButtonControllerToFlow(Long sourceAppId, String cleanName, Ma
         if (subAct == "brighten" || subAct == "dim") {
             if (!dimmers.isEmpty()) {
                 int dlt = (subAct == "dim") ? -dimStep : dimStep
-                pActs << [kind: "action", type: "adjustLevel", label: "Adjust Level ${dlt >= 0 ? '+' + dlt : dlt}%", config: [deviceIds: dimmers, delta: dlt]]
+                pActs << [kind: "action", type: "adjustLevel", label: "Adjust Level ${dlt >= 0 ? '+' + dlt : dlt}%", config: applyDbcOpts([deviceIds: dimmers, delta: dlt])]
             }
             return pActs
         }
         // Scene / CoCoHue Scene activation on press
-        List<Long> scDevs = (devIdsMap["${pfx}.Scene"] ?: []) + (devIdsMap["${pfx}.HueScene"] ?: [])
+        List<Long> scDevs = ((devIdsMap["${pfx}.Scene"] ?: []) + (devIdsMap["${pfx}.HueScene"] ?: [])).unique()
         if (!scDevs.isEmpty()) {
-            pActs << [kind: "action", type: (toggleFirst ? "toggle" : "turnOn"), label: "${toggleFirst ? 'Toggle' : 'Activate'} Scene: ${brSummarizeDevs(scDevs, devLabels)}", config: [deviceIds: scDevs]]
+            pActs << [kind: "action", type: (toggleFirst ? "toggle" : "turnOn"), label: "${toggleFirst ? 'Toggle' : 'Activate'} Scene: ${brSummarizeDevs(scDevs, devLabels)}", config: applyDbcOpts([deviceIds: scDevs])]
+            if (usesOffLastScene) {
+                String scKey = scDevs.sort().join(",")
+                Integer scIdx = sceneGroupIndexByKey[scKey]
+                if (scIdx == null) {
+                    scIdx = sceneGroupIndexByKey.size() + 1
+                    sceneGroupIndexByKey[scKey] = scIdx
+                    sceneDevicesByIndex[scIdx] = scDevs
+                }
+                pActs << [kind: "action", type: "setVariable", label: "Record Last Scene #${scIdx}", config: [scope: "local", varName: "lastSceneIdx", operation: "set", value: scIdx.toString()]]
+            }
             return pActs
         }
 
@@ -1080,27 +1135,23 @@ Map translateDimmerButtonControllerToFlow(Long sourceAppId, String cleanName, Ma
             Integer allH = (valMap["${pfx}.SetForAll.H"] != null && valMap["${pfx}.SetForAll.H"].toString().trim() != "") ? brParseInt(valMap["${pfx}.SetForAll.H"], 11) : null
             Integer allS = (valMap["${pfx}.SetForAll.S"] != null && valMap["${pfx}.SetForAll.S"].toString().trim() != "") ? brParseInt(valMap["${pfx}.SetForAll.S"], 100) : null
             if (toggleFirst) {
-                Map tCfg = [deviceIds: dimmers]
+                Map tCfg = applyDbcOpts([deviceIds: dimmers])
                 if (allCt != null) tCfg.colorTemperature = allCt
                 if (allL != null) tCfg.level = allL
-                if (meterDelayMs > 0) tCfg.meteringMs = meterDelayMs
                 pActs << [kind: "action", type: "toggle", label: "Toggle Dimmers", config: tCfg]
             } else if (allH != null && allS != null) {
-                Map colCfg = [deviceIds: dimmers, mode: "custom", hue: allH, saturation: allS, level: (allL != null ? allL : 100)]
-                if (meterDelayMs > 0) colCfg.meteringMs = meterDelayMs
+                Map colCfg = applyDbcOpts([deviceIds: dimmers, mode: "custom", hue: allH, saturation: allS, level: (allL != null ? allL : 100)])
                 pActs << [kind: "action", type: "setColor", label: "Set Color (${allL ?: 100}%)", config: colCfg]
             } else if (allCt != null) {
-                Map cCfg = [deviceIds: dimmers, colorTemperature: allCt]
+                Map cCfg = applyDbcOpts([deviceIds: dimmers, colorTemperature: allCt])
                 if (allL != null) cCfg.level = allL
                 if (allVar) cCfg.levelVar = "global:${allVar}"
                 if (transSec != null) cCfg.duration = transSec
-                if (meterDelayMs > 0) cCfg.meteringMs = meterDelayMs
                 pActs << [kind: "action", type: "setColorTemperature", label: "Set CT ${allCt}K", config: cCfg]
             } else if (allL != null || allVar) {
-                Map lCfg = [deviceIds: dimmers, level: (allL != null ? allL : 100)]
+                Map lCfg = applyDbcOpts([deviceIds: dimmers, level: (allL != null ? allL : 100)])
                 if (allVar) lCfg.levelVar = "global:${allVar}"
                 if (transSec != null) lCfg.duration = transSec
-                if (meterDelayMs > 0) lCfg.meteringMs = meterDelayMs
                 pActs << [kind: "action", type: "setLevel", label: (allVar ? "Dim Global:${allVar}" : "Dim ${allL}%"), config: lCfg]
             }
         } else {
@@ -1117,28 +1168,44 @@ Map translateDimmerButtonControllerToFlow(Long sourceAppId, String cleanName, Ma
                 Integer dH = (rawH != null && rawH.toString().trim() != "") ? brParseInt(rawH, 11) : null
                 Integer dS = (rawS != null && rawS.toString().trim() != "") ? brParseInt(rawS, 100) : null
                 if (dH != null && dS != null) {
-                    pActs << [kind: "action", type: "setColor", label: "Color: ${devLabels[dId] ?: dId}", config: [deviceIds: [dId], mode: "custom", hue: dH, saturation: dS, level: (dL != null ? dL : 100)]]
+                    pActs << [kind: "action", type: "setColor", label: "Color: ${devLabels[dId] ?: dId}", config: applyDbcOpts([deviceIds: [dId], mode: "custom", hue: dH, saturation: dS, level: (dL != null ? dL : 100)])]
                 } else if (dCt != null) {
-                    Map cCfg = [deviceIds: [dId], colorTemperature: dCt]
+                    Map cCfg = applyDbcOpts([deviceIds: [dId], colorTemperature: dCt])
                     if (dL != null) cCfg.level = dL
                     if (dVar) cCfg.levelVar = "global:${dVar}"
                     if (transSec != null) cCfg.duration = transSec
                     pActs << [kind: "action", type: "setColorTemperature", label: "CT ${dCt}K: ${devLabels[dId] ?: dId}", config: cCfg]
                 } else if (dL != null || dVar) {
-                    Map lCfg = [deviceIds: [dId], level: (dL != null ? dL : 100)]
+                    Map lCfg = applyDbcOpts([deviceIds: [dId], level: (dL != null ? dL : 100)])
                     if (dVar) lCfg.levelVar = "global:${dVar}"
                     if (transSec != null) lCfg.duration = transSec
                     pActs << [kind: "action", type: "setLevel", label: "${dVar ? 'Dim Global:' + dVar : 'Dim ' + dL + '%'}: ${devLabels[dId] ?: dId}", config: lCfg]
                 }
             }
             if (pActs.isEmpty() && pNum == 1 && !dimmers.isEmpty()) {
-                pActs << [kind: "action", type: (toggleFirst ? "toggle" : "turnOn"), label: "${toggleFirst ? 'Toggle' : 'Turn On'}: ${brSummarizeDevs(dimmers, devLabels)}", config: [deviceIds: dimmers]]
-            } else if (!pActs.isEmpty() && toggleFirst) {
-                // Wrap Press 1 in IF Any Dimmer On -> Turn Off, ELSE -> apply configured levels!
-                warnings << "Note: Toggle-on-Press-1 with per-device dimmer levels in '${cleanName}' was imported with configured per-device level targets."
+                pActs << [kind: "action", type: (toggleFirst ? "toggle" : "turnOn"), label: "${toggleFirst ? 'Toggle' : 'Turn On'}: ${brSummarizeDevs(dimmers, devLabels)}", config: applyDbcOpts([deviceIds: dimmers])]
             }
         }
         return pActs
+    }
+
+    // First pass when offLastScene is used: ensure all configured scene activator sets are indexed before wiring offLastScene branches
+    if (usesOffLastScene) {
+        for (int b0 = 1; b0 <= 12; b0++) {
+            ["pushed", "held", "doubleTapped", "released"].each { String e0 ->
+                for (int p0 = 1; p0 <= maxPress; p0++) {
+                    List<Long> sc0 = ((devIdsMap["btn${b0}.${e0}.Press${p0}.Scene"] ?: []) + (devIdsMap["btn${b0}.${e0}.Press${p0}.HueScene"] ?: [])).unique()
+                    if (!sc0.isEmpty()) {
+                        String k0 = sc0.sort().join(",")
+                        if (!sceneGroupIndexByKey.containsKey(k0)) {
+                            int idx0 = sceneGroupIndexByKey.size() + 1
+                            sceneGroupIndexByKey[k0] = idx0
+                            sceneDevicesByIndex[idx0] = sc0
+                        }
+                    }
+                }
+            }
+        }
     }
 
     for (int b = 1; b <= 12; b++) {
@@ -1147,31 +1214,55 @@ Map translateDimmerButtonControllerToFlow(Long sourceAppId, String cleanName, Ma
             if (!rawAct) return
 
             List<Map> chain = []
-            if (rawAct == "off" || rawAct == "offLastScene") {
+            if (rawAct == "off") {
                 List<Long> allOff = (new LinkedHashSet<Long>(dimmers + offDevs)) as List<Long>
-                if (!allOff.isEmpty()) chain << [kind: "action", type: "turnOff", label: "Turn Off: ${brSummarizeDevs(allOff, devLabels)}", config: [deviceIds: allOff]]
-                if (rawAct == "offLastScene") {
-                    warnings << "Not 100% identical: 'Turn off last used scene' on Button #${b} ${evt} in '${cleanName}' tracks scene history in Dimmer Button Controller. Closest match applied: Turns off all configured dimmers and off-devices."
+                if (!allOff.isEmpty()) chain << [kind: "action", type: "turnOff", label: "Turn Off: ${brSummarizeDevs(allOff, devLabels)}", config: applyDbcOpts([deviceIds: allOff])]
+            } else if (rawAct == "offLastScene") {
+                List<Long> fallbackOff = (new LinkedHashSet<Long>(dimmers + offDevs)) as List<Long>
+                if (!sceneDevicesByIndex.isEmpty()) {
+                    String trigId = nextId("trig")
+                    String decId = nextId("dec")
+                    nodes << [id: trigId, kind: "trigger", type: "button", label: "Button #${b} ${evt}", config: [deviceIds: bDevs, event: evt, buttonNumber: b]]
+                    List<Map> scBranches = []
+                    int bi = 0
+                    sceneDevicesByIndex.each { Integer scIdx, List<Long> scDevs ->
+                        String pNm = "b${bi++}"
+                        scBranches << [port: pNm, label: "Last Scene #${scIdx}", operator: "all", conditions: [[id: nextId("c"), type: "variable", config: [scope: "local", varName: "lastSceneIdx", operator: "eq", compareSource: "constant", value: scIdx.toString()]]]]
+                        List<Long> targetOff = (new LinkedHashSet<Long>(scDevs + offDevs)) as List<Long>
+                        String oId = nextId("act")
+                        nodes << [id: oId, kind: "action", type: "turnOff", label: "Turn Off Last Scene: ${brSummarizeDevs(targetOff, devLabels)}", config: applyDbcOpts([deviceIds: targetOff])]
+                        edges << [from: decId, to: oId, port: pNm]
+                    }
+                    nodes << [id: decId, kind: "decision", type: "ifElse", label: "Last Used Scene", config: [hasElse: !fallbackOff.isEmpty(), branches: scBranches]]
+                    edges << [from: trigId, to: decId, port: "next"]
+                    if (!fallbackOff.isEmpty()) {
+                        String fbOffId = nextId("act")
+                        nodes << [id: fbOffId, kind: "action", type: "turnOff", label: "Turn Off: ${brSummarizeDevs(fallbackOff, devLabels)}", config: applyDbcOpts([deviceIds: fallbackOff])]
+                        edges << [from: decId, to: fbOffId, port: "else"]
+                    }
+                    return
+                } else if (!fallbackOff.isEmpty()) {
+                    chain << [kind: "action", type: "turnOff", label: "Turn Off: ${brSummarizeDevs(fallbackOff, devLabels)}", config: applyDbcOpts([deviceIds: fallbackOff])]
                 }
             } else if (rawAct == "offScene") {
                 List<Long> offSc = devIdsMap["btn${b}.${evt}.Press1.OffScene"] ?: []
-                if (!offSc.isEmpty()) chain << [kind: "action", type: "turnOff", label: "Turn Off Scene: ${brSummarizeDevs(offSc, devLabels)}", config: [deviceIds: offSc]]
-                if (!offDevs.isEmpty()) chain << [kind: "action", type: "turnOff", label: "Turn Off: ${brSummarizeDevs(offDevs, devLabels)}", config: [deviceIds: offDevs]]
+                if (!offSc.isEmpty()) chain << [kind: "action", type: "turnOff", label: "Turn Off Scene: ${brSummarizeDevs(offSc, devLabels)}", config: applyDbcOpts([deviceIds: offSc])]
+                if (!offDevs.isEmpty()) chain << [kind: "action", type: "turnOff", label: "Turn Off: ${brSummarizeDevs(offDevs, devLabels)}", config: applyDbcOpts([deviceIds: offDevs])]
             } else if (rawAct == "toggle") {
-                if (!dimmers.isEmpty()) chain << [kind: "action", type: "toggle", label: "Toggle: ${brSummarizeDevs(dimmers, devLabels)}", config: [deviceIds: dimmers]]
+                if (!dimmers.isEmpty()) chain << [kind: "action", type: "toggle", label: "Toggle: ${brSummarizeDevs(dimmers, devLabels)}", config: applyDbcOpts([deviceIds: dimmers])]
             } else if (rawAct == "bri" || rawAct == "dim") {
                 if (!dimmers.isEmpty()) {
                     Boolean useSlc = brParseBool(valMap["btn${b}.${evt}.UseStartLevelChange"], false)
                     if (useSlc) {
                         String dir = (rawAct == "dim") ? "down" : "up"
-                        chain << [kind: "action", type: "startLevelChange", label: "Start Level Change (${dir})", config: [deviceIds: dimmers, direction: dir]]
+                        chain << [kind: "action", type: "startLevelChange", label: "Start Level Change (${dir})", config: applyDbcOpts([deviceIds: dimmers, direction: dir])]
                     } else {
                         int delta = (rawAct == "dim") ? -dimStep : dimStep
-                        chain << [kind: "action", type: "adjustLevel", label: "Adjust Level ${delta >= 0 ? '+' + delta : delta}%", config: [deviceIds: dimmers, delta: delta]]
+                        chain << [kind: "action", type: "adjustLevel", label: "Adjust Level ${delta >= 0 ? '+' + delta : delta}%", config: applyDbcOpts([deviceIds: dimmers, delta: delta])]
                     }
                 }
             } else if (rawAct == "stopLevelChange") {
-                if (!dimmers.isEmpty()) chain << [kind: "action", type: "stopLevelChange", label: "Stop Level Change", config: [deviceIds: dimmers]]
+                if (!dimmers.isEmpty()) chain << [kind: "action", type: "stopLevelChange", label: "Stop Level Change", config: applyDbcOpts([deviceIds: dimmers])]
             } else if (rawAct in ["on", "scene", "hueScene"]) {
                 Map<Integer, List<Map>> multiPressMap = new LinkedHashMap<Integer, List<Map>>()
                 for (int p = 1; p <= maxPress; p++) {
@@ -1337,9 +1428,10 @@ Map translateMotionModeLightingStatusToFlow(Map statusData) {
 
     Double fadeRate = brParseDouble(valMap.fadeRate)
     Boolean useModes = isModeLighting || brParseBool(valMap.useModes, false) || !parseStringListSetting(valMap.dimmerModes).isEmpty()
-
-    if (brParseBool(valMap.overrideEnable, false)) {
-        warnings << "Not 100% identical: Motion Lighting physical dimmer-level manual override detection is approximated in Flows. Closest match applied: Imported all switch/contact/button disable guards and standard motion/off logic."
+    Boolean manualOverrideEnabled = brParseBool(valMap.overrideEnable, false) && !dimDevs.isEmpty()
+    List<Map> mlLocalVars = []
+    if (manualOverrideEnabled) {
+        mlLocalVars << [name: "manualOverride", type: "boolean", initialValue: false]
     }
 
     // Helper: Build On-Action chain for a specific modeName (or null when non-mode)
@@ -1391,6 +1483,9 @@ Map translateMotionModeLightingStatusToFlow(Map statusData) {
     // Build On Subgraph (returns [entryId: String, tailPorts: List<Map>])
     Closure<Map> appendTurnOnSubgraph = {
         List<Map> onGuards = []
+        if (manualOverrideEnabled) {
+            onGuards << [id: nextId("c"), type: "variable", config: [scope: "local", varName: "manualOverride", operator: "eq", compareSource: "constant", value: "false"]]
+        }
         List<Long> luxDevs = devIdsMap["luxDev"] ?: []
         Double luxLev = brParseDouble(valMap.luxLev)
         if (!luxDevs.isEmpty() && luxLev != null) {
@@ -1612,6 +1707,13 @@ Map translateMotionModeLightingStatusToFlow(Map statusData) {
 
                     String offActStartId = appendTurnOffActionsChain()
                     if (offActStartId != null) {
+                        String postWaitTargetId = offActStartId
+                        if (manualOverrideEnabled) {
+                            String moGateId = nextId("dec")
+                            nodes << [id: moGateId, kind: "decision", type: "ifElse", label: "Not Manually Overridden", config: [hasElse: false, branches: [[port: "b0", label: "IF", operator: "all", conditions: [[id: nextId("c"), type: "variable", config: [scope: "local", varName: "manualOverride", operator: "eq", compareSource: "constant", value: "false"]]]]]]]
+                            edges << [from: moGateId, to: offActStartId, port: "b0"]
+                            postWaitTargetId = moGateId
+                        }
                         if (useModeDelay && !delayModeNames.isEmpty()) {
                             String dDecId = nextId("dec")
                             List<Map> dBranches = []
@@ -1624,19 +1726,19 @@ Map translateMotionModeLightingStatusToFlow(Map statusData) {
                                 String wId = nextId("wait")
                                 nodes << [id: wId, kind: "wait", type: "waitForConditions", label: "Inactive (${dmNm}: ${formatDurationCompact(dmSec)})", config: [operator: "all", staysSeconds: dmSec, timeoutSeconds: 0, conditions: [motionInactiveCond]]]
                                 edges << [from: dDecId, to: wId, port: pNm]
-                                edges << [from: wId, to: offActStartId, port: "next"]
+                                edges << [from: wId, to: postWaitTargetId, port: "next"]
                             }
                             String defWaitId = nextId("wait")
                             nodes << [id: defWaitId, kind: "wait", type: "waitForConditions", label: "Inactive (${formatDurationCompact(defaultOffSec)})", config: [operator: "all", staysSeconds: defaultOffSec, timeoutSeconds: 0, conditions: [motionInactiveCond]]]
                             nodes << [id: dDecId, kind: "decision", type: "ifElse", label: "Off Delay By Mode", config: [hasElse: true, branches: dBranches]]
                             edges << [from: waitAnchorId, to: dDecId, port: waitAnchorPort]
                             edges << [from: dDecId, to: defWaitId, port: "else"]
-                            edges << [from: defWaitId, to: offActStartId, port: "next"]
+                            edges << [from: defWaitId, to: postWaitTargetId, port: "next"]
                         } else {
                             String wId = nextId("wait")
                             nodes << [id: wId, kind: "wait", type: "waitForConditions", label: "Motion Inactive (${formatDurationCompact(defaultOffSec)})", config: [operator: "all", staysSeconds: defaultOffSec, timeoutSeconds: 0, conditions: [motionInactiveCond]]]
                             edges << [from: waitAnchorId, to: wId, port: waitAnchorPort]
-                            edges << [from: wId, to: offActStartId, port: "next"]
+                            edges << [from: wId, to: postWaitTargetId, port: "next"]
                         }
                     }
                 }
@@ -1693,6 +1795,20 @@ Map translateMotionModeLightingStatusToFlow(Map statusData) {
         }
     }
 
+    if (manualOverrideEnabled) {
+        String physTrigId = nextId("trig")
+        String setOvId = nextId("act")
+        nodes << [id: physTrigId, kind: "trigger", type: "level", label: "Physical Dimmer Override", config: [deviceIds: dimDevs, operator: "changes", value: 0, crossingOnly: false, eventType: "physical"]]
+        nodes << [id: setOvId, kind: "action", type: "setVariable", label: "Set manualOverride = true", config: [scope: "local", varName: "manualOverride", operation: "set", value: "true"]]
+        edges << [from: physTrigId, to: setOvId, port: "next"]
+
+        String clrTrigId = nextId("trig")
+        String clrOvId = nextId("act")
+        nodes << [id: clrTrigId, kind: "trigger", type: "switch", label: "Lights Off (Reset Override)", config: [deviceIds: allLightDevs, event: "off", matchMode: "all", staysSeconds: 0]]
+        nodes << [id: clrOvId, kind: "action", type: "setVariable", label: "Reset manualOverride = false", config: [scope: "local", varName: "manualOverride", operation: "set", value: "false"]]
+        edges << [from: clrTrigId, to: clrOvId, port: "next"]
+    }
+
     if (nodes.findAll { it.kind == "trigger" }.isEmpty()) {
         return [success: false, sourceAppId: sourceAppId, name: cleanName, error: "${appTypeName} #${sourceAppId} has no triggers configured."]
     }
@@ -1710,7 +1826,7 @@ Map translateMotionModeLightingStatusToFlow(Map statusData) {
         origin            : "Import from Motion and Mode Lighting",
         retriggerMode     : "restart",
         logging           : loggingList,
-        localVariables    : [],
+        localVariables    : mlLocalVars,
         requiredExpression: [
             enabled             : !reqConds.isEmpty(),
             operator            : "all",

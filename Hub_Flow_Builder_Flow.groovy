@@ -1,6 +1,7 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import groovy.transform.Field
+import hubitat.helper.NetworkUtils
 import hubitat.helper.RMUtils
 import java.util.concurrent.ConcurrentHashMap
 
@@ -13,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap
 @Field static final java.util.regex.Pattern ORIGIN_VIA_PATTERN = ~/via ([^)]+)\)/
 @Field static final java.util.regex.Pattern GLOBAL_VAR_TOKEN_PATTERN = ~/%global\.([^%]+)%/
 @Field static final java.util.regex.Pattern URL_QUERY_REDACT_PATTERN = ~/\?[^\s"']+/
+@Field static final java.util.regex.Pattern SAFE_PING_HOST_PATTERN = ~/^[A-Za-z0-9._:-]{1,253}$/
 @Field static final java.util.regex.Pattern ISO_TIME_PATTERN = ~/T(\d{2}:\d{2})/
 @Field static final java.util.regex.Pattern HHMM_PATTERN = ~/\d{1,2}:\d{2}(:\d{2})?/
 @Field static final Set<String> BINARY_DEVICE_TYPES = [
@@ -560,6 +562,9 @@ Set<Long> collectReferencedDeviceIds(Map doc) {
         }
         if (cfg.sourceDeviceId != null && cfg.sourceDeviceId.toString().trim().isLong()) {
             ids.add(cfg.sourceDeviceId.toString().trim().toLong())
+        }
+        if (cfg.wrapperDeviceId != null && cfg.wrapperDeviceId.toString().trim().isLong()) {
+            ids.add(cfg.wrapperDeviceId.toString().trim().toLong())
         }
     }
     if (doc.requiredExpression instanceof Map) {

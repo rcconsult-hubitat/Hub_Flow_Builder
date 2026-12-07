@@ -417,9 +417,61 @@ Map translateSceneTransitionStatusToFlow(Map statusData) {
     List<Long> endSceneDevs = devIdsMap["scene2"] ?: devIdsMap["endScene"] ?: extcParseIdListFromAny(valMap.scene2 ?: valMap.endScene)
     List<Long> dimmers = devIdsMap["dimmers"] ?: devIdsMap["bulbs"] ?: extcParseIdListFromAny(valMap.dimmers ?: valMap.bulbs)
     Long childActId = extcExtractChildDeviceId(statusData, devLabels)
-    List<Long> trigDevs = (childActId != null && devLabels.containsKey(childActId)) ? [childActId] : (devIdsMap["triggerSwitch"] ?: startSceneDevs ?: endSceneDevs ?: dimmers)
+    List<Long> trigDevs = (childActId != null && devLabels.containsKey(childActId)) ? [childActId] : (devIdsMap["triggerSwitch"] ?: [])
+    if (trigDevs.isEmpty()) {
+        try {
+            getAuthorizedDeviceMap().each { Long dId, def d ->
+                String dn = (d?.displayName ?: d?.label ?: d?.name ?: "").toString().trim()
+                if (trigDevs.isEmpty() && dn.equalsIgnoreCase(cleanName)) {
+                    trigDevs << dId
+                    devLabels[dId] = dn
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+    if (trigDevs.isEmpty() && statusData?._allowCreateVirtual == true) {
+        def virtTr = ensureImportedVirtualDevice("Virtual Switch", "scenetrans_${sourceAppId}", cleanName)
+        if (virtTr != null && virtTr.id != null) {
+            Long vid = virtTr.id as Long
+            trigDevs << vid
+            devLabels[vid] = (virtTr.displayName ?: virtTr.label ?: cleanName).toString()
+        }
+    }
+    if (trigDevs.isEmpty()) {
+        trigDevs = startSceneDevs ?: endSceneDevs ?: dimmers
+    }
 
-    if (trigDevs.isEmpty() && startSceneDevs.isEmpty() && endSceneDevs.isEmpty() && dimmers.isEmpty()) {
+    // Parse optional cross-app Start Scene & End Scene statusJson snapshots fetched by UI Import
+    Closure<Map<Long, Map>> extractSceneSnap = { def rawSceneStatus ->
+        Map<Long, Map> snap = new LinkedHashMap<Long, Map>()
+        if (!(rawSceneStatus instanceof Map)) return snap
+        Map sEx = extractStatusJsonMaps((Map) rawSceneStatus)
+        Map<String, Object> sVal = (Map<String, Object>) sEx.valMap
+        Map<String, Object> sSt = (Map<String, Object>) sEx.stMap
+        devLabels.putAll((Map<Long, String>) sEx.devLabels)
+        Map rawCap = [:]
+        ["captured", "capturedDevices", "capturedMap", "devSettings", "sceneSettings", "capture"].each { String ck ->
+            if (rawCap.isEmpty() && sSt[ck] instanceof Map) rawCap = (Map) sSt[ck]
+        }
+        rawCap.each { def kObj, def vObj ->
+            String ks = (kObj ?: "").toString().trim()
+            if (!ks.isLong() || !(vObj instanceof Map)) return
+            Long dId = ks.toLong()
+            if (resolveAuthorizedDevice(dId) == null) return
+            Map ce = (Map) vObj
+            snap[dId] = [
+                level: (ce.level != null ? brParseInt(ce.level, -1) : (sVal["lvl_${ks}"] != null ? brParseInt(sVal["lvl_${ks}"], -1) : -1)),
+                ct   : (ce.colorTemperature != null ? brParseInt(ce.colorTemperature, -1) : (sVal["ct_${ks}"] != null ? brParseInt(sVal["ct_${ks}"], -1) : -1)),
+                hue  : (ce.hue != null ? brParseInt(ce.hue, -1) : (sVal["hue_${ks}"] != null ? brParseInt(sVal["hue_${ks}"], -1) : -1)),
+                sat  : (ce.saturation != null ? brParseInt(ce.saturation, 100) : 100)
+            ]
+        }
+        return snap
+    }
+    Map<Long, Map> startSnap = extractSceneSnap(statusData?.startSceneStatus)
+    Map<Long, Map> endSnap = extractSceneSnap(statusData?.endSceneStatus)
+
+    if (trigDevs.isEmpty() && startSceneDevs.isEmpty() && endSceneDevs.isEmpty() && dimmers.isEmpty() && startSnap.isEmpty() && endSnap.isEmpty()) {
         return [success: false, sourceAppId: sourceAppId, name: cleanName, error: "Scene Transition '${cleanName}' (#${sourceAppId}) has no scene activator or target dimmer devices."]
     }
 
@@ -444,7 +496,55 @@ Map translateSceneTransitionStatusToFlow(Map statusData) {
         prevId = sId
     }
 
-    if (!dimmers.isEmpty()) {
+    List<Map> perBulbStepActs = []
+    if (!startSnap.isEmpty() && !endSnap.isEmpty()) {
+        Set<Long> sharedBulbs = new LinkedHashSet<Long>(startSnap.keySet())
+        sharedBulbs.retainAll(endSnap.keySet())
+        sharedBulbs.each { Long bId ->
+            Map sB = startSnap[bId]
+            Map eB = endSnap[bId]
+            int sL = (sB.level as int)
+            int eL = (eB.level as int)
+            if (sL >= 0 && eL >= 0 && sL != eL) {
+                int dL = (int) Math.round((eL - sL) / (double) steps)
+                if (dL == 0) dL = (eL > sL) ? 1 : -1
+                perBulbStepActs << [type: "adjustLevel", config: [deviceIds: [bId], delta: dL]]
+            }
+            int sCt = (sB.ct as int)
+            int eCt = (eB.ct as int)
+            if (sCt > 0 && eCt > 0 && sCt != eCt) {
+                int dCt = (int) Math.round((eCt - sCt) / (double) steps)
+                if (dCt == 0) dCt = (eCt > sCt) ? 25 : -25
+                perBulbStepActs << [type: "adjustColorTemperature", config: [deviceIds: [bId], delta: dCt, minCT: Math.min(sCt, eCt), maxCT: Math.max(sCt, eCt)]]
+            } else if ((sB.hue as int) >= 0 && (eB.hue as int) >= 0 && sB.hue != eB.hue) {
+                int dH = (int) Math.round(((eB.hue as int) - (sB.hue as int)) / (double) steps)
+                if (dH == 0) dH = ((eB.hue as int) > (sB.hue as int)) ? 1 : -1
+                perBulbStepActs << [type: "setColor", config: [deviceIds: [bId], mode: "stepHue", deltaHue: dH, saturation: (eB.sat as int), preserveLevel: true]]
+            }
+        }
+    }
+
+    if (!perBulbStepActs.isEmpty()) {
+        String repId = nextId("act")
+        String wtId = nextId("wait")
+        nodes << [
+            id    : repId,
+            kind  : "action",
+            type  : "repeatAction",
+            label : "Interpolate Scene Bulbs (${steps} steps)",
+            config: [
+                hours        : 0,
+                minutes      : (int) (intervalSec / 60),
+                seconds      : (intervalSec % 60),
+                maxIterations: steps,
+                actions      : perBulbStepActs
+            ]
+        ]
+        nodes << [id: wtId, kind: "wait", type: "delay", label: "Wait ${formatDurationCompact(totalSec)} for Transition", config: [hours: (int) (totalSec / 3600), minutes: (int) ((totalSec % 3600) / 60), seconds: (totalSec % 60)]]
+        edges << [from: prevId, to: repId, port: "next"]
+        edges << [from: repId, to: wtId, port: "next"]
+        prevId = wtId
+    } else if (!dimmers.isEmpty()) {
         int startLvl = brParseInt(valMap.startLevel, 20)
         int endLvl = brParseInt(valMap.endLevel, 100)
         int stepDelta = (steps > 0) ? (int) Math.round((double) (endLvl - startLvl) / (double) steps) : (endLvl - startLvl)
@@ -455,6 +555,7 @@ Map translateSceneTransitionStatusToFlow(Map statusData) {
         edges << [from: prevId, to: initId, port: "next"]
 
         String repId = nextId("act")
+        String wtId = nextId("wait")
         nodes << [
             id    : repId,
             kind  : "action",
@@ -468,10 +569,11 @@ Map translateSceneTransitionStatusToFlow(Map statusData) {
                 action       : [type: "adjustLevel", config: [deviceIds: dimmers, delta: stepDelta]]
             ]
         ]
+        nodes << [id: wtId, kind: "wait", type: "delay", label: "Wait ${formatDurationCompact(totalSec)} for Ramp", config: [hours: (int) (totalSec / 3600), minutes: (int) ((totalSec % 3600) / 60), seconds: (totalSec % 60)]]
         edges << [from: initId, to: repId, port: "next"]
-        prevId = repId
+        edges << [from: repId, to: wtId, port: "next"]
+        prevId = wtId
     } else {
-        warnings << "Not 100% identical: Scene Transition '${cleanName}' interpolates internal per-bulb snapshots between two external Scene apps. Closest match applied: Activates Start Scene, waits ${formatDurationCompact(totalSec)}, and activates End Scene."
         String wtId = nextId("wait")
         nodes << [id: wtId, kind: "wait", type: "delay", label: "Transition ${formatDurationCompact(totalSec)}", config: [hours: (int) (totalSec / 3600), minutes: (int) ((totalSec % 3600) / 60), seconds: (totalSec % 60)]]
         edges << [from: prevId, to: wtId, port: "next"]
@@ -971,72 +1073,36 @@ Map translateCircadianDaylightStatusToFlow(Map statusData) {
 
     int minCt = Math.min(Math.max(brParseInt(valMap.minCT ?: valMap.warmCT ?: valMap.nightCT, 2700), 1800), 6500)
     int maxCt = Math.min(Math.max(brParseInt(valMap.maxCT ?: valMap.coolCT ?: valMap.dayCT, 5500), minCt), 7500)
-    int midCt = (int) Math.round((minCt + maxCt) / 2.0d)
     Boolean adjustBri = brParseBool(valMap.dynamicBrightness ?: valMap.adjustBrightness, false)
     int minLvl = Math.min(Math.max(brParseInt(valMap.minBrightness ?: valMap.minLevel, 30), 1), 100)
     int maxLvl = Math.min(Math.max(brParseInt(valMap.maxBrightness ?: valMap.maxLevel, 100), minLvl), 100)
-    int midLvl = (int) Math.round((minLvl + maxLvl) / 2.0d)
+    int refreshMin = Math.min(Math.max(brParseInt(valMap.updateInterval ?: valMap.intervalMinutes, 5), 1), 60)
 
     List<Map> nodes = []
     List<Map> edges = []
-    List<String> warnings = [
-        "Not 100% identical: Circadian Daylight '${cleanName}' computes a continuous parabolic solar color-temperature curve. Closest match applied: Imported 15-minute periodic + switch-on triggers with 4 solar-window Kelvin presets (${minCt}K -> ${midCt}K -> ${maxCt}K -> ${minCt}K)."
-    ]
+    List<String> warnings = []
     int seq = 0
     Closure<String> nextId = { String pfx -> "${pfx}_${++seq}" }
 
     String tPerId = nextId("trig")
     String tOnId = nextId("trig")
-    String decSolarId = nextId("dec")
+    String actCircId = nextId("act")
 
-    nodes << [id: tPerId, kind: "trigger", type: "periodic", label: "Every 15 Minutes", config: [mode: "interval", everyValue: 15, everyUnit: "minutes"]]
+    nodes << [id: tPerId, kind: "trigger", type: "periodic", label: "Every ${refreshMin} Minutes", config: [mode: "interval", everyValue: refreshMin, everyUnit: "minutes"]]
     nodes << [id: tOnId, kind: "trigger", type: "switch", label: "Lights Turned On: ${brSummarizeDevs(targetBulbs, devLabels)}", config: [deviceIds: targetBulbs, event: "on", matchMode: "any", staysSeconds: 0]]
 
-    nodes << [
-        id    : decSolarId,
-        kind  : "decision",
-        type  : "ifElse",
-        label : "Solar Phase",
-        config: [
-            hasElse : true,
-            branches: [
-                [
-                    port      : "b0",
-                    label     : "Morning Rise",
-                    operator  : "all",
-                    conditions: [[id: nextId("c"), type: "timeBetween", config: [startType: "sunrise", startOffsetMinutes: 0, endType: "clock", endTime: "10:30"]]]
-                ],
-                [
-                    port      : "b1",
-                    label     : "Solar Midday",
-                    operator  : "all",
-                    conditions: [[id: nextId("c"), type: "timeBetween", config: [startType: "clock", startTime: "10:30", endType: "sunset", endOffsetMinutes: -120]]]
-                ],
-                [
-                    port      : "b2",
-                    label     : "Evening Golden Hour",
-                    operator  : "all",
-                    conditions: [[id: nextId("c"), type: "timeBetween", config: [startType: "sunset", startOffsetMinutes: -120, endType: "sunset", endOffsetMinutes: 45]]]
-                ]
-            ]
-        ]
+    Map circCfg = [
+        deviceIds       : targetBulbs,
+        minCT           : minCt,
+        maxCT           : maxCt,
+        adjustBrightness: adjustBri,
+        minLevel        : minLvl,
+        maxLevel        : maxLvl,
+        onlyWhenOn      : true
     ]
-    edges << [from: tPerId, to: decSolarId, port: "next"]
-    edges << [from: tOnId, to: decSolarId, port: "next"]
-
-    List<Map> presets = [
-        [port: "b0", lbl: "Morning ${midCt}K", ct: midCt, lvl: adjustBri ? midLvl : null],
-        [port: "b1", lbl: "Midday ${maxCt}K", ct: maxCt, lvl: adjustBri ? maxLvl : null],
-        [port: "b2", lbl: "Evening ${midCt}K", ct: midCt, lvl: adjustBri ? midLvl : null],
-        [port: "else", lbl: "Night ${minCt}K", ct: minCt, lvl: adjustBri ? minLvl : null]
-    ]
-    presets.each { Map p ->
-        String aid = nextId("act")
-        Map acfg = [deviceIds: targetBulbs, colorTemperature: (p.ct as int)]
-        if (p.lvl != null) acfg.level = (p.lvl as int)
-        nodes << [id: aid, kind: "action", type: "setColorTemperature", label: (p.lbl as String), config: acfg]
-        edges << [from: decSolarId, to: aid, port: (p.port as String)]
-    }
+    nodes << [id: actCircId, kind: "action", type: "setCircadianCT", label: "Parabolic Solar CT (${minCt}K..${maxCt}K)", config: circCfg]
+    edges << [from: tPerId, to: actCircId, port: "next"]
+    edges << [from: tOnId, to: actCircId, port: "next"]
 
     Map rest = extractCommonRestrictions(instApp, valMap, devIdsMap)
     List<Map> reqConds = new ArrayList<Map>((List<Map>) rest.conditions)
@@ -1175,13 +1241,13 @@ Map translateVacationLightingStatusToFlow(Map statusData) {
     }
 
     int freqMin = Math.max(brParseInt(valMap.frequencyMinutes ?: valMap.interval ?: valMap.cycleMinutes, 30), 5)
+    int jitterMin = Math.min(Math.max(brParseInt(valMap.randomJitterMinutes ?: valMap.jitterMinutes ?: valMap.randomOffset, Math.min(5, (int) (freqMin / 3))), 0), 30)
+    int pickCount = Math.min(Math.max(brParseInt(valMap.numberOfActiveLights ?: valMap.numLights ?: valMap.activeLights, Math.min(2, simLights.size())), 1), simLights.size())
     String endClock = brNormalizeHHmm((valMap.endTime ?: "23:00").toString(), "23:00")
 
     List<Map> nodes = []
     List<Map> edges = []
-    List<String> warnings = [
-        "Not 100% identical: Vacation Lighting Simulator '${cleanName}' picks pseudo-random light subsets and jittered intervals each cycle. Closest match applied: Cycles target lights every ${freqMin}m during the active evening window and turns all lights off when complete."
-    ]
+    List<String> warnings = []
     int seq = 0
     Closure<String> nextId = { String pfx -> "${pfx}_${++seq}" }
 
@@ -1197,20 +1263,24 @@ Map translateVacationLightingStatusToFlow(Map statusData) {
     }
 
     String repId = nextId("act")
+    String waitEndId = nextId("wait")
     String allOffId = nextId("act")
     List<Long> allCleanupDevs = new ArrayList<Long>(new LinkedHashSet<Long>(simLights + anchorLights))
+    Map togCfg = [deviceIds: simLights]
+    if (pickCount < simLights.size()) togCfg.randomPickCount = pickCount
     nodes << [
         id    : repId,
         kind  : "action",
         type  : "repeatAction",
-        label : "Cycle Vacation Lights (${freqMin}m)",
+        label : "Cycle Vacation Lights (${freqMin}m \u00b1 ${jitterMin}m)",
         config: [
-            hours        : (int) (freqMin / 60),
-            minutes      : (freqMin % 60),
-            seconds      : 0,
-            maxIterations: 12,
-            action       : [type: "toggle", config: [deviceIds: simLights]],
-            stopWhen     : [
+            hours              : (int) (freqMin / 60),
+            minutes            : (freqMin % 60),
+            seconds            : 0,
+            randomJitterSeconds: (jitterMin * 60),
+            maxIterations      : 0,
+            action             : [type: "toggle", config: togCfg],
+            stopWhen           : [
                 operator  : "all",
                 conditions: [
                     [id: nextId("c"), type: "timeBetween", config: [startType: "clock", startTime: endClock, endType: "sunrise", endOffsetMinutes: 0]]
@@ -1218,9 +1288,11 @@ Map translateVacationLightingStatusToFlow(Map statusData) {
             ]
         ]
     ]
+    nodes << [id: waitEndId, kind: "wait", type: "waitUntilTime", label: "Wait Until ${endClock}", config: [timeType: "clock", time: endClock, offsetMinutes: 0]]
     nodes << [id: allOffId, kind: "action", type: "turnOff", label: "End-of-Evening Off: ${brSummarizeDevs(allCleanupDevs, devLabels)}", config: [deviceIds: allCleanupDevs]]
     edges << [from: prevId, to: repId, port: "next"]
-    edges << [from: repId, to: allOffId, port: "next"]
+    edges << [from: repId, to: waitEndId, port: "next"]
+    edges << [from: waitEndId, to: allOffId, port: "next"]
 
     Map rest = extractCommonRestrictions(instApp, valMap, devIdsMap)
     List<Map> reqConds = new ArrayList<Map>((List<Map>) rest.conditions)

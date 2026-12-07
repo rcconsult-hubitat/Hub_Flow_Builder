@@ -359,7 +359,11 @@ String getCanvasJsPart3() {
           '<div class="hfb-field"><label>Minutes</label><input id="insMin" type="number" min="0" class="hfb-input" value="' + (cfg.minutes || 0) + '"></div>' +
           '<div class="hfb-field"><label>Seconds</label><input id="insSec" type="number" min="0" class="hfb-input" value="' + (cfg.seconds || 0) + '"></div>' +
         '</div>' +
-        '<div class="hfb-field"><label>Or Delay Seconds From Number Variable</label>' + renderNumberVarRefSelectHtml('insSecVar', cfg.secondsVar) + '</div>';
+        '<div class="hfb-field"><label>Or Delay Seconds From Number Variable</label>' + renderNumberVarRefSelectHtml('insSecVar', cfg.secondsVar) + '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<div class="hfb-field"><label>Random Jitter (±Sec, Optional)</label><input id="insJitterSec" type="number" min="0" class="hfb-input" value="' + (cfg.randomJitterSeconds || '') + '"></div>' +
+          '<div class="hfb-field" style="display:flex;align-items:flex-end;padding-bottom:6px;"><label><input type="checkbox" id="insRandomUpTo"' + (cfg.randomUpTo ? ' checked' : '') + '> Random 1s..Delay</label></div>' +
+        '</div>';
       }
     } else if (node.kind === 'decision') {
       cfg.branches = cfg.branches || [{ port: 'b0', label: 'IF', operator: 'all', conditions: [] }];
@@ -378,7 +382,7 @@ String getCanvasJsPart3() {
       specificHtml += '<div class="hfb-field"><label>Action Type</label><select id="insType" class="hfb-input">' +
         actTypes.map(function(t) { return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + esc(actionTypeLabel(t)) + '</option>'; }).join('') +
       '</select></div>';
-      if (['appendToFile','cancelPendingWaits','setMode','setHsm','runFlow','repeatAction','setVariable','httpRequest','logMessage'].indexOf(node.type) === -1) {
+      if (['appendToFile','cancelPendingWaits','pingHost','setMode','setHsm','runFlow','repeatAction','setVariable','httpRequest','logMessage'].indexOf(node.type) === -1) {
         specificHtml += '<div class="hfb-field hfb-field-grow"><label>Target Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>';
       }
 ''' + "\n" + '''
@@ -548,11 +552,12 @@ String getCanvasJsPart3() {
           cfg.action = cfg.action || { type: 'toggle', config: { deviceIds: defaultDeviceIdsForCap('Switch') } };
           cfg.action.config = cfg.action.config || {};
         }
-        var innerTypes = sortByAlphaLabel(['turnOn','turnOff','toggle','setLevel','sendNotification','speak'], actionTypeLabel);
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+        var innerTypes = sortByAlphaLabel(['adjustColorTemperature','adjustLevel','turnOn','turnOff','toggle','setCircadianCT','setLevel','sendNotification','speak'], actionTypeLabel);
+        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;">' +
           '<div class="hfb-field"><label>Minutes</label><input id="insMin" type="number" min="0" class="hfb-input" value="' + (cfg.minutes || 0) + '"></div>' +
           '<div class="hfb-field"><label>Seconds</label><input id="insSec" type="number" min="0" class="hfb-input" value="' + (cfg.seconds !== undefined ? cfg.seconds : 30) + '"></div>' +
-          '<div class="hfb-field"><label>Max Loops (0=Inf)</label><input id="insMaxIter" type="number" min="0" class="hfb-input" value="' + (cfg.maxIterations || 0) + '"></div>' +
+          '<div class="hfb-field"><label>±Jitter (s)</label><input id="insJitterSec" type="number" min="0" class="hfb-input" value="' + (cfg.randomJitterSeconds || '') + '"></div>' +
+          '<div class="hfb-field"><label>Max (0=Inf)</label><input id="insMaxIter" type="number" min="0" class="hfb-input" value="' + (cfg.maxIterations || 0) + '"></div>' +
         '</div>' +
         '<div class="hfb-field"><label>Repeat Mode</label><select id="insRepMode" class="hfb-input">' +
           '<option value="single"' + (!isLoopMode ? ' selected' : '') + '>Single Embedded Action</option>' +
@@ -600,6 +605,44 @@ String getCanvasJsPart3() {
           '<div class="hfb-field"><label>Dimmer Level (Optional)</label><input id="insLevel" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.level !== undefined ? cfg.level : '') + '"></div></div>' +
           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>CT From Variable</label>' + renderNumberVarRefSelectHtml('insCtVar', cfg.ctVar) + '</div>' +
           '<div class="hfb-field"><label>Level From Variable</label>' + renderNumberVarRefSelectHtml('insLvlVar', cfg.levelVar) + '</div></div>';
+      } else if (node.type === 'adjustColorTemperature') {
+        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+          '<div class="hfb-field"><label>CT Delta (±Kelvin)</label><input id="insDelta" type="number" min="-5000" max="5000" step="50" class="hfb-input" value="' + (cfg.delta !== undefined ? cfg.delta : 200) + '"></div>' +
+          '<div class="hfb-field"><label>Min CT (K)</label><input id="insMinCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.minCT || 1800) + '"></div>' +
+          '<div class="hfb-field"><label>Max CT (K)</label><input id="insMaxCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.maxCT || 6500) + '"></div>' +
+        '</div>' +
+        '<div class="hfb-field"><label>Or Delta From Number Variable</label>' + renderNumberVarRefSelectHtml('insDeltaVar', cfg.deltaVar) + '</div>';
+      } else if (node.type === 'setCircadianCT') {
+        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<div class="hfb-field"><label>Night / Warm CT (K)</label><input id="insMinCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.minCT || 2700) + '"></div>' +
+          '<div class="hfb-field"><label>Solar Noon / Cool CT (K)</label><input id="insMaxCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.maxCT || 5500) + '"></div>' +
+        '</div>' +
+        '<div class="hfb-field"><label><input type="checkbox" id="insCircBri"' + (cfg.adjustBrightness ? ' checked' : '') + '> Also scale dimmer brightness along solar curve</label></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<div class="hfb-field"><label>Min Brightness (%)</label><input id="insMinLvl" type="number" min="1" max="100" class="hfb-input" value="' + (cfg.minLevel !== undefined ? cfg.minLevel : 30) + '"></div>' +
+          '<div class="hfb-field"><label>Max Brightness (%)</label><input id="insMaxLvl" type="number" min="1" max="100" class="hfb-input" value="' + (cfg.maxLevel !== undefined ? cfg.maxLevel : 100) + '"></div>' +
+        '</div>' +
+        '<div class="hfb-field"><label><input type="checkbox" id="insCircOnlyOn"' + (cfg.onlyWhenOn !== false ? ' checked' : '') + '> Only update lights currently turned On</label></div>';
+      } else if (node.type === 'pingHost') {
+        var pingSc = (cfg.resultScope || 'local') === 'global' ? 'global' : 'local';
+        var pingPool = pingSc === 'global' ? getSortedHubVars() : getDocLocalVars();
+        specificHtml += '<div style="display:grid;grid-template-columns:1fr 90px;gap:8px;">' +
+          '<div class="hfb-field"><label>Host or IP Address</label><input id="insPingHost" type="text" class="hfb-input" placeholder="e.g. 192.168.1.1" value="' + esc(cfg.host || '') + '"></div>' +
+          '<div class="hfb-field"><label>Count (1..5)</label><input id="insPingCnt" type="number" min="1" max="5" class="hfb-input" value="' + (cfg.count || 3) + '"></div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+          '<div class="hfb-field"><label>Store Metric</label><select id="insPingField" class="hfb-input">' +
+            '<option value="packetLoss"' + (cfg.resultField !== 'rttAvg' ? ' selected' : '') + '>Packet Loss %</option>' +
+            '<option value="rttAvg"' + (cfg.resultField === 'rttAvg' ? ' selected' : '') + '>Avg RTT (ms)</option>' +
+          '</select></div>' +
+          '<div class="hfb-field"><label>Scope</label><select id="insPingScope" class="hfb-input">' +
+            '<option value="global"' + (pingSc === 'global' ? ' selected' : '') + '>Global Var</option>' +
+            '<option value="local"' + (pingSc !== 'global' ? ' selected' : '') + '>Local Var</option>' +
+          '</select></div>' +
+          '<div class="hfb-field"><label>Variable (Opt)</label><select id="insPingVar" class="hfb-input"><option value="">(None)</option>' +
+            pingPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.resultVar === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
+          '</select></div>' +
+        '</div>';
       } else if (node.type === 'setLightEffect') {
         specificHtml += '<div class="hfb-field"><label>Light Effect ID</label><input id="insEffectId" type="number" min="1" max="999" class="hfb-input" value="' + (cfg.effectId || 1) + '"></div>';
       } else if (node.type === 'controlPlayer') {
@@ -660,8 +703,12 @@ String getCanvasJsPart3() {
         '</select></div>' +
         '<div class="hfb-field"><label>Log Message</label><textarea id="insMsg" rows="2" class="hfb-input">' + esc(cfg.message || '') + '</textarea></div>';
       }
-      if (['turnOn','turnOff','toggle','setLevel','adjustLevel','startLevelChange','stopLevelChange','setColor','setColorTemperature','lock','unlock','openShade','closeShade','setShadePosition','mirrorDevices','customCommand'].indexOf(node.type) !== -1) {
-        specificHtml += '<div class="hfb-field"><label>Command Metering (0..2000 ms between devices, optional)</label><input id="insMeteringMs" type="number" min="0" max="2000" step="25" class="hfb-input" placeholder="0 (no pacing delay)" value="' + (cfg.meteringMs !== undefined && cfg.meteringMs !== null && Number(cfg.meteringMs) > 0 ? cfg.meteringMs : '') + '"></div>';
+      if (['turnOn','turnOff','toggle','setLevel','adjustLevel','adjustColorTemperature','setCircadianCT','startLevelChange','stopLevelChange','setColor','setColorTemperature','lock','unlock','openShade','closeShade','setShadePosition','mirrorDevices','customCommand'].indexOf(node.type) !== -1) {
+        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<div class="hfb-field"><label>Metering (0..2000 ms, opt)</label><input id="insMeteringMs" type="number" min="0" max="2000" step="25" class="hfb-input" placeholder="0" value="' + (cfg.meteringMs !== undefined && cfg.meteringMs !== null && Number(cfg.meteringMs) > 0 ? cfg.meteringMs : '') + '"></div>' +
+          '<div class="hfb-field"><label>Random Subset (0=All, opt)</label><input id="insRandPickCnt" type="number" min="0" max="100" class="hfb-input" placeholder="All devices" value="' + (cfg.randomPickCount !== undefined && cfg.randomPickCount !== null && Number(cfg.randomPickCount) > 0 ? cfg.randomPickCount : '') + '"></div>' +
+        '</div>' +
+        '<div class="hfb-field"><label><input type="checkbox" id="insSendTwice"' + (cfg.sendTwice ? ' checked' : '') + '> Send command twice (150 ms hardware retry)</label></div>';
       }
     }
 
@@ -702,6 +749,20 @@ String getCanvasJsPart3() {
           if (node.type === 'controlSiren' && !cfg.command) cfg.command = 'both';
           if (node.type === 'playChime' && !cfg.soundNumber) cfg.soundNumber = 1;
           if (node.type === 'adjustLevel' && cfg.delta === undefined) cfg.delta = 10;
+          if (node.type === 'adjustColorTemperature') {
+            if (cfg.delta === undefined) cfg.delta = 200;
+            if (!cfg.minCT) cfg.minCT = 1800;
+            if (!cfg.maxCT) cfg.maxCT = 6500;
+          }
+          if (node.type === 'setCircadianCT') {
+            if (!cfg.minCT) cfg.minCT = 2700;
+            if (!cfg.maxCT) cfg.maxCT = 5500;
+            if (cfg.onlyWhenOn === undefined) cfg.onlyWhenOn = true;
+          }
+          if (node.type === 'pingHost') {
+            if (!cfg.host) cfg.host = '192.168.1.1';
+            if (!cfg.count) cfg.count = 3;
+          }
           if (node.type === 'appendToFile') {
             if (!cfg.fileName) cfg.fileName = 'alerts.txt';
             if (!cfg.message) cfg.message = '%date% %time% - %device%: %value%';
@@ -872,6 +933,21 @@ String getCanvasJsPart3() {
     bindVal('insTargetCoolSp', 'targetCoolingSetpoint', true);
     bindVal('insSensorOffset', 'sensorOffset', true);
     bindVal('insMeteringMs', 'meteringMs', true);
+    bindVal('insRandPickCnt', 'randomPickCount', true);
+    bindVal('insJitterSec', 'randomJitterSeconds', true);
+    bindVal('insMinCt', 'minCT', true);
+    bindVal('insMaxCt', 'maxCT', true);
+    bindVal('insMinLvl', 'minLevel', true);
+    bindVal('insMaxLvl', 'maxLevel', true);
+    bindVal('insPingHost', 'host', false);
+    bindVal('insPingCnt', 'count', true);
+    bindVal('insPingField', 'resultField', false);
+    bindVal('insPingScope', 'resultScope', false, true);
+    bindVal('insPingVar', 'resultVar', false);
+    [['insSendTwice','sendTwice'],['insRandomUpTo','randomUpTo'],['insCircBri','adjustBrightness'],['insCircOnlyOn','onlyWhenOn']].forEach(function(pair) {
+      var cbOpt = document.getElementById(pair[0]);
+      if (cbOpt) cbOpt.onchange = function(e) { cfg[pair[1]] = e.target.checked; setDirty(true); renderCanvas(); };
+    });
     var thermSensBox = bodyEl.querySelector('[data-dev-picker="therm_sensor_devs"]');
     if (thermSensBox) {
       thermSensBox.onchange = function() {
