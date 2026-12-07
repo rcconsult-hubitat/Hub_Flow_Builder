@@ -1,0 +1,2541 @@
+library(
+    name: "HubFlowBuilderUI",
+    namespace: "rcHubFlowBuilder",
+    author: "Rasmus Christiansen",
+    category: "Automations",
+    description: "Main Page, Consolidated 32-Source Rule Import UI, and Config Page PrimeVue components for Hub Flow Builder."
+)
+
+// ============================================================================
+// PRIMEVUE MAIN PAGE & CONFIG PAGE (ALIGNED WITH HUB SENSOR / METRIC GRAPHING)
+// ============================================================================
+
+String getSharedBootstrapHeadLinks() {
+    return """<meta name="referrer" content="same-origin"><link rel="stylesheet" href="/ui2/css/vue-hub2.min.css">"""
+}
+
+String getSharedCssBlock() {
+    return getCachedStaticString("sharedCssBlock") {
+        '''
+        :root, [data-theme="light"], [data-hubitat-theme="light"] { --bg-primary: var(--surface-card, #ffffff); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #ffffff)); --text-primary: var(--text-color, #212529); --text-secondary: var(--text-color-secondary, #6c757d); --border-color: var(--surface-border, #dee2e6); }
+        [data-theme="dark"], [data-hubitat-theme="dark"] { --bg-primary: var(--surface-card, #1e1e24); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #1e1e24)); --text-primary: var(--text-color, #dedede); --text-secondary: var(--text-color-secondary, #9ca3af); --border-color: var(--surface-border, #383842); }
+        .mdl-card { min-height: unset !important; height: auto !important; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; overflow: visible !important; }
+        .mdl-card__supporting-text, .mdl-grid:not(.rc-config-section-card) { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
+        .page-content, .content, .mdl-layout__content { padding-top: 0 !important; margin-top: 0 !important; }
+        .mdl-cell, [class*="mdl-cell--"] { padding-left: 0 !important; padding-right: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
+        div[style*="pre-wrap"] { white-space: normal !important; }
+        .native-config-hidden, a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), button[name*="toConfigPage"], button[name*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), input[name*="toConfigPage"], .mdl-cell:has(a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn)):not(:has(#dataCollectionProxyCard)), .mdl-cell:has([name*="toConfigPage"]):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(input[name*="devicePoolConfiguredFlag"]):not(:has(#dataCollectionProxyCard)), .mdl-card:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)) { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
+        div.capability, .mdl-cell.capability { position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important; }
+        a.p-button, a.p-button:hover, a.p-button:visited, .mdl-card a.p-button, .mdl-card a.p-button:hover, .mdl-card a.p-button:visited { text-decoration: none !important; }
+        html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:hover, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:focus, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:active, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button:visited, html body .rc-hub-topbar a.p-button.p-button-text.home-page-icon-button .p-button-icon { color: var(--hubitat-control-text, var(--text-color, var(--text-primary, #363636))) !important; }
+        .p-inputtext, .p-dropdown-label, .p-dropdown-item, .p-button, .p-component { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; }
+        input.p-inputtext { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; }
+        .p-dropdown { cursor: pointer; user-select: none; display: inline-flex; align-items: center; position: relative; }
+        .p-dropdown .p-dropdown-label { flex: 1 1 auto; width: 1%; padding-right: 0 !important; border: 0 none !important; background: transparent !important; outline: none !important; box-shadow: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+        .p-dropdown .p-dropdown-trigger { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.5rem; color: var(--text-secondary); }
+        .p-dropdown-panel .p-dropdown-items { margin: 0 !important; padding: 0.25rem 0 !important; list-style-type: none !important; }
+        .p-dropdown-panel .p-dropdown-item { cursor: pointer; padding: 0.65rem 1rem; margin: 0; border: 0 none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .p-inputswitch.p-inputswitch-fixed-width { flex-shrink: 0; }
+        .p-inputswitch.p-disabled { opacity: 0.5; pointer-events: none; cursor: not-allowed; }
+        .p-inputswitch .p-inputswitch-input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; z-index: 2; margin: 0; padding: 0; cursor: pointer; }
+        .rc-pv-switch-label { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; font-weight: 400; color: var(--text-primary); line-height: 1.4; }
+        .rc-pv-switch-label.is-disabled { opacity: 0.55; pointer-events: none; cursor: not-allowed; }
+        .rc-help-trigger { position: relative; display: inline-flex; align-items: center; justify-content: center; color: var(--text-color-secondary, var(--text-secondary)); cursor: pointer; line-height: 1; outline: none; overflow: visible !important; margin-left: 0.35rem; transition: color 0.12s ease; }
+        .rc-help-trigger:hover, .rc-help-trigger:focus-visible, .rc-help-trigger.rc-help-open { color: var(--primary-color, #3f51b5); }
+        .rc-help-trigger.p-button { margin-left: 0; }
+        .rc-help-popup { visibility: hidden; opacity: 0; position: absolute; left: 0; bottom: calc(100% + 8px); width: 340px; max-width: calc(100vw - 24px); background-color: var(--surface-overlay-fb, var(--surface-card, #ffffff)); color: var(--text-color, var(--text-primary, #212529)); border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.375rem); padding: 0.75rem 0.95rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 400; line-height: 1.45; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.16); z-index: 99999; pointer-events: none; transition: opacity 0.15s ease, visibility 0.15s ease; white-space: normal; text-align: left; }
+        .rc-topbar-help-popup { left: auto !important; right: 0 !important; bottom: auto !important; top: calc(100% + 8px) !important; width: 460px !important; max-width: calc(100vw - 24px) !important; }
+        .rc-help-trigger:hover .rc-help-popup, .rc-help-trigger:focus .rc-help-popup, .rc-help-trigger.rc-help-open .rc-help-popup { visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; }
+        html.rc-help-portal-ready .rc-help-popup { display: none !important; }
+        .rc-help-portal { position: fixed; z-index: 2147483000; background-color: var(--surface-overlay-fb, var(--surface-card, #ffffff)); color: var(--text-color, var(--text-primary, #212529)); border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.375rem); padding: 0.75rem 0.95rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 400; line-height: 1.45; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.16); display: none; text-align: left; white-space: normal; pointer-events: auto; max-height: calc(100vh - 24px); overflow-y: auto; }
+        [data-theme="dark"] .rc-help-portal, [data-hubitat-theme="dark"] .rc-help-portal, [data-theme="dark"] .rc-help-popup, [data-hubitat-theme="dark"] .rc-help-popup { box-shadow: 0 4px 18px 0 rgba(0, 0, 0, 0.42); }
+        .rc-help-portal code, .rc-help-popup code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8em; padding: 0.08rem 0.34rem; border-radius: var(--border-radius, 0.25rem); background: var(--surface-ground, rgba(128, 128, 128, 0.14)); border: 1px solid var(--surface-border, rgba(128, 128, 128, 0.22)); }
+        .mdl-cell:has(.rc-hub-topbar) { position: relative !important; z-index: 40; }
+        .mdl-cell:has(.rc-help-trigger:hover), .mdl-cell:has(.rc-help-trigger:focus-within), .mdl-cell:has(.rc-help-open), .p-card:has(.rc-help-trigger:hover), .p-card:has(.rc-help-open), details.hubitat-accordion:has(.rc-help-trigger:hover), details.hubitat-accordion:has(.rc-help-open) { position: relative !important; z-index: 99990 !important; }
+        details.hubitat-accordion { overflow: visible; }
+        details.hubitat-accordion > summary { cursor: pointer; padding: 1.25rem; user-select: none; outline: none; display: flex; justify-content: space-between; align-items: center; list-style: none !important; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+        details.hubitat-accordion > summary::-webkit-details-marker, details.hubitat-accordion > summary::marker { display: none !important; content: "" !important; }
+        details.hubitat-accordion[open] > summary { padding-bottom: 0.75rem; }
+        .rc-accordion-body { padding: 0 1.25rem 1.25rem 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; width: 100%; box-sizing: border-box; }
+        .hubitat-summary-right { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+        .hubitat-accordion-icon { font-size: 0.875rem; color: var(--text-secondary); width: 1rem; text-align: center; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform 0.18s ease; }
+        details.hubitat-accordion[open] > summary > .hubitat-accordion-icon, details.hubitat-accordion[open] > summary > .hubitat-summary-right > .hubitat-accordion-icon { transform: rotate(180deg); }
+        #subAppMgmtAccordion > .p-card-body { padding: 1.25rem !important; }
+        .reliability-healthy-icon { background-color: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d); }
+        [data-theme="dark"] .reliability-healthy-icon, [data-hubitat-theme="dark"] .reliability-healthy-icon { background-color: color-mix(in srgb, var(--green-400, #4ade80) 20%, transparent); color: var(--green-400, #4ade80); }
+        .reliability-attention-icon { background-color: color-mix(in srgb, var(--red-500, #ef4444) 15%, transparent); color: var(--red-700, #b91c1c); }
+        [data-theme="dark"] .reliability-attention-icon, [data-hubitat-theme="dark"] .reliability-attention-icon { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171); }
+        .rc-modal-overlay { position: fixed; inset: 0; height: 100%; width: 100%; left: 0; top: 0; display: none; align-items: center; justify-content: center; z-index: 100000; pointer-events: auto; }
+        .rc-modal-overlay.rc-modal-open { display: flex !important; }
+        .rc-app-enable-btn { border: 1.5px solid transparent; padding: 0; margin: 0; cursor: pointer; outline: none; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
+        .rc-app-enable-btn.is-enabled { background-color: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d); border-color: color-mix(in srgb, var(--green-600, #16a34a) 32%, transparent); }
+        .rc-app-enable-btn.is-enabled:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-500, #22c55e) 25%, transparent); border-color: color-mix(in srgb, var(--green-600, #16a34a) 58%, transparent); transform: scale(1.04); }
+        [data-theme="dark"] .rc-app-enable-btn.is-enabled, [data-hubitat-theme="dark"] .rc-app-enable-btn.is-enabled { background-color: color-mix(in srgb, var(--green-400, #4ade80) 20%, transparent); color: var(--green-400, #4ade80); border-color: color-mix(in srgb, var(--green-400, #4ade80) 36%, transparent); }
+        [data-theme="dark"] .rc-app-enable-btn.is-enabled:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-app-enable-btn.is-enabled:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-400, #4ade80) 30%, transparent); border-color: color-mix(in srgb, var(--green-400, #4ade80) 65%, transparent); transform: scale(1.04); }
+        .rc-app-enable-btn.is-disabled { background-color: color-mix(in srgb, var(--red-500, #ef4444) 15%, transparent); color: var(--red-700, #b91c1c); border-color: color-mix(in srgb, var(--red-600, #dc2626) 32%, transparent); }
+        .rc-app-enable-btn.is-disabled:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-500, #ef4444) 25%, transparent); border-color: color-mix(in srgb, var(--red-600, #dc2626) 58%, transparent); transform: scale(1.04); }
+        [data-theme="dark"] .rc-app-enable-btn.is-disabled, [data-hubitat-theme="dark"] .rc-app-enable-btn.is-disabled { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171); border-color: color-mix(in srgb, var(--red-400, #f87171) 36%, transparent); }
+        [data-theme="dark"] .rc-app-enable-btn.is-disabled:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-app-enable-btn.is-disabled:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-400, #f87171) 30%, transparent); border-color: color-mix(in srgb, var(--red-400, #f87171) 65%, transparent); transform: scale(1.04); }
+        .rc-app-enable-btn:disabled { opacity: 0.6; cursor: wait; }
+        .rc-sensor-picker-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 0.85rem; margin-bottom: 0.75rem; border-radius: var(--border-radius, 0.5rem); border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128,128,128,0.06)); }
+        .rc-sensor-picker-summary { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-color, var(--text-primary)); }
+        .rc-sensor-picker-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+        .rc-sensor-badge { font-size: 0.75rem; font-weight: 600; padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, transparent); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; }
+        .rc-sensor-badge.is-active { background: var(--highlight-bg, rgba(63, 81, 181, 0.14)); color: var(--highlight-text-color, var(--primary-color, #3f51b5)); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 38%, transparent); }
+        .rc-sensor-mini-btn { font-size: 0.875rem !important; padding: 0 0.85rem !important; height: 2.2rem !important; min-height: 2.2rem !important; white-space: nowrap !important; width: auto !important; min-width: 0 !important; }
+        .rc-pv-dropdown-compact { height: 2.2rem !important; min-height: 2.2rem !important; width: auto !important; min-width: 170px !important; max-width: 260px !important; flex-shrink: 0; }
+        .rc-pv-dropdown-compact .p-dropdown-label { width: auto !important; flex: 1 1 auto !important; padding: 0.35rem 0.2rem 0.35rem 0.85rem !important; font-size: 0.875rem !important; line-height: 1.3 !important; color: var(--text-color, var(--text-primary)) !important; }
+        .rc-pv-dropdown-compact .p-dropdown-trigger { width: 2rem !important; }
+        .rc-pv-ms-header { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--border-color); cursor: pointer; user-select: none; font-weight: 600; font-size: 0.875rem; color: var(--text-primary); }
+        .rc-pv-ms-header:hover { background: var(--surface-ground, rgba(128,128,128,0.08)); }
+        .rc-pv-ms-item { display: flex !important; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem !important; font-size: 0.875rem; }
+        .rc-pv-ms-chk { width: 1.1rem; height: 1.1rem; border-radius: var(--border-radius, 0.25rem); border: 1.5px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.68rem; color: transparent; background: var(--bg-primary); transition: background-color 0.12s ease, border-color 0.12s ease; }
+        .rc-pv-ms-chk.is-checked { background: var(--primary-color, #3f51b5); border-color: var(--primary-color, #3f51b5); color: var(--primary-color-text, #ffffff); }
+        .rc-pv-ms-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rc-pv-ms-only { border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-secondary); border-radius: 999px; font-size: 0.7rem; font-weight: 600; padding: 0.1rem 0.48rem; cursor: pointer; opacity: 0; transition: opacity 0.12s ease; flex-shrink: 0; line-height: 1.25; }
+        .rc-pv-ms-item:hover .rc-pv-ms-only { opacity: 1; }
+        .rc-pv-ms-only:hover { color: var(--primary-color, #3f51b5); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 50%, transparent); }
+        .rc-import-section-hdr { padding: 0.65rem 0.95rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128,128,128,0.05)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+        .rc-import-table-scroll { width: 100%; overflow-x: auto; }
+        .rc-import-candidates-scroll { max-height: min(440px, 52vh); overflow-y: auto; overflow-x: auto; scrollbar-gutter: stable; }
+        .rc-import-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
+        .rc-import-table th { position: sticky; top: 0; z-index: 3; background: var(--surface-ground, var(--surface-section, #f8f9fa)); color: var(--text-color, var(--text-primary)); font-size: 0.875rem; font-weight: 600; text-transform: none; letter-spacing: normal; padding: 0.62rem 0.85rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .rc-import-table th.rc-sortable-th { cursor: pointer; user-select: none; transition: background-color 0.12s ease, color 0.12s ease; }
+        .rc-import-table th.rc-sortable-th:hover { background: var(--surface-hover, rgba(128,128,128,0.1)); color: var(--text-color, var(--text-primary)); }
+        .rc-import-table th.rc-sortable-th.is-sorted { background: var(--highlight-bg, rgba(63, 81, 181, 0.1)); color: var(--highlight-text-color, var(--primary-color, #3f51b5)); }
+        .rc-th-inner { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; vertical-align: middle; }
+        .rc-sort-icon { font-size: 0.75rem; opacity: 0.45; flex-shrink: 0; }
+        .rc-import-table th.rc-sortable-th.is-sorted .rc-sort-icon { opacity: 1; }
+        .rc-import-table td { padding: 0.58rem 0.85rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); vertical-align: middle; color: var(--text-color, var(--text-primary)); overflow-wrap: break-word; }
+        .rc-import-table tbody tr:last-child td { border-bottom: none; }
+        .rc-cell-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+        .rc-import-src-icon { width: 1.85rem; height: 1.85rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.85rem; padding: 0 !important; }
+        .rc-import-type-badge { font-size: 0.72rem; font-weight: 600; padding: 0.16rem 0.55rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)); display: inline-flex; align-items: center; white-space: nowrap; }
+        .rc-import-type-badge.is-native { background: color-mix(in srgb, var(--blue-500, #3b82f6) 12%, transparent); color: var(--blue-700, #1d4ed8); border-color: color-mix(in srgb, var(--blue-500, #3b82f6) 28%, transparent); }
+        [data-theme="dark"] .rc-import-type-badge.is-native, [data-hubitat-theme="dark"] .rc-import-type-badge.is-native { background: color-mix(in srgb, var(--blue-400, #60a5fa) 18%, transparent); color: var(--blue-300, #93c5fd); border-color: color-mix(in srgb, var(--blue-400, #60a5fa) 34%, transparent); }
+        .rc-import-type-badge.is-community { background: color-mix(in srgb, var(--purple-500, #a855f7) 15%, transparent); color: var(--purple-700, #7e22ce); border-color: color-mix(in srgb, var(--purple-500, #a855f7) 32%, transparent); }
+        [data-theme="dark"] .rc-import-type-badge.is-community, [data-hubitat-theme="dark"] .rc-import-type-badge.is-community { background: color-mix(in srgb, var(--purple-400, #c084fc) 20%, transparent); color: var(--purple-300, #d8b4fe); border-color: color-mix(in srgb, var(--purple-400, #c084fc) 36%, transparent); }
+        .rc-import-muted-badge { font-size: 0.75rem; font-weight: 500; padding: 0.18rem 0.58rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; display: inline-block; }
+        .rc-import-overview-row.is-clickable { cursor: pointer; transition: background-color 0.12s ease; }
+        .rc-import-overview-row.is-clickable:hover { background: var(--surface-hover, rgba(128, 128, 128, 0.08)); }
+        .rc-import-overview-row.is-active-filter { background: var(--highlight-bg, rgba(63, 81, 181, 0.12)); }
+        .rc-import-cand-row { cursor: pointer; transition: background-color 0.12s ease; }
+        .rc-import-cand-row:hover:not(.is-disabled) { background: var(--surface-hover, rgba(128, 128, 128, 0.08)); }
+        .rc-import-cand-row.is-selected { background: var(--highlight-bg, rgba(63, 81, 181, 0.1)); }
+        .rc-import-cand-row.is-disabled { opacity: 0.62; cursor: default; background: var(--surface-ground, rgba(128, 128, 128, 0.04)); }
+        #importDetailSection .rc-sensor-picker-toolbar { flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 0.85rem; margin-bottom: 0.75rem; border-radius: var(--border-radius, 0.5rem); }
+        #importDetailSection .rc-sensor-picker-toolbar-actions { flex-wrap: wrap; gap: 0.5rem; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+        #importDetailSection .rc-device-search-wrap { min-width: 140px; max-width: 240px; flex: 0 1 220px; }
+        @media (max-width: 1120px) { #importDetailSection .rc-device-search-wrap { max-width: 100%; flex: 1 1 200px; } }
+        .rc-import-status-log { max-height: 160px; overflow-y: auto; border: 1px solid var(--surface-border, var(--border-color, #383842)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); padding: 0.6rem 0.85rem; font-size: 0.84rem; line-height: 1.45; }
+        .rc-device-search-wrap { position: relative; display: inline-flex; align-items: center; min-width: 150px; max-width: 240px; flex: 1 1 180px; }
+        .rc-device-search-wrap > i.rc-search-icon { position: absolute; left: 0.8rem; color: var(--text-color-secondary, var(--text-secondary)); font-size: 0.82rem; pointer-events: none; z-index: 2; }
+        input.p-inputtext.rc-device-search-input, .rc-device-search-input { padding: 0.35rem 1.9rem 0.35rem 2.25rem !important; font-size: 0.875rem !important; height: 2.2rem !important; min-height: 2.2rem !important; width: 100% !important; box-sizing: border-box !important; border-radius: 1.5rem !important; }
+        .rc-device-search-clear { position: absolute; right: 0.5rem; background: transparent !important; border: none !important; color: var(--text-color-secondary, var(--text-secondary)); cursor: pointer; padding: 0.2rem; display: none; align-items: center; justify-content: center; line-height: 1; font-size: 0.82rem; }
+        .rc-device-search-clear:hover { color: var(--text-color, var(--text-primary)); }
+        .rc-device-no-match { padding: 0.85rem; text-align: center; font-size: 0.875rem; color: var(--text-color-secondary, var(--text-secondary)); border: 1px solid var(--surface-border, var(--border-color)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.06)); }
+        .rc-import-badge-hover { cursor: help; }
+        .rc-import-doc-link { color: var(--primary-color, #3f51b5); text-decoration: none; font-size: 0.84rem; font-weight: 500; line-height: 1.35; display: inline-flex; align-items: center; gap: 0.28rem; }
+        .rc-import-doc-link:hover { text-decoration: underline; }
+        [data-theme="dark"] .rc-import-doc-link, [data-hubitat-theme="dark"] .rc-import-doc-link { color: var(--blue-300, #93c5fd); }
+        .rc-import-diff-list { margin: 0.35rem 0 0 0; padding-left: 1.15rem; display: flex; flex-direction: column; gap: 0.22rem; }
+        .rc-mcp-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.82rem; line-height: 1.45; padding: 0.85rem 1rem; border-radius: var(--border-radius, 0.5rem); border: 1px solid var(--border-color); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-primary); overflow-x: auto; margin: 0; white-space: pre; }
+        .rc-flow-status-btn { width: 26px; min-width: 26px; max-width: 26px; height: 26px; padding: 0; margin: 0; border: 1.5px solid transparent; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; font-size: 11px; line-height: 1; outline: none; user-select: none; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
+        .rc-flow-status-btn.is-active { background-color: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d) !important; border-color: color-mix(in srgb, var(--green-600, #16a34a) 32%, transparent); }
+        .rc-flow-status-btn.is-active:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-500, #22c55e) 25%, transparent); border-color: color-mix(in srgb, var(--green-600, #16a34a) 58%, transparent); transform: scale(1.04); }
+        [data-theme="dark"] .rc-flow-status-btn.is-active, [data-hubitat-theme="dark"] .rc-flow-status-btn.is-active { background-color: color-mix(in srgb, var(--green-400, #4ade80) 20%, transparent); color: var(--green-400, #4ade80) !important; border-color: color-mix(in srgb, var(--green-400, #4ade80) 36%, transparent); }
+        [data-theme="dark"] .rc-flow-status-btn.is-active:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-flow-status-btn.is-active:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-400, #4ade80) 30%, transparent); border-color: color-mix(in srgb, var(--green-400, #4ade80) 65%, transparent); transform: scale(1.04); }
+        .rc-flow-status-btn.is-active > i { margin-left: 1px; }
+        .rc-flow-status-btn.is-paused { background-color: color-mix(in srgb, var(--red-500, #ef4444) 15%, transparent); color: var(--red-700, #b91c1c) !important; border-color: color-mix(in srgb, var(--red-600, #dc2626) 32%, transparent); }
+        .rc-flow-status-btn.is-paused:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-500, #ef4444) 25%, transparent); border-color: color-mix(in srgb, var(--red-600, #dc2626) 58%, transparent); transform: scale(1.04); }
+        [data-theme="dark"] .rc-flow-status-btn.is-paused, [data-hubitat-theme="dark"] .rc-flow-status-btn.is-paused { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171) !important; border-color: color-mix(in srgb, var(--red-400, #f87171) 36%, transparent); }
+        [data-theme="dark"] .rc-flow-status-btn.is-paused:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-flow-status-btn.is-paused:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-400, #f87171) 30%, transparent); border-color: color-mix(in srgb, var(--red-400, #f87171) 65%, transparent); transform: scale(1.04); }
+        .rc-flow-status-btn:disabled { opacity: 0.6; cursor: wait; }
+        '''
+    }
+}
+
+String getSharedJsPrelude() {
+    return stripLibraryMarkers("""function escapeHtml(str) { if (!str) return ''; return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
+    window.detectHubitatShellTheme = function() {
+        try {
+            var checkFlags = function(el) {
+                if (!el) return null;
+                var ht = el.getAttribute('data-hubitat-theme');
+                if (ht === 'dark' || ht === 'light') return ht;
+                var cls = (el.className && typeof el.className === 'string') ? el.className.toLowerCase() : '';
+                if (cls.indexOf('dark') !== -1 || el.getAttribute('data-bs-theme') === 'dark') return 'dark';
+                return null;
+            };
+            var f = checkFlags(document.documentElement) || checkFlags(document.body);
+            if (f) return f;
+            if (document.querySelector('link[rel="stylesheet"][href*="dark"], style[id*="dark"]')) return 'dark';
+            var lsKeys = ['darkMode', 'theme', 'he_theme', 'hubitat_theme', 'uiMode', 'colorScheme'];
+            for (var k = 0; k < lsKeys.length; k++) {
+                var lv = localStorage.getItem(lsKeys[k]);
+                if (lv) {
+                    var v = String(lv).toLowerCase();
+                    if (v === 'true' || v === 'dark' || v.indexOf('dark') !== -1) return 'dark';
+                    if (v === 'false' || v === 'light') return 'light';
+                }
+            }
+            var parseLum = function(cStr) {
+                if (!cStr || cStr === 'transparent' || cStr.indexOf('rgb') !== 0) return null;
+                var inner = cStr.substring(cStr.indexOf('(') + 1, cStr.lastIndexOf(')')).split(',');
+                if (inner.length < 3) return null;
+                if (inner.length >= 4 && parseFloat(inner[3]) < 0.2) return null;
+                return (0.299 * parseInt(inner[0], 10)) + (0.587 * parseInt(inner[1], 10)) + (0.114 * parseInt(inner[2], 10));
+            };
+            var sels = ['.mdl-layout__content', '.page-content', 'main', 'body', 'html'];
+            for (var i = 0; i < sels.length; i++) {
+                var el = document.querySelector(sels[i]);
+                if (!el) continue;
+                var lum = parseLum(window.getComputedStyle(el).backgroundColor);
+                if (lum !== null) return lum < 128 ? 'dark' : 'light';
+            }
+        } catch (e) {}
+        return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    };
+    window.syncHubitatShellTheme = function() {
+        var resolved = window.detectHubitatShellTheme();
+        document.documentElement.setAttribute('data-theme', resolved);
+        try { localStorage.setItem('he_detected_theme', resolved); } catch (e) {}
+        return resolved;
+    };
+    window.syncHubitatShellTheme();
+    if (!window._rcThemeObsBound && typeof MutationObserver !== 'undefined') {
+        window._rcThemeObsBound = true;
+        var tObs = new MutationObserver(function() { window.syncHubitatShellTheme(); });
+        if (document.documentElement) tObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-bs-theme', 'data-hubitat-theme'] });
+        if (document.body) tObs.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-bs-theme', 'data-hubitat-theme'] });
+    }
+    window.bindRcHelpPopups = function() {
+        if (window._rcHelpTriggersBound) return;
+        window._rcHelpTriggersBound = true;
+        document.documentElement.classList.add('rc-help-portal-ready');
+        var portal = null, activeTrig = null, pinned = false, hideTimer = null;
+        var HELP_TRIGGER_SEL = '.rc-help-trigger, [data-hover-html]';
+        function ensurePortal() {
+            if (portal && portal.parentNode) return portal;
+            portal = document.getElementById('rcGlobalHelpPortal');
+            if (!portal) {
+                portal = document.createElement('div');
+                portal.id = 'rcGlobalHelpPortal';
+                portal.className = 'rc-help-portal p-overlaypanel p-component surface-overlay border-1 surface-border border-round';
+                portal.setAttribute('role', 'tooltip');
+                document.body.appendChild(portal);
+            }
+            return portal;
+        }
+        function resolveHelpHtml(trig) {
+            if (!trig) return null;
+            var attrHtml = trig.getAttribute('data-hover-html');
+            if (attrHtml) return attrHtml;
+            var src = trig.querySelector('.rc-help-popup');
+            return src ? src.innerHTML : null;
+        }
+        function resolvePortalWidth(trig) {
+            var src = trig.querySelector ? trig.querySelector('.rc-help-popup') : null;
+            var sz = trig.getAttribute('data-help-width') || (src ? src.getAttribute('data-help-width') : '') || '';
+            if (sz === 'lg' || trig.classList.contains('rc-topbar-help-trigger') || (src && src.classList.contains('rc-topbar-help-popup'))) return 460;
+            if (sz === 'md' || trig.hasAttribute('data-hover-html') || (src && src.classList.contains('rc-smoothing-help-popup'))) return 400;
+            return 340;
+        }
+        function positionPortal(trig) {
+            var p = ensurePortal();
+            var src = trig.querySelector ? trig.querySelector('.rc-help-popup') : null;
+            var isTopbar = trig.classList.contains('rc-topbar-help-trigger') || Boolean(src && src.classList.contains('rc-topbar-help-popup'));
+            var maxW = resolvePortalWidth(trig);
+            p.style.width = Math.min(maxW, Math.max(220, window.innerWidth - 24)) + 'px';
+            p.style.visibility = 'hidden';
+            p.style.display = 'block';
+            var pr = p.getBoundingClientRect(), tr = trig.getBoundingClientRect();
+            var left = isTopbar ? (tr.right - pr.width) : tr.left;
+            left = Math.max(12, Math.min(left, window.innerWidth - pr.width - 12));
+            var top;
+            if (isTopbar) {
+                top = tr.bottom + 8;
+                if (top + pr.height > window.innerHeight - 12) top = Math.max(12, window.innerHeight - pr.height - 12);
+            } else if (tr.top - pr.height - 8 >= 12) {
+                top = tr.top - pr.height - 8;
+            } else {
+                top = Math.min(Math.max(12, window.innerHeight - pr.height - 12), tr.bottom + 8);
+            }
+            p.style.left = Math.round(left) + 'px';
+            p.style.top = Math.round(top) + 'px';
+            p.style.visibility = 'visible';
+        }
+        function showHelp(trig, pinIt) {
+            if (!trig) return;
+            var html = resolveHelpHtml(trig);
+            if (!html) return;
+            clearTimeout(hideTimer);
+            var p = ensurePortal();
+            if (activeTrig !== trig || p.style.display === 'none') p.innerHTML = html;
+            if (activeTrig && activeTrig !== trig) activeTrig.classList.remove('rc-help-open');
+            activeTrig = trig;
+            if (pinIt) { pinned = true; trig.classList.add('rc-help-open'); }
+            positionPortal(trig);
+        }
+        function hideHelp() {
+            clearTimeout(hideTimer);
+            if (activeTrig) activeTrig.classList.remove('rc-help-open');
+            activeTrig = null;
+            pinned = false;
+            if (portal) portal.style.display = 'none';
+        }
+        window.hideRcHelpPortal = hideHelp;
+        function scheduleHide() {
+            if (pinned) return;
+            clearTimeout(hideTimer);
+            hideTimer = setTimeout(hideHelp, 130);
+        }
+        document.addEventListener('mouseover', function(e) {
+            var t = e.target && e.target.closest ? e.target.closest(HELP_TRIGGER_SEL) : null;
+            var inP = e.target && e.target.closest ? e.target.closest('#rcGlobalHelpPortal') : null;
+            if (t) showHelp(t, false);
+            else if (inP) clearTimeout(hideTimer);
+        });
+        document.addEventListener('mouseout', function(e) {
+            var fromT = e.target && e.target.closest ? e.target.closest(HELP_TRIGGER_SEL) : null;
+            var fromP = e.target && e.target.closest ? e.target.closest('#rcGlobalHelpPortal') : null;
+            if (!fromT && !fromP) return;
+            var rel = e.relatedTarget;
+            var toT = rel && rel.closest ? rel.closest(HELP_TRIGGER_SEL) : null;
+            var toP = rel && rel.closest ? rel.closest('#rcGlobalHelpPortal') : null;
+            if (toT === activeTrig || toP) return;
+            scheduleHide();
+        });
+        document.addEventListener('focusin', function(e) {
+            var t = e.target && e.target.closest ? e.target.closest(HELP_TRIGGER_SEL) : null;
+            if (t) showHelp(t, false);
+        });
+        document.addEventListener('focusout', function(e) {
+            var t = e.target && e.target.closest ? e.target.closest(HELP_TRIGGER_SEL) : null;
+            if (t) scheduleHide();
+        });
+        document.addEventListener('click', function(e) {
+            var trig = e.target && e.target.closest ? e.target.closest('.rc-help-trigger') : null;
+            var inP = e.target && e.target.closest ? e.target.closest('#rcGlobalHelpPortal') : null;
+            if (inP) return;
+            if (trig) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (activeTrig === trig && pinned) hideHelp();
+                else showHelp(trig, true);
+            } else {
+                hideHelp();
+            }
+        });
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hideHelp(); });
+        window.addEventListener('scroll', function(e) {
+            if (!activeTrig || !portal || portal.style.display === 'none') return;
+            if (e && e.target && portal.contains(e.target)) return;
+            if (!document.body.contains(activeTrig)) { hideHelp(); return; }
+            positionPortal(activeTrig);
+        }, true);
+        window.addEventListener('resize', function() {
+            if (!activeTrig || !portal || portal.style.display === 'none') return;
+            if (!document.body.contains(activeTrig)) { hideHelp(); return; }
+            positionPortal(activeTrig);
+        });
+    };
+    window.bindRcHelpPopups();
+    window.initHubitatPrimeSwitches = function(rootEl) {
+        var root = rootEl || document;
+        root.querySelectorAll('label.mdl-switch').forEach(function(swLabel) {
+            if (swLabel.closest && swLabel.closest('.capability')) return;
+            var cb = swLabel.querySelector('input[type="checkbox"]');
+            if (!cb) return;
+            var txtEl = swLabel.querySelector('.mdl-switch__label');
+            var labelHtml = txtEl ? txtEl.innerHTML : '';
+            var rowWrap = document.createElement('div');
+            rowWrap.className = 'flex align-items-center py-1';
+            var pvSwitch = document.createElement('div');
+            var isChecked = Boolean(cb.checked);
+            pvSwitch.className = 'p-inputswitch p-component p-inputswitch-fixed-width mr-3' + (isChecked ? ' p-highlight' : '');
+            pvSwitch.setAttribute('data-pc-name', 'inputswitch');
+            pvSwitch.setAttribute('data-pc-section', 'root');
+            pvSwitch.setAttribute('data-p-highlight', isChecked ? 'true' : 'false');
+            pvSwitch.setAttribute('data-p-disabled', cb.disabled ? 'true' : 'false');
+            pvSwitch.style.position = 'relative';
+
+            cb.classList.remove('mdl-switch__input');
+            cb.classList.add('p-inputswitch-input');
+            cb.setAttribute('role', 'switch');
+            cb.setAttribute('aria-checked', isChecked ? 'true' : 'false');
+            cb.setAttribute('data-pc-section', 'input');
+
+            var slider = document.createElement('span');
+            slider.className = 'p-inputswitch-slider';
+            slider.setAttribute('data-pc-section', 'slider');
+
+            swLabel.parentNode.insertBefore(rowWrap, swLabel);
+            pvSwitch.appendChild(cb);
+            pvSwitch.appendChild(slider);
+            rowWrap.appendChild(pvSwitch);
+
+            if (labelHtml) {
+                var newLbl = document.createElement('label');
+                if (cb.id) newLbl.setAttribute('for', cb.id);
+                newLbl.className = 'ml-1 cursor-pointer pl-2 rc-pv-switch-label flex flex-wrap align-items-center';
+                newLbl.innerHTML = labelHtml;
+                rowWrap.appendChild(newLbl);
+            }
+            swLabel.remove();
+        });
+
+        root.querySelectorAll('.p-inputswitch').forEach(function(pvSwitch) {
+            if (pvSwitch._pvSwitchBound || (pvSwitch.closest && pvSwitch.closest('.capability'))) return;
+            pvSwitch._pvSwitchBound = true;
+            var cb = pvSwitch.querySelector('input[type="checkbox"]');
+            if (!cb) return;
+            function syncSwitchState() {
+                var checked = Boolean(cb.checked);
+                pvSwitch.classList.toggle('p-highlight', checked);
+                pvSwitch.setAttribute('data-p-highlight', checked ? 'true' : 'false');
+                cb.setAttribute('aria-checked', checked ? 'true' : 'false');
+            }
+            cb.addEventListener('change', syncSwitchState);
+            syncSwitchState();
+        });
+    };
+    window.initHubitatPrimeDropdowns = function(rootEl) {
+        var root = rootEl || document;
+        if (!window._pvDropdownOutsideBound) {
+            window._pvDropdownOutsideBound = true;
+            document.addEventListener('click', function(e) {
+                document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
+                    if (!dd.contains(e.target) && (!dd._pvPanel || !dd._pvPanel.contains(e.target))) {
+                        if (dd._pvClose) dd._pvClose();
+                    }
+                });
+            });
+            window.addEventListener('resize', function() {
+                document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
+                    if (dd._pvPosition) dd._pvPosition();
+                });
+            });
+            window.addEventListener('scroll', function(e) {
+                document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
+                    if (dd._pvPanel && e && e.target && dd._pvPanel.contains(e.target)) return;
+                    if (dd._pvPosition) dd._pvPosition();
+                });
+            }, true);
+        }
+        root.querySelectorAll('select').forEach(function(sel) {
+            if (sel.multiple) return;
+            if (sel.closest && sel.closest('.capability')) return;
+            if (sel._pvDropdown) { if (sel._pvSync) sel._pvSync(); return; }
+            var isCompact = Boolean((sel.closest && sel.closest('.rc-export-date-range')) || sel.classList.contains('rc-pv-select-compact'));
+            var dd = document.createElement('div');
+            dd.className = 'p-dropdown p-component p-inputwrapper p-inputwrapper-filled border-round-3xl ' + (isCompact ? 'rc-pv-dropdown-compact' : 'w-full');
+            dd.setAttribute('data-pc-name', 'dropdown');
+            dd.setAttribute('data-pc-section', 'root');
+            dd.style.position = 'relative';
+            var labelSpan = document.createElement('span');
+            labelSpan.className = 'p-dropdown-label p-inputtext';
+            labelSpan.setAttribute('tabindex', '0');
+            labelSpan.setAttribute('role', 'combobox');
+            labelSpan.setAttribute('aria-haspopup', 'listbox');
+            labelSpan.setAttribute('aria-expanded', 'false');
+            labelSpan.setAttribute('data-pc-section', 'input');
+            var ariaLbl = sel.getAttribute('aria-label');
+            if (ariaLbl) labelSpan.setAttribute('aria-label', ariaLbl);
+            var triggerDiv = document.createElement('div');
+            triggerDiv.className = 'p-dropdown-trigger';
+            triggerDiv.setAttribute('data-pc-section', 'trigger');
+            triggerDiv.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" class="p-icon p-dropdown-trigger-icon" aria-hidden="true" data-pc-section="dropdownicon"><path d="M7.01744 10.398C6.91269 10.3985 6.8089 10.378 6.71215 10.3379C6.61541 10.2977 6.52766 10.2386 6.45405 10.1641L1.13907 4.84913C1.03306 4.69404 0.985221 4.5065 1.00399 4.31958C1.02276 4.13266 1.10693 3.95838 1.24166 3.82747C1.37639 3.69655 1.55301 3.61742 1.74039 3.60402C1.92777 3.59062 2.11386 3.64382 2.26584 3.75424L7.01744 8.47394L11.769 3.75424C11.9189 3.65709 12.097 3.61306 12.2748 3.62921C12.4527 3.64535 12.6199 3.72073 12.7498 3.84328C12.8797 3.96582 12.9647 4.12842 12.9912 4.30502C13.0177 4.48162 12.9841 4.662 12.8958 4.81724L7.58083 10.1322C7.50996 10.2125 7.42344 10.2775 7.32656 10.3232C7.22968 10.3689 7.12449 10.3944 7.01744 10.398Z" fill="currentColor"></path></svg>';
+            dd.appendChild(labelSpan);
+            dd.appendChild(triggerDiv);
+            var panel = document.createElement('div');
+            panel.className = 'p-dropdown-panel p-component';
+            panel.setAttribute('data-pc-section', 'panel');
+            panel.style.display = 'none';
+            panel.style.position = 'fixed';
+            panel.style.zIndex = '100005';
+            var itemsWrapper = document.createElement('div');
+            itemsWrapper.className = 'p-dropdown-items-wrapper';
+            itemsWrapper.setAttribute('data-pc-section', 'wrapper');
+            itemsWrapper.style.maxHeight = '220px';
+            itemsWrapper.style.overflowY = 'auto';
+            var ul = document.createElement('ul');
+            ul.className = 'p-dropdown-items';
+            ul.setAttribute('role', 'listbox');
+            ul.setAttribute('data-pc-section', 'list');
+            itemsWrapper.appendChild(ul);
+            panel.appendChild(itemsWrapper);
+            document.body.appendChild(panel);
+            sel.classList.add('p-hidden-accessible');
+            sel.style.display = 'none';
+            sel.parentNode.insertBefore(dd, sel.nextSibling);
+            sel._pvDropdown = dd;
+            dd._pvPanel = panel;
+            var renderedSig = '';
+            function getOptSig() {
+                var parts = [];
+                for (var i = 0; i < sel.options.length; i++) {
+                    var op = sel.options[i];
+                    parts.push(op.value + '::' + op.textContent + '::' + (op.disabled ? '1' : '0'));
+                }
+                return parts.join('|');
+            }
+            function syncHighlightOnly() {
+                var lis = ul.children;
+                for (var i = 0; i < lis.length; i++) {
+                    var isSel = (i === sel.selectedIndex);
+                    lis[i].classList.toggle('p-highlight', isSel);
+                    lis[i].setAttribute('aria-selected', isSel ? 'true' : 'false');
+                    lis[i].setAttribute('data-p-highlight', isSel ? 'true' : 'false');
+                }
+            }
+            function syncFromSelect() {
+                var selectedOpt = sel.options[sel.selectedIndex] || sel.options[0];
+                labelSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+                dd.classList.toggle('p-disabled', Boolean(sel.disabled));
+                dd.setAttribute('data-p-disabled', sel.disabled ? 'true' : 'false');
+                if (dd.classList.contains('p-overlay-open')) {
+                    if (ul.children.length === sel.options.length && renderedSig === getOptSig()) syncHighlightOnly();
+                    else rebuildItems();
+                }
+            }
+            function rebuildItems() {
+                ul.innerHTML = '';
+                renderedSig = getOptSig();
+                Array.prototype.forEach.call(sel.options, function(opt, idx) {
+                    var li = document.createElement('li');
+                    var isSel = (idx === sel.selectedIndex);
+                    li.className = 'p-dropdown-item' + (isSel ? ' p-highlight' : '') + (opt.disabled ? ' p-disabled' : '');
+                    li.setAttribute('role', 'option');
+                    li.setAttribute('aria-label', opt.textContent);
+                    li.setAttribute('aria-selected', isSel ? 'true' : 'false');
+                    li.setAttribute('data-p-highlight', isSel ? 'true' : 'false');
+                    li.setAttribute('data-p-focused', 'false');
+                    li.setAttribute('data-p-disabled', opt.disabled ? 'true' : 'false');
+                    li.setAttribute('data-pc-section', 'item');
+                    li.textContent = opt.textContent;
+                    li.addEventListener('mousedown', function(e) { e.preventDefault(); });
+                    li.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (opt.disabled) return;
+                        var changed = (sel.selectedIndex !== idx || sel.value !== opt.value);
+                        closePanel();
+                        if (changed) {
+                            sel.selectedIndex = idx;
+                            sel.value = opt.value;
+                            syncFromSelect();
+                            sel.dispatchEvent(new Event('change', { bubbles: true }));
+                        } else {
+                            syncFromSelect();
+                        }
+                    });
+                    ul.appendChild(li);
+                });
+            }
+            function positionPanel() {
+                var rect = dd.getBoundingClientRect();
+                panel.style.minWidth = rect.width + 'px';
+                var spaceBelow = window.innerHeight - rect.bottom - 12;
+                var spaceAbove = rect.top - 12;
+                panel.style.left = rect.left + 'px';
+                if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+                    panel.style.top = 'auto';
+                    panel.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
+                } else {
+                    panel.style.bottom = 'auto';
+                    panel.style.top = (rect.bottom + 4) + 'px';
+                }
+            }
+            function openPanel() {
+                if (sel.disabled) return;
+                document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(other) {
+                    if (other !== dd && other._pvClose) other._pvClose();
+                });
+                rebuildItems();
+                panel.style.display = 'block';
+                dd.classList.add('p-focus', 'p-overlay-open', 'p-inputwrapper-focus');
+                labelSpan.setAttribute('aria-expanded', 'true');
+                positionPanel();
+                var activeLi = ul.querySelector('.p-dropdown-item.p-highlight');
+                if (activeLi && activeLi.scrollIntoView) activeLi.scrollIntoView({ block: 'nearest' });
+            }
+            function closePanel() {
+                panel.style.display = 'none';
+                dd.classList.remove('p-focus', 'p-overlay-open', 'p-inputwrapper-focus');
+                labelSpan.setAttribute('aria-expanded', 'false');
+            }
+            dd._pvClose = closePanel;
+            dd._pvPosition = positionPanel;
+            sel._pvSync = syncFromSelect;
+            dd.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (dd.classList.contains('p-overlay-open')) closePanel();
+                else openPanel();
+            });
+            labelSpan.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (!dd.classList.contains('p-overlay-open')) openPanel();
+                } else if (e.key === 'Escape') {
+                    closePanel();
+                }
+            });
+            sel.addEventListener('change', syncFromSelect);
+            if (window.MutationObserver) {
+                var mo = new MutationObserver(function() { syncFromSelect(); });
+                mo.observe(sel, { childList: true, subtree: true, attributes: true });
+            }
+            var valDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+            if (valDesc && valDesc.set && valDesc.get) {
+                Object.defineProperty(sel, 'value', {
+                    get: function() { return valDesc.get.call(this); },
+                    set: function(v) { valDesc.set.call(this, v); syncFromSelect(); },
+                    configurable: true
+                });
+            }
+            syncFromSelect();
+        });
+    };""" + "\n" + '''
+    window._rcEnsurePvOutsideListeners = function() {
+        if (window._pvDropdownOutsideBound) return;
+        window._pvDropdownOutsideBound = true;
+        document.addEventListener('click', function(e) {
+            document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
+                if (!dd.contains(e.target) && (!dd._pvPanel || !dd._pvPanel.contains(e.target))) {
+                    if (dd._pvClose) dd._pvClose();
+                }
+            });
+        });
+        window.addEventListener('resize', function() {
+            document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
+                if (dd._pvPosition) dd._pvPosition();
+            });
+        });
+        window.addEventListener('scroll', function(e) {
+            document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
+                if (dd._pvPanel && e && e.target && dd._pvPanel.contains(e.target)) return;
+                if (dd._pvPosition) dd._pvPosition();
+            });
+        }, true);
+    };
+    window._rcPvChevronSvg = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" class="p-icon p-dropdown-trigger-icon" aria-hidden="true"><path d="M7.017 10.4a.8.8 0 0 1-.56-.23L1.14 4.85a.75.75 0 0 1 1.13-1.1l4.75 4.72 4.75-4.72a.75.75 0 1 1 1.13 1.06L7.58 10.13a.8.8 0 0 1-.56.27Z" fill="currentColor"/></svg>';
+    window.createPrimeSingleSelectDropdown = function(opts) {
+        window._rcEnsurePvOutsideListeners();
+        var cfg = opts || {};
+        var items = Array.isArray(cfg.options) ? cfg.options.map(function(p) {
+            return Array.isArray(p) ? { value: String(p[0]), label: String(p[1]) } : { value: String(p.value), label: String(p.label) };
+        }) : [];
+        var curVal = cfg.value !== undefined ? String(cfg.value) : (items[0] ? items[0].value : '');
+        var isDis = Boolean(cfg.disabled);
+        var dd = document.createElement('div');
+        dd.className = 'p-dropdown p-component p-inputwrapper p-inputwrapper-filled border-round-3xl rc-pv-dropdown-compact' + (isDis ? ' p-disabled' : '');
+        dd.style.position = 'relative';
+        var labelSpan = document.createElement('span');
+        labelSpan.className = 'p-dropdown-label p-inputtext';
+        labelSpan.setAttribute('tabindex', '0');
+        labelSpan.setAttribute('role', 'combobox');
+        labelSpan.setAttribute('aria-haspopup', 'listbox');
+        labelSpan.setAttribute('aria-expanded', 'false');
+        if (cfg.ariaLabel) labelSpan.setAttribute('aria-label', cfg.ariaLabel);
+        var triggerDiv = document.createElement('div');
+        triggerDiv.className = 'p-dropdown-trigger';
+        triggerDiv.innerHTML = window._rcPvChevronSvg;
+        dd.appendChild(labelSpan);
+        dd.appendChild(triggerDiv);
+        var panel = document.createElement('div');
+        panel.className = 'p-dropdown-panel p-component';
+        panel.style.cssText = 'display:none;position:fixed;z-index:100005';
+        var itemsWrapper = document.createElement('div');
+        itemsWrapper.className = 'p-dropdown-items-wrapper';
+        itemsWrapper.style.cssText = 'max-height:240px;overflow-y:auto';
+        var ul = document.createElement('ul');
+        ul.className = 'p-dropdown-items';
+        ul.setAttribute('role', 'listbox');
+        itemsWrapper.appendChild(ul);
+        panel.appendChild(itemsWrapper);
+        document.body.appendChild(panel);
+        dd._pvPanel = panel;
+        function syncLabel() {
+            var found = items[0] || null;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].value === curVal) { found = items[i]; break; }
+            }
+            labelSpan.textContent = found ? found.label : '';
+            var lis = ul.children;
+            for (var j = 0; j < lis.length; j++) {
+                var isS = Boolean(items[j] && items[j].value === curVal);
+                lis[j].classList.toggle('p-highlight', isS);
+                lis[j].setAttribute('aria-selected', isS ? 'true' : 'false');
+            }
+        }
+        function rebuildItems() {
+            ul.innerHTML = '';
+            items.forEach(function(it) {
+                var isS = (it.value === curVal);
+                var li = document.createElement('li');
+                li.className = 'p-dropdown-item' + (isS ? ' p-highlight' : '');
+                li.setAttribute('role', 'option');
+                li.setAttribute('aria-label', it.label);
+                li.setAttribute('aria-selected', isS ? 'true' : 'false');
+                li.textContent = it.label;
+                li.addEventListener('mousedown', function(e) { e.preventDefault(); });
+                li.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var changed = (curVal !== it.value);
+                    curVal = it.value;
+                    syncLabel();
+                    closePanel();
+                    if (changed && typeof cfg.onChange === 'function') cfg.onChange(curVal);
+                });
+                ul.appendChild(li);
+            });
+        }
+        function positionPanel() {
+            var r = dd.getBoundingClientRect(), sb = window.innerHeight - r.bottom - 12, sa = r.top - 12;
+            var pw = Math.max(r.width, 210);
+            panel.style.minWidth = pw + 'px';
+            panel.style.left = Math.min(r.left, Math.max(8, window.innerWidth - pw - 12)) + 'px';
+            if (sb < 180 && sa > sb) { panel.style.top = 'auto'; panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+            else { panel.style.bottom = 'auto'; panel.style.top = (r.bottom + 4) + 'px'; }
+        }
+        function openPanel() {
+            if (isDis) return;
+            document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(o) { if (o !== dd && o._pvClose) o._pvClose(); });
+            rebuildItems();
+            panel.style.display = 'block';
+            dd.classList.add('p-focus', 'p-overlay-open', 'p-inputwrapper-focus');
+            labelSpan.setAttribute('aria-expanded', 'true');
+            positionPanel();
+        }
+        function closePanel() {
+            panel.style.display = 'none';
+            dd.classList.remove('p-focus', 'p-overlay-open', 'p-inputwrapper-focus');
+            labelSpan.setAttribute('aria-expanded', 'false');
+        }
+        dd._pvClose = closePanel;
+        dd._pvPosition = positionPanel;
+        dd.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (dd.classList.contains('p-overlay-open')) closePanel(); else openPanel(); });
+        labelSpan.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); if (!dd.classList.contains('p-overlay-open')) openPanel(); }
+            else if (e.key === 'Escape') closePanel();
+        });
+        rebuildItems();
+        syncLabel();
+        return {
+            el: dd,
+            getValue: function() { return curVal; },
+            setValue: function(v, silent) { curVal = String(v); syncLabel(); if (!silent && typeof cfg.onChange === 'function') cfg.onChange(curVal); },
+            setOptions: function(newOpts) {
+                items = Array.isArray(newOpts) ? newOpts.map(function(p) {
+                    return Array.isArray(p) ? { value: String(p[0]), label: String(p[1]) } : { value: String(p.value), label: String(p.label) };
+                }) : [];
+                rebuildItems();
+                syncLabel();
+            },
+            setDisabled: function(flag) { isDis = Boolean(flag); dd.classList.toggle('p-disabled', isDis); if (isDis) closePanel(); }
+        };
+    };
+    window.createPrimeMultiSelectDropdown = function(opts) {
+        window._rcEnsurePvOutsideListeners();
+        var cfg = opts || {};
+        var options = [];
+        var allMode = true;
+        var excluded = {};
+        var included = {};
+        var isDis = Boolean(cfg.disabled);
+        var dd = document.createElement('div');
+        dd.className = 'p-dropdown p-component p-inputwrapper p-inputwrapper-filled border-round-3xl rc-pv-dropdown-compact rc-pv-multiselect' + (isDis ? ' p-disabled' : '');
+        dd.style.position = 'relative';
+        var labelSpan = document.createElement('span');
+        labelSpan.className = 'p-dropdown-label p-inputtext';
+        labelSpan.setAttribute('tabindex', '0');
+        labelSpan.setAttribute('role', 'combobox');
+        labelSpan.setAttribute('aria-haspopup', 'listbox');
+        labelSpan.setAttribute('aria-expanded', 'false');
+        if (cfg.ariaLabel) labelSpan.setAttribute('aria-label', cfg.ariaLabel);
+        var triggerDiv = document.createElement('div');
+        triggerDiv.className = 'p-dropdown-trigger';
+        triggerDiv.innerHTML = window._rcPvChevronSvg;
+        dd.appendChild(labelSpan);
+        dd.appendChild(triggerDiv);
+        var panel = document.createElement('div');
+        panel.className = 'p-dropdown-panel p-component rc-pv-ms-panel';
+        panel.style.cssText = 'display:none;position:fixed;z-index:100005';
+        var hdrRow = document.createElement('div');
+        hdrRow.className = 'rc-pv-ms-header';
+        var hdrBox = document.createElement('span');
+        hdrBox.className = 'rc-pv-ms-chk is-checked';
+        hdrBox.innerHTML = '<i class="fa-regular fa-check"></i>';
+        var hdrLbl = document.createElement('span');
+        hdrLbl.className = 'rc-pv-ms-hdr-lbl';
+        hdrLbl.textContent = 'Select All';
+        hdrRow.appendChild(hdrBox);
+        hdrRow.appendChild(hdrLbl);
+        hdrRow.addEventListener('mousedown', function(e) { e.preventDefault(); });
+        var itemsWrapper = document.createElement('div');
+        itemsWrapper.className = 'p-dropdown-items-wrapper';
+        itemsWrapper.style.cssText = 'max-height:240px;overflow-y:auto';
+        var ul = document.createElement('ul');
+        ul.className = 'p-dropdown-items';
+        ul.setAttribute('role', 'listbox');
+        itemsWrapper.appendChild(ul);
+        panel.appendChild(hdrRow);
+        panel.appendChild(itemsWrapper);
+        document.body.appendChild(panel);
+        dd._pvPanel = panel;
+        function isChecked(v) { return allMode ? !excluded[v] : Boolean(included[v]); }
+        function getCheckedList() {
+            var out = [];
+            for (var i = 0; i < options.length; i++) { if (isChecked(options[i])) out.push(options[i]); }
+            return out;
+        }
+        function syncLabel() {
+            if (options.length === 0) {
+                labelSpan.textContent = cfg.allLabel || 'All';
+                hdrBox.classList.add('is-checked');
+                return;
+            }
+            var sel = getCheckedList();
+            if (sel.length === options.length) {
+                allMode = true; excluded = {}; included = {};
+                labelSpan.textContent = cfg.allLabel || 'All';
+                hdrBox.classList.add('is-checked');
+            } else {
+                hdrBox.classList.remove('is-checked');
+                labelSpan.textContent = sel.length === 0 ? (cfg.emptyLabel || 'None') : (sel.length === 1 ? sel[0] : (sel.length + ' ' + (cfg.unitPlural || 'Selected')));
+            }
+        }
+        function rebuildItems() {
+            ul.innerHTML = '';
+            options.forEach(function(optVal) {
+                var chk = isChecked(optVal);
+                var li = document.createElement('li');
+                li.className = 'p-dropdown-item rc-pv-ms-item' + (chk ? ' p-highlight' : '');
+                li.setAttribute('role', 'option');
+                li.setAttribute('aria-selected', chk ? 'true' : 'false');
+                var box = document.createElement('span');
+                box.className = 'rc-pv-ms-chk' + (chk ? ' is-checked' : '');
+                box.innerHTML = '<i class="fa-regular fa-check"></i>';
+                var txt = document.createElement('span');
+                txt.className = 'rc-pv-ms-lbl';
+                txt.textContent = optVal;
+                var onlyBtn = document.createElement('button');
+                onlyBtn.className = 'rc-pv-ms-only';
+                onlyBtn.type = 'button';
+                onlyBtn.textContent = 'Only';
+                onlyBtn.title = 'Select only ' + optVal;
+                onlyBtn.addEventListener('mousedown', function(e) { e.preventDefault(); e.stopPropagation(); });
+                onlyBtn.addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation();
+                    allMode = false; excluded = {}; included = {}; included[optVal] = true;
+                    syncLabel(); rebuildItems();
+                    if (cfg.onChange) cfg.onChange();
+                });
+                li.appendChild(box); li.appendChild(txt); li.appendChild(onlyBtn);
+                li.addEventListener('mousedown', function(e) { e.preventDefault(); });
+                li.addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation();
+                    var next = !isChecked(optVal);
+                    if (allMode) { if (next) delete excluded[optVal]; else excluded[optVal] = true; }
+                    else { if (next) included[optVal] = true; else delete included[optVal]; }
+                    syncLabel(); rebuildItems();
+                    if (cfg.onChange) cfg.onChange();
+                });
+                ul.appendChild(li);
+            });
+        }
+        hdrRow.addEventListener('click', function(e) {
+            e.preventDefault(); e.stopPropagation();
+            var sel = getCheckedList();
+            allMode = !(options.length > 0 && sel.length === options.length);
+            excluded = {}; included = {};
+            syncLabel(); rebuildItems();
+            if (cfg.onChange) cfg.onChange();
+        });
+        function positionPanel() {
+            var r = dd.getBoundingClientRect(), sb = window.innerHeight - r.bottom - 12, sa = r.top - 12;
+            var pw = Math.max(r.width, 255);
+            panel.style.minWidth = pw + 'px';
+            panel.style.left = Math.min(r.left, Math.max(8, window.innerWidth - pw - 12)) + 'px';
+            if (sb < 200 && sa > sb) { panel.style.top = 'auto'; panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+            else { panel.style.bottom = 'auto'; panel.style.top = (r.bottom + 4) + 'px'; }
+        }
+        function openPanel() {
+            if (isDis || options.length === 0) return;
+            document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(o) { if (o !== dd && o._pvClose) o._pvClose(); });
+            rebuildItems();
+            panel.style.display = 'block';
+            dd.classList.add('p-focus', 'p-overlay-open', 'p-inputwrapper-focus');
+            labelSpan.setAttribute('aria-expanded', 'true');
+            positionPanel();
+        }
+        function closePanel() {
+            panel.style.display = 'none';
+            dd.classList.remove('p-focus', 'p-overlay-open', 'p-inputwrapper-focus');
+            labelSpan.setAttribute('aria-expanded', 'false');
+        }
+        dd._pvClose = closePanel;
+        dd._pvPosition = positionPanel;
+        dd.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (dd.classList.contains('p-overlay-open')) closePanel(); else openPanel(); });
+        labelSpan.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); if (!dd.classList.contains('p-overlay-open')) openPanel(); }
+            else if (e.key === 'Escape') closePanel();
+        });
+        syncLabel();
+        return {
+            el: dd,
+            setOptions: function(arr) {
+                var seen = {}, clean = [];
+                (arr || []).forEach(function(x) { var s = String(x || '').trim(); if (s && !seen[s]) { seen[s] = true; clean.push(s); } });
+                clean.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); });
+                options = clean;
+                syncLabel();
+                if (dd.classList.contains('p-overlay-open')) rebuildItems();
+            },
+            isAllSelected: function() { return options.length === 0 || getCheckedList().length === options.length; },
+            getSelectedValues: function() { return getCheckedList(); },
+            isAllowed: function(val) { return options.length === 0 || isChecked(String(val || '').trim()); },
+            selectOnly: function(val, silent) {
+                var s = String(val || '').trim();
+                allMode = false; excluded = {}; included = {};
+                if (s) included[s] = true;
+                syncLabel();
+                if (dd.classList.contains('p-overlay-open')) rebuildItems();
+                if (!silent && cfg.onChange) cfg.onChange();
+            },
+            resetAll: function(silent) {
+                allMode = true; excluded = {}; included = {};
+                syncLabel();
+                if (dd.classList.contains('p-overlay-open')) rebuildItems();
+                if (!silent && cfg.onChange) cfg.onChange();
+            },
+            setDisabled: function(flag) { isDis = Boolean(flag); dd.classList.toggle('p-disabled', isDis); if (isDis) closePanel(); }
+        };
+    };''' + "\n" + """
+    window.autoCommitHubitatAppInstall = function(targetAppId, forceCommit) {
+        if (!targetAppId) return Promise.resolve(false);
+        var targetId = String(targetAppId), storageFlag = 'rc_hfb_committed_' + targetId;
+        if (!forceCommit) {
+            try { if (sessionStorage.getItem(storageFlag) === 'true') return Promise.resolve(false); } catch (eStorage) {}
+        }
+        return new Promise(function(resolve) {
+            setTimeout(function() {
+                try {
+                    var bodyParams = new URLSearchParams();
+                    var form = document.querySelector('form[action*="/installedapp/"]') || document.getElementById('formApp') || document.querySelector('form');
+                    var formIdEl = form ? form.querySelector('input[name="id"]') : null;
+                    if (form && (!formIdEl || String(formIdEl.value) === targetId)) {
+                        var fd = new FormData(form);
+                        fd.forEach(function(val, key) { if (typeof val === 'string') bodyParams.append(key, val); });
+                    }
+                    bodyParams.set('id', targetId);
+                    bodyParams.set('formAction', 'update');
+                    if (!bodyParams.get('_action_update')) bodyParams.set('_action_update', 'Done');
+                    fetch('/installedapp/update/json', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
+                        body: bodyParams.toString()
+                    }).then(function(resp) {
+                        if (resp && resp.ok) {
+                            try { sessionStorage.setItem(storageFlag, 'true'); } catch (eS) {}
+                            resolve(true);
+                        } else {
+                            resolve(false);
+                        }
+                    }).catch(function() { resolve(false); });
+                } catch (eCommit) { resolve(false); }
+            }, 100);
+        });
+    };""")
+}
+
+Map mainPage(Map params = null) {
+    Boolean oauthActive = ensureAccessToken()
+    ensureInitialInstallDefaults()
+    if (state.isInstalled != true) {
+        state.isInstalled = true
+        initialize()
+    }
+    Boolean inlinePoolSync = !isDevicePoolConfigured() || (params?.syncDevices?.toString() == "1")
+    int initialFlowCnt = (getChildApps()?.count { it != null } ?: 0) as int
+    int initialDevCnt = (state.cachedAuthorizedDevCnt != null)
+        ? (state.cachedAuthorizedDevCnt as int)
+        : countCapabilitySelections()
+
+    Boolean enginePaused = isEngineDisabled()
+
+    dynamicPage(name: "mainPage", title: "", install: true, uninstall: true) {
+        if (inlinePoolSync) {
+            section {
+                paragraph """${getSharedBootstrapHeadLinks()}<style class="rc-theme-style">${getSharedCssBlock()}</style><div class="rc-seed-marker native-config-hidden" style="display:none!important;"></div>"""
+                input "devicePoolConfiguredFlag", "bool", title: "", defaultValue: true, width: 12
+                DEVICE_POOL_CATALOG.each { Map cat ->
+                    input(
+                        name: cat.input as String,
+                        type: cat.cap as String,
+                        title: cat.title as String,
+                        multiple: true,
+                        required: false,
+                        hideWhenEmpty: true,
+                        width: 12
+                    )
+                }
+            }
+        }
+
+        section {
+            StringBuilder topHtml = new StringBuilder(16384)
+            topHtml.append(renderAppHeaderOverview(!inlinePoolSync))
+            if (!oauthActive) {
+                topHtml.append(stripLibraryMarkers("""
+                    <div class="reliability-center w-full"><div class="surface-card border-1 surface-border border-round-lg p-3 mb-3 flex align-items-center gap-3">
+                        <span class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-warning" aria-hidden="true"><i class="fa-regular fa-triangle-exclamation text-xl"></i></span>
+                        <div class="text-sm line-height-3"><strong>OAuth Setup Required:</strong> To enable the standalone Visual Flow Canvas, go to <em>Developer Tools &rarr; Apps Code</em>, open this app, click the <strong>OAuth</strong> button in the top toolbar, and click <strong>Update</strong>.</div>
+                    </div></div>
+                """))
+            }
+            topHtml.append(stripLibraryMarkers("""
+                <div id="appPausedBanner" class="reliability-center w-full" style="${enginePaused ? '' : 'display:none;'}"><div class="surface-card border-1 surface-border border-round-lg p-3 mb-3 flex align-items-center gap-3">
+                    <span class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-warning" aria-hidden="true"><i class="fa-regular fa-circle-pause text-xl"></i></span>
+                    <div class="text-sm line-height-3"><strong>Automation Engine Paused:</strong> Flow execution is currently disabled. Flows remain editable in the Visual Flow Canvas below.</div>
+                </div></div>
+            """))
+            topHtml.append(renderTopProxyKpiCards(initialDevCnt, initialFlowCnt))
+            paragraph topHtml.toString()
+
+            href name: "toConfigPage",
+                 title: "Flow Engine Configuration",
+                 page: "configPage",
+                 description: ""
+
+            paragraph renderMainPageAccordionsAndScript(initialFlowCnt, inlinePoolSync)
+        }
+    }
+}
+
+String renderAppHeaderOverview(Boolean includeHeadStyles = true) {
+    String canvasUrl = getFlowCanvasUrl()
+    String headBlock = includeHeadStyles ? """${getSharedBootstrapHeadLinks()}<style class="rc-theme-style">${getSharedCssBlock()}</style>""" : ""
+    return stripLibraryMarkers("""
+        ${headBlock}
+        <div class="reliability-center w-full">
+            <div class="rc-hub-topbar flex justify-content-end align-items-center mb-3">
+                <div class="rc-hub-topbar-actions flex flex-wrap gap-2">
+                    <span class="p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button flex-shrink-0 rc-help-trigger rc-topbar-help-trigger" tabindex="0" aria-label="Overview &amp; Quick Guide" data-pc-name="button" data-pc-section="root">
+                        <span class="p-button-icon fa-regular fa-circle-question" data-pc-section="icon"></span>
+                        <span class="p-button-label" data-pc-section="label">&nbsp;</span>
+                        <span class="rc-help-popup rc-topbar-help-popup surface-card border-1 surface-border border-round-lg p-3">
+                            <span class="block font-semibold text-base text-900 mb-2">Overview &amp; Quick Guide</span>
+                            <span class="block text-sm text-600 line-height-3 mb-2">Build, simulate, and run structured visual flow automations with Required Expressions, solar offsets, stateful mid-flow Waits, and optional MCP control.</span>
+                            <ol class="mt-2 pt-2 pl-4 mb-0 text-sm text-900 line-height-3 border-top-1 surface-border">
+                                <li class="mb-1"><strong>Enable/Disable &amp; Configure:</strong> Click the green/red <strong>bolt icon</strong> on the first card to pause or resume the Automation Engine, or click <strong>Configure</strong> (or the gear icon) to manage backup retention, Visual Flow Canvas live values, and the built-in MCP Server. All hub devices are available automatically.</li>
+                                <li class="mb-1"><strong>Create, Inspect &amp; Execute Steps:</strong> In <strong>Flow Management</strong>, click a Flow title to inspect its read-only diagram, live status, attributes, and execution trace; click <strong>Edit</strong> (or the top-bar diagram icon) to open the Visual Flow Canvas — select any step for <strong>Step actions &rarr; Disable / Execute / Delete</strong>, or use the <strong>Actions</strong> menu for Flow &amp; JSON operations; click any Flow's status circle to toggle Active/Paused, or use <strong>All On</strong> / <strong>All Off</strong>.</li>
+                                <li class="mb-1"><strong>Consolidated Rule Import (32 Sources):</strong> Expand <strong>Import Rules etc.</strong> to see the <strong>Supported Sources Overview</strong> table (Import compatibility with hover details, direct Documentation links, Native vs. Community type, and live Hub Status across all 32 sources), click <strong>Analyze</strong> to scan installed rules live and populate the <strong>Import Candidates</strong> detail table, and import selected rules from any mix of sources in one batch.</li>
+                                <li><strong>Backup &amp; Restore:</strong> Expand <strong>File Management</strong> (or click the top-bar folder icon) to export/import portable JSON flow bundles or manage daily GZIP backups in Hubitat File Manager.</li>
+                            </ol>
+                        </span>
+                    </span>
+                    <a href="${canvasUrl}" target="_blank" class="p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button app-button-link flex-shrink-0" title="Open Visual Flow Canvas" aria-label="Open Visual Flow Canvas" data-pc-name="button" data-pc-section="root">
+                        <span class="p-button-icon fa-regular fa-diagram-project" data-pc-section="icon"></span>
+                        <span class="p-button-label" data-pc-section="label">&nbsp;</span>
+                    </a>
+                    <a href="/hub/fileManager" target="_blank" class="p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button app-button-link flex-shrink-0" title="Open Hubitat File Manager" aria-label="Open Hubitat File Manager" data-pc-name="button" data-pc-section="root">
+                        <span class="p-button-icon fa-regular fa-folder-open" data-pc-section="icon"></span>
+                        <span class="p-button-label" data-pc-section="label">&nbsp;</span>
+                    </a>
+                    <button type="button" id="topGearConfigBtn" class="p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button flex-shrink-0" title="Flow Engine Settings" aria-label="Flow Engine Settings" data-pc-name="button" data-pc-section="root">
+                        <span class="p-button-icon fa-regular fa-gear" data-pc-section="icon"></span>
+                        <span class="p-button-label" data-pc-section="label">&nbsp;</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    """)
+}
+
+String renderTopProxyKpiCards(Integer preloadedAuthCnt = null, Integer initialFlowCnt = 0) {
+    Boolean paused = isEngineDisabled()
+    int devCount = (preloadedAuthCnt != null) ? preloadedAuthCnt.intValue() : getAuthorizedDeviceMap().size()
+    int subAppCount = (initialFlowCnt != null) ? initialFlowCnt.intValue() : 0
+    int initialActiveCnt = (subAppCount == 0) ? 0 : ((state.cachedActiveFlowCnt != null) ? (state.cachedActiveFlowCnt as int) : 0)
+    String initialBreakdown = (subAppCount > 0) ? "Loading flow states..." : "0 active &middot; 0 waiting &middot; 0 paused"
+    List backupDates = (state.knownBackupDates instanceof List) ? (List) state.knownBackupDates : []
+    int backupDays = backupDates.size()
+    String retStr = (settings?.backupRetentionDays != null ? settings.backupRetentionDays : 90).toString()
+    Boolean mcpOn = isMcpServerEnabled()
+    String mcpLabel = mcpOn
+        ? "MCP Server (${isMcpWriteEnabled() ? 'Read & Write' : 'Read-Only'})"
+        : "MCP Server disabled"
+    String lastBkStr = state.lastBackupAt ? new Date(state.lastBackupAt as Long).format("MM/dd HH:mm", location?.timeZone ?: TimeZone.getDefault()) : "--"
+
+    String collBtnStateCls = paused ? "is-disabled" : "is-enabled"
+    String collBtnTitle = paused ? "Automation Engine disabled - click to enable" : "Automation Engine enabled - click to disable"
+    String engineStatusTitle = paused ? "Engine paused" : "Devices available"
+
+    return stripLibraryMarkers("""
+        <div class="reliability-center w-full">
+            <div class="grid mb-1">
+                <div class="col-12 md:col-4">
+                    <section id="dataCollectionProxyCard" class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
+                        <button type="button" id="appEnableToggleBtn" class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem rc-app-enable-btn ${collBtnStateCls}" data-enabled="${!paused}" title="${collBtnTitle}" aria-label="${collBtnTitle}">
+                            <i class="fa-regular fa-bolt text-xl"></i>
+                        </button>
+                        <div class="flex-1 min-w-0">
+                            <div id="kpiAuthorizedDevCnt" class="text-2xl font-semibold">${devCount}</div>
+                            <div id="kpiEngineStatusTitle" class="font-medium">${engineStatusTitle}</div>
+                            <div id="kpiEngineSubSummary" class="text-sm text-600 mt-1">Event-driven &middot; <span id="kpiEngineActiveFlowsCnt">${initialActiveCnt}</span> active flow<span id="kpiEngineActiveFlowsPlural">${initialActiveCnt == 1 ? '' : 's'}</span></div>
+                        </div>
+                        <button type="button" id="openConfigPageBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0">
+                            <span class="p-button-icon p-button-icon-left fa-regular fa-sliders-up"></span>
+                            <span class="p-button-label">Configure</span>
+                        </button>
+                    </section>
+                </div>
+                <div class="col-12 md:col-4">
+                    <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
+                        <span class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-warning" aria-hidden="true">
+                            <i class="fa-regular fa-diagram-project text-xl"></i>
+                        </span>
+                        <div>
+                            <div id="kpiSubAppCount" class="text-2xl font-semibold">${subAppCount}</div>
+                            <div class="font-medium">Flows</div>
+                            <div id="kpiSubAppBreakdown" class="text-sm text-600 mt-1">${initialBreakdown}</div>
+                        </div>
+                    </section>
+                </div>
+                <div class="col-12 md:col-4">
+                    <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
+                        <span class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info" aria-hidden="true">
+                            <i class="fa-regular fa-calendar-days text-xl"></i>
+                        </span>
+                        <div>
+                            <div class="text-2xl font-semibold">${backupDays}</div>
+                            <div class="font-medium">Backup days stored</div>
+                            <div class="text-sm text-600 mt-1">${escapeHtml(mcpLabel)}</div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+            <div class="flex flex-wrap align-items-center gap-2 text-sm text-600 mb-3" role="status">
+                <span id="statusAuthorizedDevTxt">${devCount} hub device${devCount == 1 ? '' : 's'} available</span>
+                <span aria-hidden="true">&middot;</span>
+                <span>Mode ${escapeHtml((location?.mode ?: '--').toString())}</span>
+                <span aria-hidden="true">&middot;</span>
+                <span>Last backup <span id="headerLastBackupVal">${escapeHtml(lastBkStr)}</span></span>
+                <span aria-hidden="true">&middot;</span>
+                <span>${escapeHtml(mcpLabel)}</span>
+                <span aria-hidden="true">&middot;</span>
+                <span>Retention ${retStr} days; daily auto-compression enabled</span>
+            </div>
+        </div>
+    """)
+}
+
+String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inlinePoolSync = false) {
+    int flowCnt = (initialFlowCnt != null) ? initialFlowCnt.intValue() : 0
+    String tok = state.accessToken ?: ""
+    String apiListUrl = "/apps/api/${app.id}/api/flows/list?access_token=${tok}"
+    String apiCreateUrl = "/apps/api/${app.id}/api/flows/create?access_token=${tok}"
+    String apiPauseUrl = "/apps/api/${app.id}/api/flows/pause?access_token=${tok}"
+    String apiPauseAllUrl = "/apps/api/${app.id}/api/flows/pause-all?access_token=${tok}"
+    String apiDeleteUrl = "/apps/api/${app.id}/api/flows/delete?access_token=${tok}"
+    String apiToggleEnabledUrl = "/apps/api/${app.id}/api/toggleEnabled?access_token=${tok}"
+    String apiExportUrl = "/apps/api/${app.id}/api/backup/export?access_token=${tok}"
+    String apiImportUrl = "/apps/api/${app.id}/api/backup/import?access_token=${tok}"
+    String apiBackupNowUrl = "/apps/api/${app.id}/api/backup/now?access_token=${tok}"
+    String apiClearBackupsUrl = "/apps/api/${app.id}/api/backup/clear?access_token=${tok}"
+    
+    
+    String apiImportSourceFlowUrl = "/apps/api/${app.id}/api/import/source-flow?access_token=${tok}"
+    String apiAnalyzeSourceFlowsUrl = "/apps/api/${app.id}/api/import/source-flows/analyze?access_token=${tok}"
+    String canvasBaseUrl = getFlowCanvasUrl()
+    String seedCatalogJson = safeInlineJson(DEVICE_POOL_CATALOG.collect { [input: it.input, cap: it.cap] })
+    Boolean defaultAutoSelectPool = !isDevicePoolConfigured() || inlinePoolSync
+    Boolean hasBackups = (state.lastBackupAt != null) || ((state.knownBackupDates instanceof List) && !((List) state.knownBackupDates).isEmpty())
+    String initialListPlaceholder = (flowCnt > 0)
+        ? """<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm"><i class="fa-regular fa-spinner fa-spin mr-2"></i>Loading ${flowCnt} Flow${flowCnt == 1 ? '' : 's'}...</div>"""
+        : """<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows created yet. Enter a name below and click Save to create one.</div>"""
+
+    return stripLibraryMarkers("""
+        <div id="subAppMgmtAccordion" class="p-card p-component border-1 surface-border border-round-lg shadow-none mb-3" data-pc-name="card" data-pc-section="root">
+            <div class="p-card-body" data-pc-section="body">
+                <div class="p-card-caption" data-pc-section="caption">
+                    <div class="p-card-title" data-pc-section="title">
+                        <div class="flex align-items-center justify-content-between gap-2">
+                            <span>Flow Management</span>
+                            <div class="hubitat-summary-right">
+                                <span id="subAppTotalCount" class="text-sm text-500 font-normal">${flowCnt} total</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-card-content" data-pc-section="content">
+                    <div class="mb-3">
+                        <div class="flex flex-wrap align-items-center justify-content-between gap-2 mb-2 w-full">
+                            <div class="font-bold pl-2 flex align-items-center m-0">
+                                <span>Existing Flows</span>
+                                <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Manage your Flows. Click a flow title to view its read-only flow diagram, status, and execution trace, click Edit to launch the interactive Visual Flow Canvas, click the status circle in front of a flow title to toggle Active/Paused, or use All On / All Off to enable or pause all Flows at once.</span></span>
+                            </div>
+                            <div id="bulkFlowToggleGroup" class="flex align-items-center gap-2 ml-auto" style="${flowCnt > 0 ? 'display:flex;' : 'display:none;'}">
+                                <button type="button" id="allFlowsOnBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-play"></span><span class="p-button-label">All On</span></button>
+                                <button type="button" id="allFlowsOffBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-pause"></span><span class="p-button-label">All Off</span></button>
+                            </div>
+                        </div>
+                        <div id="subAppListContainer" class="flex flex-column gap-2 w-full">${initialListPlaceholder}</div>
+                    </div>
+                    <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3">
+                        <div class="flex align-items-start gap-3 flex-1 min-w-0">
+                            <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info"><i class="fa-regular fa-plus text-xl"></i></div>
+                            <div class="flex-1 min-w-0">
+                                <label for="newSubAppNameInput" class="font-bold pl-2 flex align-items-center mb-1">
+                                    <span>Create New Flow</span>
+                                    <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Enter a name for the new Flow (or leave blank to auto-name), then click Save or Save and Open Flow.</span></span>
+                                </label>
+                                <input type="text" id="newSubAppNameInput" class="p-inputtext p-component w-full border-round-3xl" placeholder="Enter Flow name..." aria-label="Enter Flow name..." data-pc-name="inputtext" data-pc-section="root">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                            <button type="button" id="saveNewSubAppBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-plus"></span><span class="p-button-label">Save</span></button>
+                            <button type="button" id="saveAndOpenNewSubAppBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-arrow-up-right-from-square"></span><span class="p-button-label">Save and Open Flow</span></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        ${renderImportRulesAccordionHtml()}
+
+        <details id="mgmtAccordion" class="p-card p-component border-1 surface-border border-round-lg shadow-none mb-3 hubitat-accordion" data-pc-name="card" data-pc-section="root">
+            <summary>
+                <div class="hubitat-summary-left"><span>File Management</span></div>
+                <span id="mgmtAccordionIcon" class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span>
+            </summary>
+            <div class="rc-accordion-body flex flex-column gap-3">
+                <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3">
+                    <div class="flex align-items-start gap-3 flex-1 min-w-0">
+                        <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info"><i class="fa-regular fa-download text-xl"></i></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-900 text-base">Export Flows</div>
+                            <p class="text-sm text-600 m-0 mt-1 line-height-3">Download all configured Flows and graph definitions as a portable JSON bundle.</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                        <a href="${apiExportUrl}" target="_blank" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 no-underline"><span class="p-button-icon p-button-icon-left fa-regular fa-file-code"></span><span class="p-button-label">Export to JSON</span></a>
+                    </div>
+                </div>
+                <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3">
+                    <div class="flex align-items-start gap-3 flex-1 min-w-0">
+                        <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info"><i class="fa-regular fa-upload text-xl"></i></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-900 text-base">Import Flows</div>
+                            <p class="text-sm text-600 m-0 mt-1 line-height-3">Upload an exported JSON flow bundle. Imported flows default to Paused unless specified otherwise.</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                        <button id="importJsonBtn" type="button" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-file-code"></span><span class="p-button-label">Import from JSON</span></button>
+                        <input type="file" id="importJsonFileInput" accept=".json" style="display:none;">
+                    </div>
+                </div>
+                <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3">
+                    <div class="flex align-items-start gap-3 flex-1 min-w-0">
+                        <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem reliability-healthy-icon"><i class="fa-regular fa-folder-open text-xl"></i></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-900 text-base">Hubitat File Manager</div>
+                            <p class="text-sm text-600 m-0 mt-1 line-height-3">Write an immediate GZIP snapshot or browse stored flow backup files on the hub.</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                        <button id="writeBackupNowBtn" type="button" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-floppy-disk"></span><span class="p-button-label">Backup Now</span></button>
+                        <a href="/hub/fileManager" target="_blank" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 no-underline"><span class="p-button-icon p-button-icon-left fa-regular fa-folder-open"></span><span class="p-button-label">View File Manager</span></a>
+                    </div>
+                </div>
+                <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3">
+                    <div class="flex align-items-start gap-3 flex-1 min-w-0">
+                        <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-danger"><i class="fa-regular fa-triangle-exclamation text-xl"></i></div>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-900 text-base">Reset Stored Backups</div>
+                            <p class="text-sm text-600 m-0 mt-1 line-height-3">Delete stored backup archives in File Manager (does not delete installed Flows).</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                        <button id="clearBackupsBtn" type="button" class="p-button p-component reliability-action-button p-button-rounded p-button-danger px-3 white-space-nowrap flex-shrink-0" style="${hasBackups ? '' : 'display:none;'}"><span class="p-button-icon p-button-icon-left fa-regular fa-trash-can"></span><span class="p-button-label">Clear Backup Files</span></button>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <div id="rcConfirmModal" class="p-dialog-mask p-component-overlay p-component-overlay-enter rc-modal-overlay" data-pc-section="mask" style="display:none;">
+            <div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="alertdialog" aria-labelledby="rcConfirmModalTitleText" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;" data-pd-focustrap="true">
+                <span class="p-hidden-accessible p-hidden-focusable" tabindex="0" role="presentation" aria-hidden="true" data-p-hidden-accessible="true" data-p-hidden-focusable="true" data-pc-section="firstfocusableelement"></span>
+                <div class="p-dialog-header" data-pc-section="header"><span id="rcConfirmModalTitleText" class="p-dialog-title" data-pc-section="title">Confirmation</span><div class="p-dialog-header-icons" data-pc-section="icons"><button id="rcConfirmModalCloseBtn" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon" data-pd-ripple="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" class="p-icon p-dialog-header-close-icon" aria-hidden="true" data-pc-section="closebuttonicon"><path d="M8.01186 7.00933L12.27 2.75116C12.341 2.68501 12.398 2.60524 12.4375 2.51661C12.4769 2.42798 12.4982 2.3323 12.4999 2.23529C12.5016 2.13827 12.4838 2.0419 12.4474 1.95194C12.4111 1.86197 12.357 1.78024 12.2884 1.71163C12.2198 1.64302 12.138 1.58893 12.0481 1.55259C11.9581 1.51625 11.8617 1.4984 11.7647 1.50011C11.6677 1.50182 11.572 1.52306 11.4834 1.56255C11.3948 1.60204 11.315 1.65898 11.2488 1.72997L6.99067 5.98814L2.7325 1.72997C2.59553 1.60234 2.41437 1.53286 2.22718 1.53616C2.03999 1.53946 1.8614 1.61529 1.72901 1.74767C1.59663 1.88006 1.5208 2.05865 1.5175 2.24584C1.5142 2.43303 1.58368 2.61419 1.71131 2.75116L5.96948 7.00933L1.71131 11.2675C1.576 11.403 1.5 11.5866 1.5 11.7781C1.5 11.9696 1.576 12.1532 1.71131 12.2887C1.84679 12.424 2.03043 12.5 2.2219 12.5C2.41338 12.5 2.59702 12.424 2.7325 12.2887L6.99067 8.03052L11.2488 12.2887C11.3843 12.424 11.568 12.5 11.7594 12.5C11.9509 12.5 12.1346 12.424 12.27 12.2887C12.4053 12.1532 12.4813 11.9696 12.4813 11.7781C12.4813 11.5866 12.4053 11.403 12.27 11.2675L8.01186 7.00933Z" fill="currentColor"></path></svg><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button></div></div>
+                <div class="p-dialog-content" data-pc-section="content"><span id="rcConfirmModalIcon" class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span id="rcConfirmModalBody" class="p-confirm-dialog-message">Are you sure?</span></div>
+                <div class="p-dialog-footer" data-pc-section="footer">
+                    <button id="rcConfirmModalCancelBtn" class="p-button p-component p-confirm-dialog-reject p-button-primary" type="button" aria-label="No" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span class="p-button-label" data-pc-section="label">No</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
+                    <button id="rcConfirmModalConfirmBtn" class="p-button p-component p-confirm-dialog-accept p-button-text" type="button" aria-label="Yes" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span id="rcConfirmModalConfirmText" class="p-button-label" data-pc-section="label">Yes</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
+                </div>
+                <span class="p-hidden-accessible p-hidden-focusable" tabindex="0" role="presentation" aria-hidden="true" data-p-hidden-accessible="true" data-p-hidden-focusable="true" data-pc-section="lastfocusableelement"></span>
+            </div>
+        </div>
+
+        <script>(function() {
+            ${getSharedJsPrelude()}
+            var appId = '${app.id ?: ""}';
+            var flowsData = [];
+            var flowsLoaded = false;
+            var initialFlowCnt = ${flowCnt};
+            var inlinePoolSync = ${inlinePoolSync == true};
+            var defaultAutoSelectPool = ${defaultAutoSelectPool};
+            var seedPoolCatalog = ${seedCatalogJson};
+            var urls = {
+                list: '${apiListUrl}',
+                create: '${apiCreateUrl}',
+                pause: '${apiPauseUrl}',
+                pauseAll: '${apiPauseAllUrl}',
+                del: '${apiDeleteUrl}',
+                toggleEnabled: '${apiToggleEnabledUrl}',
+                imp: '${apiImportUrl}',
+                
+                
+                impSourceFlow: '${apiImportSourceFlowUrl}',
+                analyzeSourceFlows: '${apiAnalyzeSourceFlowsUrl}',
+                backupNow: '${apiBackupNowUrl}',
+                clearBk: '${apiClearBackupsUrl}',
+                canvasBase: '${canvasBaseUrl}'
+            };
+            ${getMainPageControllerJs()}
+        })();</script>
+    """)
+}
+
+String getMainPageControllerJs() {
+    return getCachedStaticString("mainPageControllerJs") {
+        getMainPageCoreJs() + "\n" + getGuidedImportControllerJs()
+    }
+}
+
+String getMainPageCoreJs() {
+    return '''
+  function syncThemeAuto() {
+      if (window.syncHubitatShellTheme) window.syncHubitatShellTheme();
+  }
+  syncThemeAuto();
+
+  ['importAccordion', 'mgmtAccordion'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.open = false;
+  });
+
+  // Hide native Hubitat href to configPage & wire Configure button + top gear icon + app enable toggle
+  function findNativeConfigHref() {
+      var all = document.querySelectorAll('a, button, input[type="submit"], input[type="button"]');
+      for (var i = 0; i < all.length; i++) {
+          var el = all[i];
+          if (el.id === 'dataCollectionProxyCard' || el.closest('#dataCollectionProxyCard') || el.id === 'topGearConfigBtn' || el.id === 'openConfigPageBtn' || el.id === 'appEnableToggleBtn') continue;
+          var txt = (el.innerText || el.textContent || el.value || '').trim();
+          var href = el.getAttribute('href') || '';
+          var nm = el.getAttribute('name') || '';
+          if (txt === 'Flow Engine Configuration' || href.indexOf('configPage') !== -1 || nm.indexOf('configPage') !== -1 || nm === 'toConfigPage') return el;
+      }
+      return null;
+  }
+  function hideNativeHref() {
+      var el = findNativeConfigHref();
+      if (el) {
+          var cell = el.closest('.mdl-cell') || el.closest('.form-group') || el.parentElement;
+          if (cell && cell !== document.body && !cell.contains(document.getElementById('dataCollectionProxyCard'))) {
+              cell.classList.add('native-config-hidden');
+              cell.style.setProperty('display', 'none', 'important');
+          } else {
+              el.classList.add('native-config-hidden');
+              el.style.setProperty('display', 'none', 'important');
+          }
+      }
+  }
+  hideNativeHref();
+  setTimeout(hideNativeHref, 80);
+
+  function openConfigPage(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      var t = findNativeConfigHref();
+      if (t) t.click();
+      else window.location.href = window.location.pathname + '?page=configPage';
+  }
+  var openCfgBtn = document.getElementById('openConfigPageBtn');
+  if (openCfgBtn) openCfgBtn.addEventListener('click', openConfigPage);
+  var gearBtn = document.getElementById('topGearConfigBtn');
+  if (gearBtn) gearBtn.addEventListener('click', openConfigPage);
+
+  var appEnableBtn = document.getElementById('appEnableToggleBtn');
+  if (appEnableBtn && urls.toggleEnabled) {
+      appEnableBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var curEn = appEnableBtn.getAttribute('data-enabled') === 'true';
+          var wantEn = !curEn;
+          appEnableBtn.disabled = true;
+          fetch(urls.toggleEnabled, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enabled: wantEn })
+          })
+          .then(function(r) { return r.json(); })
+          .then(function(d) {
+              if (d && d.success) {
+                  var nowEn = (d.enabled === true);
+                  var ttl = nowEn ? 'Automation Engine enabled - click to disable' : 'Automation Engine disabled - click to enable';
+                  appEnableBtn.setAttribute('data-enabled', nowEn ? 'true' : 'false');
+                  appEnableBtn.classList.toggle('is-enabled', nowEn);
+                  appEnableBtn.classList.toggle('is-disabled', !nowEn);
+                  appEnableBtn.setAttribute('title', ttl);
+                  appEnableBtn.setAttribute('aria-label', ttl);
+                  var stEl = document.getElementById('kpiEngineStatusTitle');
+                  if (stEl) stEl.textContent = nowEn ? 'Devices available' : 'Engine paused';
+                  var ban = document.getElementById('appPausedBanner');
+                  if (ban) ban.style.display = nowEn ? 'none' : '';
+                  if (d.hubDisabled && wantEn) {
+                      showNoticeModal('App Disabled in Hubitat', 'This app is currently disabled in Hubitat Apps list. Uncheck Disable on the Hubitat Apps page to re-enable Flow execution.', false);
+                  }
+              } else {
+                  showNoticeModal('Toggle Failed', escapeHtml((d && d.error) || 'Could not update engine status.'), true);
+              }
+          })
+          .catch(function() {
+              showNoticeModal('Toggle Failed', 'Network error while toggling Automation Engine.', true);
+          })
+          .finally(function() {
+              appEnableBtn.disabled = false;
+          });
+      });
+  }
+
+  // Hide offscreen device-sync cells & automatically authorize all hub devices in the background
+  var seedMarker = document.querySelector('.rc-seed-marker');
+  if (seedMarker) {
+      var seedCell = seedMarker.closest('.mdl-cell') || seedMarker.parentElement;
+      if (seedCell && !seedCell.querySelector('#dataCollectionProxyCard')) {
+          seedCell.classList.add('native-config-hidden');
+          seedCell.style.setProperty('display', 'none', 'important');
+      }
+      var seedCard = seedMarker.closest('.mdl-card');
+      if (seedCard && !seedCard.querySelector('#dataCollectionProxyCard')) {
+          seedCard.classList.add('native-config-hidden');
+          seedCard.style.setProperty('display', 'none', 'important');
+      }
+  }
+  var mainFlagIn = document.querySelector('input[name="settings[devicePoolConfiguredFlag]"], input[id*="devicePoolConfiguredFlag"]');
+  if (mainFlagIn) {
+      var mainFlagCell = mainFlagIn.closest('.mdl-cell') || mainFlagIn.parentElement;
+      if (mainFlagCell && !mainFlagCell.querySelector('#dataCollectionProxyCard')) {
+          mainFlagCell.classList.add('native-config-hidden');
+          mainFlagCell.style.setProperty('display', 'none', 'important');
+      }
+  }
+  var knownAuthorizedIds = {};
+  function updateDeviceCountUi(cnt) {
+      if (cnt == null || isNaN(Number(cnt))) return;
+      var n = Number(cnt);
+      var kpiDev = document.getElementById('kpiAuthorizedDevCnt');
+      var stDev = document.getElementById('statusAuthorizedDevTxt');
+      if (kpiDev) kpiDev.textContent = String(n);
+      if (stDev) stDev.textContent = n + ' hub device' + (n === 1 ? '' : 's') + ' available';
+  }
+
+  function applySummaryPayload(summary) {
+      if (!summary || typeof summary !== 'object') return;
+      if (Array.isArray(summary.flows)) flowsData = summary.flows;
+      flowsLoaded = true;
+      if (summary.authorizedDeviceCnt != null) updateDeviceCountUi(summary.authorizedDeviceCnt);
+      if (Array.isArray(summary.authorizedDeviceIds)) {
+          knownAuthorizedIds = {};
+          summary.authorizedDeviceIds.forEach(function(id) { knownAuthorizedIds[String(id)] = true; });
+      }
+      renderFlowsList();
+  }
+
+  var mainTabId = 'main_' + Math.random().toString(36).substring(2, 10);
+  var mainSyncKey = 'rc_hfb_live_sync_' + String(appId || 'default');
+  var mainSyncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(mainSyncKey) : null;
+
+  function broadcastMainFlowPauseSync(payload) {
+      var msg = Object.assign({ ts: Date.now(), src: mainTabId, type: 'flowPauseChanged' }, payload || {});
+      try { if (mainSyncChannel) mainSyncChannel.postMessage(msg); } catch (eBc) {}
+      try { localStorage.setItem(mainSyncKey, JSON.stringify(msg)); } catch (eLs) {}
+  }
+
+  function handleMainIncomingPauseSync(msg) {
+      if (!msg || msg.src === mainTabId || msg.type !== 'flowPauseChanged') return;
+      var updated = false;
+      if (msg.allPaused !== undefined && msg.allPaused !== null) {
+          var pAll = Boolean(msg.allPaused);
+          (flowsData || []).forEach(function(r) {
+              if (Boolean(r.paused) !== pAll) { r.paused = pAll; updated = true; }
+          });
+      } else if (msg.flowId !== undefined && msg.flowId !== null) {
+          var pSingle = Boolean(msg.paused);
+          (flowsData || []).forEach(function(r) {
+              if (Number(r.id) === Number(msg.flowId) && Boolean(r.paused) !== pSingle) {
+                  r.paused = pSingle;
+                  updated = true;
+              }
+          });
+      }
+      if (updated) renderFlowsList();
+      refreshFlowsListFromServer();
+  }
+
+  if (mainSyncChannel) {
+      mainSyncChannel.onmessage = function(ev) { if (ev && ev.data) handleMainIncomingPauseSync(ev.data); };
+  }
+  window.addEventListener('storage', function(ev) {
+      if (ev && ev.key === mainSyncKey && ev.newValue) {
+          try { handleMainIncomingPauseSync(JSON.parse(ev.newValue)); } catch (eP) {}
+      }
+  });
+  window.addEventListener('focus', function() {
+      refreshFlowsListFromServer();
+  });
+  document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) refreshFlowsListFromServer();
+  });
+  setInterval(function() {
+      if (!document.hidden) refreshFlowsListFromServer();
+  }, 8000);
+
+  function refreshFlowsListFromServer() {
+      if (!urls.list || urls.list.indexOf('access_token=&') !== -1 || /[?]access_token=$/.test(urls.list)) {
+          flowsLoaded = true;
+          renderFlowsList();
+          return Promise.resolve(null);
+      }
+      return fetch(urls.list, { cache: 'no-store' })
+          .then(function(r) { return r.ok ? r.json() : null; })
+          .then(function(d) {
+              if (d && d.success) {
+                  applySummaryPayload(d);
+              } else {
+                  flowsLoaded = true;
+                  renderFlowsList();
+              }
+              return d;
+          })
+          .catch(function() {
+              renderFlowsList();
+              return null;
+          });
+  }
+
+  var initialFlowsFetchPromise = (function() {
+      if (!urls.list || urls.list.indexOf('access_token=&') !== -1 || /[?]access_token=$/.test(urls.list)) {
+          flowsLoaded = true;
+          return Promise.resolve(null);
+      }
+      return fetch(urls.list, { cache: 'no-store' })
+          .then(function(r) { return r.ok ? r.json() : null; })
+          .then(function(d) {
+              if (d && d.success) {
+                  applySummaryPayload(d);
+              } else {
+                  flowsLoaded = true;
+                  renderFlowsList();
+              }
+              return d;
+          })
+          .catch(function() {
+              flowsLoaded = true;
+              var box = document.getElementById('subAppListContainer');
+              if (box && initialFlowCnt > 0) {
+                  box.innerHTML = '<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">Could not load Flows list. <button type="button" id="retryLoadFlowsBtn" class="p-button p-component p-button-text p-button-sm ml-2">Retry</button></div>';
+                  var rBtn = document.getElementById('retryLoadFlowsBtn');
+                  if (rBtn) rBtn.onclick = function() { window.location.reload(); };
+              }
+              return null;
+          });
+  })();
+
+  function syncBackgroundDevicePoolViaHiddenPage() {
+      if (!window.jQuery || !window.jQuery.getJSON || !appId) return Promise.resolve(false);
+      var syncUrl = window.location.pathname + (window.location.pathname.indexOf('/mainPage') !== -1 ? '' : '/mainPage') + '?syncDevices=1';
+      return fetch(syncUrl, { cache: 'no-store' })
+          .then(function(r) { return r.ok ? r.text() : ''; })
+          .then(function(html) {
+              if (!html) return false;
+              var doc = new DOMParser().parseFromString(html, 'text/html');
+              var form = doc.querySelector('form[action*="/installedapp/"]') || doc.getElementById('formApp') || doc.querySelector('form');
+              if (!form) return false;
+              var bodyParams = new URLSearchParams();
+              var fd = new FormData(form);
+              fd.forEach(function(val, key) { if (typeof val === 'string') bodyParams.append(key, val); });
+              return Promise.all(seedPoolCatalog.map(function(cat) {
+                  return new Promise(function(resCat) {
+                      window.jQuery.getJSON('/device/listJson?capability=' + encodeURIComponent(cat.cap))
+                          .done(function(rows) {
+                              var ids = [];
+                              if (Array.isArray(rows)) {
+                                  rows.forEach(function(r) {
+                                      var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
+                                      if (!id) return;
+                                      ids.push(id);
+                                      knownAuthorizedIds[id] = true;
+                                  });
+                              }
+                              ids.sort();
+                              bodyParams.delete('settings[' + cat.input + ']');
+                              ids.forEach(function(id) { bodyParams.append('settings[' + cat.input + ']', id); });
+                              resCat(ids);
+                          })
+                          .fail(function() { resCat([]); });
+                  });
+              })).then(function() {
+                  bodyParams.set('id', String(appId));
+                  bodyParams.set('formAction', 'update');
+                  if (!bodyParams.get('_action_update')) bodyParams.set('_action_update', 'Done');
+                  return fetch('/installedapp/update/json', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
+                      body: bodyParams.toString()
+                  }).then(function(resp) {
+                      if (resp && resp.ok) {
+                          updateDeviceCountUi(Object.keys(knownAuthorizedIds).length);
+                          try { sessionStorage.setItem('rc_hfb_pool_chk_' + appId, String(Date.now())); } catch (eS) {}
+                          return true;
+                      }
+                      return false;
+                  });
+              });
+          })
+          .catch(function() { return false; });
+  }
+
+  window._rcDevicePoolSyncPromise = (function() {
+      if (!Array.isArray(seedPoolCatalog) || !window.jQuery || !window.jQuery.getJSON) {
+          return Promise.resolve(false);
+      }
+      if (!inlinePoolSync) {
+          return initialFlowsFetchPromise.then(function() {
+              try {
+                  var lastChk = Number(sessionStorage.getItem('rc_hfb_pool_chk_' + appId) || 0);
+                  if (lastChk > 0 && (Date.now() - lastChk) < 120000) return false;
+              } catch (eChk) {}
+              return new Promise(function(resolveIdle) {
+                  setTimeout(function() {
+                      Promise.all([
+                          new Promise(function(r1) { window.jQuery.getJSON('/device/listJson?capability=capability.actuator').done(r1).fail(function() { r1([]); }); }),
+                          new Promise(function(r2) { window.jQuery.getJSON('/device/listJson?capability=capability.sensor').done(r2).fail(function() { r2([]); }); })
+                      ]).then(function(lists) {
+                          var missingNew = false;
+                          lists.forEach(function(rows) {
+                              if (!Array.isArray(rows)) return;
+                              rows.forEach(function(r) {
+                                  var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
+                                  if (!id) return;
+                                  if (!knownAuthorizedIds[id]) missingNew = true;
+                              });
+                          });
+                          if (!missingNew) {
+                              try { sessionStorage.setItem('rc_hfb_pool_chk_' + appId, String(Date.now())); } catch (eS2) {}
+                              resolveIdle(false);
+                          } else {
+                              syncBackgroundDevicePoolViaHiddenPage().then(resolveIdle);
+                          }
+                      });
+                  }, 450);
+              });
+          });
+      }
+      return new Promise(function(resolveSync) {
+          var seedUniq = {};
+          var sIdx = 0;
+          function seedNextCat() {
+              if (sIdx >= seedPoolCatalog.length) {
+                  updateDeviceCountUi(Object.keys(seedUniq).length);
+                  try { sessionStorage.setItem('rc_hfb_pool_chk_' + appId, String(Date.now())); } catch (eS3) {}
+                  if (window.autoCommitHubitatAppInstall && typeof appId !== 'undefined' && appId) {
+                      window.autoCommitHubitatAppInstall(appId, true).then(function() { resolveSync(true); });
+                  } else {
+                      resolveSync(false);
+                  }
+                  return;
+              }
+              var cat = seedPoolCatalog[sIdx++];
+              window.jQuery.getJSON('/device/listJson?capability=' + encodeURIComponent(cat.cap))
+                  .done(function(rows) {
+                      var ids = [];
+                      if (Array.isArray(rows)) {
+                          rows.forEach(function(r) {
+                              var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
+                              if (!id) return;
+                              ids.push(id);
+                              seedUniq[id] = true;
+                          });
+                      }
+                      ids.sort();
+                      var csv = ids.join(',');
+                      document.querySelectorAll('input[name="settings[' + cat.input + ']"]').forEach(function(h) {
+                          h.value = csv;
+                          h.setAttribute('value', csv);
+                          try { h.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+                      });
+                      var sel = document.querySelector('select[name="settings[' + cat.input + ']"], select[name="' + cat.input + '"]');
+                      if (sel && sel.options) {
+                          var want = {};
+                          ids.forEach(function(id) { want[id] = true; });
+                          for (var i = 0; i < sel.options.length; i++) {
+                              sel.options[i].selected = Boolean(want[String(sel.options[i].value || '').trim()]);
+                          }
+                      }
+                      seedNextCat();
+                  })
+                  .fail(function() { seedNextCat(); });
+          }
+          seedNextCat();
+      });
+  })();
+''' + "\n" + '''
+  function openPrimeConfirmModal(opts) {
+      var modal = document.getElementById('rcConfirmModal');
+      var titleEl = document.getElementById('rcConfirmModalTitleText');
+      var bodyEl = document.getElementById('rcConfirmModalBody');
+      var iconEl = document.getElementById('rcConfirmModalIcon');
+      var closeBtn = document.getElementById('rcConfirmModalCloseBtn');
+      var cancelBtn = document.getElementById('rcConfirmModalCancelBtn');
+      var confirmBtn = document.getElementById('rcConfirmModalConfirmBtn');
+      var confirmTxt = document.getElementById('rcConfirmModalConfirmText');
+      if (!modal || !confirmBtn || !cancelBtn) return;
+      var isNotice = Boolean(opts && opts.noticeOnly);
+      if (titleEl) titleEl.textContent = (opts && opts.title) || (isNotice ? 'Notice' : 'Confirmation');
+      if (bodyEl) bodyEl.innerHTML = (opts && opts.htmlMessage) || 'Are you sure?';
+      if (iconEl) iconEl.className = 'fa-regular ' + ((opts && opts.iconClass) || (isNotice ? 'fa-circle-info' : 'fa-triangle-exclamation')) + ' p-confirm-dialog-icon';
+      var cText = (opts && opts.confirmText) || (isNotice ? 'OK' : 'Yes');
+      if (confirmTxt) confirmTxt.textContent = cText;
+      confirmBtn.setAttribute('aria-label', cText);
+      confirmBtn.className = isNotice ? 'p-button p-component p-confirm-dialog-accept p-button-primary' : 'p-button p-component p-confirm-dialog-accept p-button-text';
+      cancelBtn.style.display = isNotice ? 'none' : '';
+      if (modal._rcKeyHandler) {
+          document.removeEventListener('keydown', modal._rcKeyHandler);
+          modal._rcKeyHandler = null;
+      }
+      function closeModal() {
+          modal.classList.remove('rc-modal-open');
+          if (modal._rcKeyHandler) {
+              document.removeEventListener('keydown', modal._rcKeyHandler);
+              modal._rcKeyHandler = null;
+          }
+      }
+      modal._rcKeyHandler = function(evt) { if (evt.key === 'Escape') closeModal(); };
+      if (closeBtn) closeBtn.onclick = function(e) { if (e) { e.preventDefault(); e.stopPropagation(); } closeModal(); };
+      cancelBtn.onclick = function(e) { if (e) { e.preventDefault(); e.stopPropagation(); } closeModal(); };
+      modal.onclick = function(e) { if (e && e.target === modal) closeModal(); };
+      confirmBtn.onclick = function(e) {
+          if (e) { e.preventDefault(); e.stopPropagation(); }
+          closeModal();
+          if (opts && typeof opts.onConfirm === 'function') opts.onConfirm();
+      };
+      document.addEventListener('keydown', modal._rcKeyHandler);
+      modal.classList.add('rc-modal-open');
+      try { (isNotice ? confirmBtn : cancelBtn).focus(); } catch (err) {}
+  }
+
+  function showConfirm(title, htmlMsg, onYes, confirmLabel) {
+      openPrimeConfirmModal({
+          title: title || 'Confirmation',
+          htmlMessage: htmlMsg,
+          confirmText: confirmLabel || 'Yes',
+          noticeOnly: false,
+          iconClass: 'fa-triangle-exclamation',
+          onConfirm: onYes
+      });
+  }
+
+  function showNoticeModal(title, htmlMsg, isError) {
+      openPrimeConfirmModal({
+          title: title || (isError ? 'Error' : 'Notice'),
+          htmlMessage: htmlMsg,
+          confirmText: 'OK',
+          noticeOnly: true,
+          iconClass: isError ? 'fa-circle-exclamation' : 'fa-circle-info'
+      });
+  }
+
+  function renderFlowsList() {
+      var box = document.getElementById('subAppListContainer');
+      var kpiCnt = document.getElementById('kpiSubAppCount');
+      var kpiBrk = document.getElementById('kpiSubAppBreakdown');
+      var totCnt = document.getElementById('subAppTotalCount');
+      var bulkGrp = document.getElementById('bulkFlowToggleGroup');
+      var allOnBtn = document.getElementById('allFlowsOnBtn');
+      var allOffBtn = document.getElementById('allFlowsOffBtn');
+
+      var rawList = Array.isArray(flowsData) ? flowsData : [];
+      var list = rawList.slice().sort(function(a, b) {
+          return String(a && a.name || '').localeCompare(String(b && b.name || ''), undefined, { numeric: true, sensitivity: 'base' }) || ((Number(a && a.id) || 0) - (Number(b && b.id) || 0));
+      });
+      var activeCnt = list.filter(function(r) { return !r.paused; }).length;
+      var waitCnt = list.filter(function(r) { return (r.pendingWaitCount || 0) > 0; }).length;
+      var pausedCnt = list.length - activeCnt;
+
+      if (kpiCnt) kpiCnt.textContent = String(list.length);
+      if (kpiBrk) kpiBrk.textContent = activeCnt + ' active · ' + waitCnt + ' waiting · ' + pausedCnt + ' paused';
+      if (totCnt) totCnt.textContent = list.length + ' total';
+      var actFlowsCntEl = document.getElementById('kpiEngineActiveFlowsCnt');
+      var actFlowsPlEl = document.getElementById('kpiEngineActiveFlowsPlural');
+      if (actFlowsCntEl) actFlowsCntEl.textContent = String(activeCnt);
+      if (actFlowsPlEl) actFlowsPlEl.textContent = (activeCnt === 1 ? '' : 's');
+
+      if (!flowsLoaded && initialFlowCnt > 0) {
+          return;
+      }
+      if (bulkGrp) bulkGrp.style.display = list.length > 0 ? 'flex' : 'none';
+      if (allOnBtn) {
+          var disOn = (pausedCnt === 0);
+          allOnBtn.disabled = disOn;
+          allOnBtn.classList.toggle('p-disabled', disOn);
+          allOnBtn.title = pausedCnt > 0 ? ('Enable all ' + pausedCnt + ' paused Flow' + (pausedCnt === 1 ? '' : 's')) : 'All Flows are already active';
+      }
+      if (allOffBtn) {
+          var disOff = (activeCnt === 0);
+          allOffBtn.disabled = disOff;
+          allOffBtn.classList.toggle('p-disabled', disOff);
+          allOffBtn.title = activeCnt > 0 ? ('Pause all ' + activeCnt + ' active Flow' + (activeCnt === 1 ? '' : 's')) : 'All Flows are already paused';
+      }
+      if (list.length === 0) {
+          box.innerHTML = '<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows created yet. Enter a name below and click Save to create one.</div>';
+          return;
+      }
+
+      box.innerHTML = list.map(function(r) {
+          var sortedDevNames = Array.isArray(r.referencedDeviceNames)
+              ? r.referencedDeviceNames.slice().sort(function(a, b) { return String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' }); })
+              : [];
+          var devNames = sortedDevNames.length > 0 ? sortedDevNames.join(', ') : 'None';
+          var cUrl = r.canvasUrl || (urls.canvasBase + '&flowId=' + r.id);
+          var subUrl = '/installedapp/configure/' + encodeURIComponent(r.id);
+          var isPaused = Boolean(r.paused);
+          var pIcon = isPaused ? 'fa-pause' : 'fa-play';
+          var pTitle = isPaused ? 'Paused - click to Resume' : 'Active - click to Pause';
+
+          return '<div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3 cursor-pointer subapp-card-row" data-href="' + subUrl + '">' +
+              '<div class="flex align-items-center gap-3 flex-1 min-w-0">' +
+                  '<div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info"><i class="fa-regular fa-diagram-project text-xl"></i></div>' +
+                  '<div class="flex-1 min-w-0">' +
+                      '<div class="flex align-items-center gap-2 min-w-0">' +
+                          '<button type="button" class="rc-flow-status-btn ' + (isPaused ? 'is-paused' : 'is-active') + ' btn-pause-flow" data-id="' + r.id + '" data-paused="' + isPaused + '" title="' + pTitle + '" aria-label="' + pTitle + '"><i class="fa-regular ' + pIcon + '"></i></button>' +
+                          '<a href="' + subUrl + '" class="font-semibold text-900 text-base no-underline hover:underline">' + escapeHtml(r.name) + '</a>' +
+                      '</div>' +
+                      '<div class="text-sm text-600 line-height-3 mt-1"><strong class="text-900 font-semibold">Referenced Devices:</strong> ' + escapeHtml(devNames) + '</div>' +
+                  '</div>' +
+              '</div>' +
+              '<div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">' +
+                  '<a href="' + cUrl + '" target="_blank" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 no-underline"><span class="p-button-icon p-button-icon-left fa-regular fa-arrow-up-right-from-square"></span><span class="p-button-label">Edit</span></a>' +
+                  '<button type="button" class="p-button p-component reliability-action-button p-button-rounded p-button-danger px-3 white-space-nowrap flex-shrink-0 btn-delete-flow" data-id="' + r.id + '" data-name="' + escapeHtml(r.name) + '"><span class="p-button-icon p-button-icon-left fa-regular fa-trash-can"></span><span class="p-button-label">Delete</span></button>' +
+              '</div>' +
+          '</div>';
+      }).join('');
+
+      box.querySelectorAll('.subapp-card-row').forEach(function(card) {
+          card.addEventListener('click', function(e) {
+              if (e.target && e.target.closest && e.target.closest('button, a, .rc-flow-status-btn')) return;
+              if (window.getSelection && String(window.getSelection()).length > 0) return;
+              var href = card.getAttribute('data-href');
+              if (href) window.location.href = href;
+          });
+      });
+
+      box.querySelectorAll('.btn-pause-flow').forEach(function(btn) {
+          btn.onclick = function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              var rid = Number(btn.getAttribute('data-id'));
+              var curPaused = btn.getAttribute('data-paused') === 'true';
+              btn.disabled = true;
+              fetch(urls.pause, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flowId: rid, paused: !curPaused }) })
+                  .then(function(r) { return r.json(); })
+                  .then(function(d) {
+                      if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
+                      renderFlowsList();
+                      if (d && d.success) broadcastMainFlowPauseSync({ flowId: rid, paused: Boolean(d.paused) });
+                  });
+          };
+      });
+
+      function runBulkFlowPause(pauseAllFlag) {
+          if (!urls.pauseAll) return;
+          if (allOnBtn) { allOnBtn.disabled = true; allOnBtn.classList.add('p-disabled'); }
+          if (allOffBtn) { allOffBtn.disabled = true; allOffBtn.classList.add('p-disabled'); }
+          box.querySelectorAll('.btn-pause-flow').forEach(function(b) { b.disabled = true; });
+          fetch(urls.pauseAll, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ paused: pauseAllFlag })
+          })
+          .then(function(r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.json();
+          })
+          .then(function(d) {
+              if (d && d.success === false) {
+                  showNoticeModal('Bulk Toggle Failed', escapeHtml(d.error || 'Could not update Flows.'), true);
+              }
+              if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
+              renderFlowsList();
+              if (d && d.success !== false) broadcastMainFlowPauseSync({ allPaused: Boolean(pauseAllFlag) });
+          })
+          .catch(function(err) {
+              renderFlowsList();
+              showNoticeModal('Bulk Toggle Failed', escapeHtml((err && err.message) || 'Network error while updating Flows.'), true);
+          });
+      }
+      if (allOnBtn && !allOnBtn._bulkBound) {
+          allOnBtn._bulkBound = true;
+          allOnBtn.addEventListener('click', function(e) {
+              e.preventDefault();
+              runBulkFlowPause(false);
+          });
+      }
+      if (allOffBtn && !allOffBtn._bulkBound) {
+          allOffBtn._bulkBound = true;
+          allOffBtn.addEventListener('click', function(e) {
+              e.preventDefault();
+              runBulkFlowPause(true);
+          });
+      }
+''' + "\n" + '''
+      box.querySelectorAll('.btn-delete-flow').forEach(function(btn) {
+          btn.onclick = function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              var rid = Number(btn.getAttribute('data-id'));
+              var nm = btn.getAttribute('data-name') || ('Flow #' + rid);
+              showConfirm('Delete Flow', 'This will permanently remove <strong>' + escapeHtml(nm) + '</strong>. Are you sure?', function() {
+                  btn.disabled = true;
+                  fetch(urls.del, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flowId: rid }) })
+                      .then(function(r) { return r.json(); })
+                      .then(function(d) {
+                          if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
+                          renderFlowsList();
+                          if (typeof refreshAllImportSourcesSummary === 'function') refreshAllImportSourcesSummary();
+                      });
+              });
+          };
+      });
+  }
+  if (initialFlowCnt === 0) renderFlowsList();
+
+  function createNewFlow(openCanvasAfter, btnEl) {
+      var nameIn = document.getElementById('newSubAppNameInput');
+      var nm = nameIn ? nameIn.value.trim() : '';
+      btnEl.disabled = true;
+      var orig = btnEl.innerHTML;
+      btnEl.innerHTML = '<span class="p-button-label">Saving...</span>';
+      fetch(urls.create, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, paused: false }) })
+          .then(function(r) { return r.json(); })
+          .then(function(d) {
+              if (d && d.success) {
+                  if (nameIn) nameIn.value = '';
+                  if (d.flowId && window.autoCommitHubitatAppInstall) {
+                      window.autoCommitHubitatAppInstall(d.flowId, false);
+                  }
+                  if (d.summary) applySummaryPayload(d.summary);
+                  else renderFlowsList();
+                  if (openCanvasAfter && d.canvasUrl) {
+                      btnEl.disabled = false;
+                      btnEl.innerHTML = orig;
+                      window.open(d.canvasUrl, '_blank');
+                  } else {
+                      btnEl.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-check"></span><span class="p-button-label">Saved!</span>';
+                      setTimeout(function() { btnEl.innerHTML = orig; btnEl.disabled = false; }, 1500);
+                  }
+              } else {
+                  btnEl.disabled = false;
+                  btnEl.innerHTML = orig;
+                  showNoticeModal('Could Not Create Flow', escapeHtml((d && (d.validationErrors ? d.validationErrors.join('; ') : d.error)) || 'Could not create flow. Check Hubitat Logs for details.'), true);
+              }
+          }).catch(function() { btnEl.disabled = false; btnEl.innerHTML = orig; });
+  }
+
+  var saveBtn = document.getElementById('saveNewSubAppBtn');
+  if (saveBtn) saveBtn.onclick = function(e) { e.preventDefault(); createNewFlow(false, saveBtn); };
+  var saveOpenBtn = document.getElementById('saveAndOpenNewSubAppBtn');
+  if (saveOpenBtn) saveOpenBtn.onclick = function(e) { e.preventDefault(); createNewFlow(true, saveOpenBtn); };
+
+  var impBtn = document.getElementById('importJsonBtn');
+  var impInput = document.getElementById('importJsonFileInput');
+  if (impBtn && impInput) {
+      impBtn.onclick = function(e) { e.preventDefault(); impInput.value = ''; impInput.click(); };
+      impInput.onchange = function(e) {
+          var f = e.target.files && e.target.files[0];
+          if (!f) return;
+          if (f.size > 5 * 1024 * 1024) {
+              impInput.value = '';
+              showNoticeModal('Import File Too Large', 'Selected JSON file exceeds the 5 MB browser import limit.', true);
+              return;
+          }
+          var reader = new FileReader();
+          reader.onload = function() {
+              try {
+                  var bundle = JSON.parse(String(reader.result));
+                  fetch(urls.imp, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bundle) })
+                      .then(function(r) { return r.json(); })
+                      .then(function(d) {
+                          if (d && !d.success && d.error && !d.importedCnt) {
+                              showNoticeModal('Import Failed', escapeHtml(d.error), true);
+                              return;
+                          }
+                          if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
+                          renderFlowsList();
+                          if (typeof refreshAllImportSourcesSummary === 'function') refreshAllImportSourcesSummary();
+                          showNoticeModal('Import Complete', 'Imported <strong>' + (d.importedCnt || 0) + '</strong> Flow(s).', false);
+                      });
+              } catch (err) {
+                  showNoticeModal('Import Failed', 'Invalid JSON file: ' + escapeHtml(err.message), true);
+              }
+          };
+          reader.readAsText(f);
+      };
+  }
+
+  var bkNowBtn = document.getElementById('writeBackupNowBtn');
+  if (bkNowBtn) {
+      bkNowBtn.onclick = function(e) {
+          e.preventDefault();
+          var orig = bkNowBtn.innerHTML;
+          bkNowBtn.disabled = true;
+          bkNowBtn.innerHTML = '<span class="p-button-label">Saving...</span>';
+          fetch(urls.backupNow, { method: 'POST' }).then(function() {
+              bkNowBtn.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-check"></span><span class="p-button-label">Saved!</span>';
+              setTimeout(function() { bkNowBtn.innerHTML = orig; bkNowBtn.disabled = false; }, 1400);
+          });
+      };
+  }
+
+  var clrBkBtn = document.getElementById('clearBackupsBtn');
+  if (clrBkBtn) {
+      clrBkBtn.onclick = function(e) {
+          e.preventDefault();
+          showConfirm('Clear Backup Files', 'Permanently delete stored backup files from Hubitat File Manager? Installed flows will NOT be deleted.', function() {
+              fetch(urls.clearBk, { method: 'POST' }).then(function() { window.location.reload(); });
+          });
+      };
+  }
+  '''
+}
+
+
+Map configPage(Map params = null) {
+    Boolean oauthReady = ensureAccessToken()
+    Boolean mcpCurrentlyOn = isMcpServerEnabled()
+    Boolean mcpWriteCurrentlyOn = isMcpWriteEnabled()
+    String mcpEndpointUrl = getMcpServerUrl()
+    String realToken = oauthReady ? (state.accessToken ?: "").toString() : ""
+    String realBearer = realToken ? "Bearer ${realToken}" : "Bearer <ENABLE_OAUTH_IN_APPS_CODE_FIRST>"
+    String maskedBearer = realToken ? "Bearer <BEARER_TOKEN>" : realBearer
+
+    String mcpRealSnippet = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+        mcpServers: [
+            "hub-flow-builder": [
+                url    : mcpEndpointUrl,
+                headers: [
+                    Authorization: realBearer
+                ]
+            ]
+        ]
+    ]))
+    String mcpMaskedSnippet = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+        mcpServers: [
+            "hub-flow-builder": [
+                url    : mcpEndpointUrl,
+                headers: [
+                    Authorization: maskedBearer
+                ]
+            ]
+        ]
+    ]))
+    String mcpServerNote = oauthReady
+        ? "Built-in MCP endpoint ready (${mcpEndpointUrl}) · Bearer Token is auto-filled — click Copy MCP Config and paste directly into your AI client."
+        : "Enable OAuth for Hub Flow Builder in Developer Tools -> Apps Code to auto-generate the MCP Bearer Token."
+
+    String mcpHelpHtml = """<span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Exposes a native built-in MCP Streamable HTTP server directly from <strong>Hub Flow Builder</strong> (no extra driver or child device required) with typed tools for Flows.<br><br><strong>Safe Default (Read-Only):</strong> By default only read, validate, and dry-run simulate tools are exposed until you explicitly enable <em>Allow MCP Create, Write &amp; Delete Operations</em>.<br><br><strong>Zero-Setup Config:</strong> Your Bearer Token is automatically populated from Hub Flow Builder's OAuth token — just click <strong>Copy MCP Config</strong> and paste into your AI client's <code>mcp_config.json</code>.</span></span>"""
+
+    dynamicPage(name: "configPage", title: "", nextPage: "mainPage", nextText: "Done") {
+        section {
+            paragraph """<div class="rc-header-card native-config-hidden" style="display:none!important;">${renderConfigPageBootstrapStyles()}</div>"""
+            input "devicePoolConfiguredFlag", "bool", title: "", defaultValue: true, width: 12
+            DEVICE_POOL_CATALOG.each { Map cat ->
+                input(
+                    name: cat.input as String,
+                    type: cat.cap as String,
+                    title: cat.title as String,
+                    multiple: true,
+                    required: false,
+                    hideWhenEmpty: true,
+                    width: 12
+                )
+            }
+        }
+
+        section("Engine and Retention") {
+            input "enableEngine", "bool",
+                title: "Enable Automation Engine",
+                defaultValue: true,
+                width: 12
+
+            input "backupRetentionDays", "number",
+                title: "Backup Retention (Days: 1 to 3650)" + renderInlineRetentionValidation(),
+                range: "1..3650",
+                defaultValue: 90,
+                required: false,
+                width: 12
+        }
+
+        section("Visual Flow Canvas") {
+            input "showCanvasLiveValues", "bool",
+                title: 'Show Device / Attribute Current Values in Canvas Boxes <span class="text-sm text-600 font-normal ml-2">(Displays live value in parentheses, e.g. Inactive, Off, 45 lx)</span>',
+                defaultValue: true,
+                width: 12
+        }
+
+        section("MCP Server") {
+            input "enableMcpServer", "bool",
+                title: "Enable MCP Server " + mcpHelpHtml,
+                defaultValue: false,
+                width: 12
+
+            input "allowMcpWriteOps", "bool",
+                title: 'Allow MCP Create, Write &amp; Delete Operations <span class="text-sm text-600 font-normal ml-2">(Off = Read-Only safe default: list, read, validate &amp; dry-run simulate only &middot; On = also allow create, edit, pause/resume, run, backup &amp; delete)</span>',
+                defaultValue: false,
+                width: 12
+
+            input "logMcpReadOps", "bool",
+                title: 'Log MCP Read &amp; Query Operations <span class="text-sm text-600 font-normal ml-2">(Mutating MCP calls always log at INFO; enable to also log schema, list, read, device lookup, validate, and simulate calls)</span>',
+                defaultValue: false,
+                width: 12
+
+            paragraph stripLibraryMarkers("""
+                <div id="rcMcpConfigSection" class="flex flex-column gap-2 mt-2" style="${mcpCurrentlyOn ? '' : 'display:none;'}">
+                    <div class="flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div>
+                            <div class="flex align-items-center gap-2 flex-wrap">
+                                <span class="font-semibold text-900 text-sm">MCP Client Configuration (<code>mcp_config.json</code>)</span>
+                                <span id="rcMcpAccessBadge" class="p-tag ${mcpWriteCurrentlyOn ? 'p-tag-warning' : 'p-tag-info'} text-xs">${mcpWriteCurrentlyOn ? 'Read &amp; Write Enabled' : 'Read-Only Mode'}</span>
+                            </div>
+                            <div class="text-xs text-600 mt-1">${escapeHtml(mcpServerNote)}</div>
+                        </div>
+                        <div class="flex align-items-center gap-2 flex-shrink-0">
+                            <button type="button" id="toggleMcpTokenBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap"><span id="toggleMcpTokenBtnIcon" class="p-button-icon p-button-icon-left fa-regular fa-eye"></span><span id="toggleMcpTokenBtnLabel" class="p-button-label">Show Token</span></button>
+                            <button type="button" id="copyMcpConfigBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap"><span class="p-button-icon p-button-icon-left fa-regular fa-copy"></span><span id="copyMcpConfigBtnLabel" class="p-button-label">Copy MCP Config</span></button>
+                        </div>
+                    </div>
+                    <pre id="mcpConfigCodeBlock" class="rc-mcp-code-box" data-real-config="${escapeHtml(mcpRealSnippet)}" data-masked-config="${escapeHtml(mcpMaskedSnippet)}">${escapeHtml(mcpMaskedSnippet)}</pre>
+                </div>
+            """)
+        }
+
+        section("Security & OAuth Token") {
+            paragraph stripLibraryMarkers("""
+                <div class="flex align-items-center justify-content-between gap-3 flex-wrap">
+                    <div class="text-base text-900 line-height-3 mb-0" style="flex:1 1 240px; color: var(--text-primary);">
+                        <span>Regenerate OAuth token if existing endpoints are compromised. Active Visual Flow Canvas links refresh automatically when reopened from Hubitat; if MCP Server is enabled, re-copy <code>mcp_config.json</code> above after regenerating.</span>
+                    </div>
+                    <div class="mgmt-btn-group">
+                        <button type="button" id="proxyRegenerateOAuthBtn" class="p-button p-component reliability-action-button p-button-rounded p-button-danger px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-key"></span><span class="p-button-label">Regenerate OAuth Token</span></button>
+                    </div>
+                </div>
+            """)
+            input "regenerateTokenBtn", "button", title: "Regenerate OAuth Token", width: 12
+        }
+
+        section("Logging") {
+            input "enableDebug", "bool",
+                title: "Enable Debug Logging (automatically turns off after 30 minutes)",
+                defaultValue: false,
+                width: 12
+        }
+    }
+}
+
+String renderConfigPageBootstrapStyles() {
+    List<Map> catalogMeta = DEVICE_POOL_CATALOG.collect { Map cat ->
+        [input: (cat.input as String), cap: (cat.cap as String)]
+    }
+    String catalogJson = safeInlineJson(catalogMeta)
+
+    String css = getCachedStaticString("configPageCss") {
+        """
+        <style class="rc-theme-style">
+            ${getSharedCssBlock()}
+            .mdl-cell:empty, .mdl-card:empty { display: none !important; margin: 0 !important; padding: 0 !important; height: 0 !important; border: none !important; }
+            .rc-header-section-wrapper, .mdl-card:has(.rc-config-section-card), .mdl-card:has(.rc-header-card), .form-horizontal {
+                background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; min-height: unset !important; height: auto !important; width: 100% !important; max-width: 100% !important; display: block !important; box-sizing: border-box !important; overflow: visible !important;
+            }
+            .rc-config-section-card { padding: 1.25rem !important; margin: 0 0 1rem 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; display: block !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; color: var(--text-color, var(--text-primary)) !important; }
+            .rc-config-section-card h3, .rc-config-section-card h4, .rc-config-section-card legend, .rc-config-section-card .section-title, .rc-config-section-card .mdl-card__title-text, .rc-config-section-card .collapse-title {
+                display: flex !important; align-items: center !important; gap: 0.5rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 0 1rem 0 !important; padding: 0 !important; border-bottom: none !important; text-transform: none !important; letter-spacing: normal !important; width: 100% !important; line-height: 1.4 !important;
+            }
+            .rc-config-section-card .mdl-cell, .rc-config-section-card [class*="mdl-cell--"], .rc-config-section-card .col-xs-12, .rc-config-section-card .col-sm-12, .rc-config-section-card .col-md-12, .rc-config-section-card .col-lg-12, .rc-config-section-card .col-xs-6, .rc-config-section-card .col-sm-6, .rc-config-section-card .col-md-6, .rc-config-section-card .col-md-4, .rc-config-section-card .col-md-8 { margin: 0 0 0.85rem 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; flex: 0 0 100% !important; min-height: unset !important; display: block !important; box-sizing: border-box !important; overflow: visible !important; }
+            .rc-config-section-card .mdl-cell:has(> h3), .rc-config-section-card .mdl-cell:has(> h4), .rc-config-section-card .mdl-cell:has(> legend), .rc-config-section-card .mdl-cell:has(> .section-title), .rc-config-section-card .mdl-cell:has(> .mdl-card__title-text), .rc-config-section-card .mdl-cell:has(> .collapse-title), .mdl-cell:has(> .rc-header-card) { margin: 0 !important; }
+            .rc-config-section-card .mdl-cell:has(.p-inputswitch) { margin: 0 0 0.5rem 0 !important; }
+            .rc-config-section-card .mdl-cell:last-child { margin-bottom: 0 !important; }
+            div.capability, .rc-config-section-card div.capability, .rc-config-section-card .mdl-cell.capability {
+                position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important;
+            }
+            .rc-config-section-card .form-group, .rc-config-section-card .mdl-textfield, .rc-config-section-card .mdl-selectfield, .rc-config-section-card .input-field, .rc-config-section-card .he-input-wrapper { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; display: block !important; position: relative !important; box-sizing: border-box !important; }
+            .rc-config-section-card .mdl-textfield:after, .rc-config-section-card .mdl-textfield:before, .rc-config-section-card .mdl-textfield__label:after, .rc-config-section-card .mdl-textfield i.mdl-icon-toggle__label { display: none !important; content: none !important; }
+            .rc-config-section-card .control-label, .rc-config-section-card label.mdl-textfield__label, .rc-config-section-card label.mdl-selectfield__label, .rc-config-section-card .mdl-cell label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .form-group > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .mdl-textfield > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label) { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 0 0.35rem 0 !important; padding: 0 0 0 0.5rem !important; display: flex !important; align-items: center !important; position: static !important; top: auto !important; left: auto !important; transform: none !important; pointer-events: auto !important; width: 100% !important; line-height: 1.4 !important; }
+            .rc-config-section-card input.p-inputtext.border-round-3xl { border-radius: 1.5rem !important; }
+            .rc-config-section-card .req-ind, .rc-config-section-card .required-indicator, .rc-config-section-card span.required-indicator, .rc-config-section-card .form-group .required-indicator { display: none !important; }
+            .rc-config-section-card input[type="number"]::-webkit-outer-spin-button, .rc-config-section-card input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none !important; margin: 0 !important; display: none !important; }
+            .rc-config-section-card input[type="number"] { -moz-appearance: textfield !important; appearance: textfield !important; }
+        </style>
+        """
+    }
+
+    return "${getSharedBootstrapHeadLinks()}${css}<script>(function(){var poolCatalog=${catalogJson};${getSharedJsPrelude()}${getConfigPageJs()}})();</script>"
+}
+
+String renderInlineRetentionValidation() {
+    return getCachedStaticString("inlineRetentionValidation") {
+        '''<script>(function(){function setupValidation(){var input=document.querySelector('input[name="settings[backupRetentionDays]"]')||document.querySelector('input[name="backupRetentionDays"]');var form=input?input.closest('form'):document.querySelector('form');if(!input)return;if(form)form.setAttribute('novalidate','true');input.addEventListener('invalid',function(e){e.preventDefault();});function getActionButtons(){return document.querySelectorAll('input[name*="action"], button[name*="action"], input[type="submit"], button[type="submit"], .mdl-button--primary, #Done');}function validate(){var raw=input.value.trim();var val=Number(raw);var isInvalid=raw===''||isNaN(val)||!Number.isInteger(val)||val<1||val>3650;var buttons=getActionButtons();if(isInvalid){input.classList.add('p-invalid');buttons.forEach(function(btn){btn.disabled=true;btn.setAttribute('disabled','disabled');btn.classList.add('p-disabled');});}else{input.classList.remove('p-invalid');buttons.forEach(function(btn){btn.disabled=false;btn.removeAttribute('disabled');btn.classList.remove('p-disabled');});}}['input','keyup','change','paste','blur'].forEach(function(evt){input.addEventListener(evt,validate);});validate();}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',setupValidation);}else{setupValidation();}})();</script>'''
+    }
+}
+
+String getConfigPageJs() {
+    return getCachedStaticString("configPageJs") {
+        '''
+  var isMutating = false;
+  var syncedIdsByInput = {};
+  var preloadDone = false;
+  var preloadRunning = false;
+
+  function syncInputToHubitat(inputName) {
+      var ids = syncedIdsByInput[inputName];
+      if (!Array.isArray(ids)) return;
+      var csv = ids.join(',');
+      document.querySelectorAll('input[name="settings[' + inputName + ']"]').forEach(function(h) {
+          h.value = csv;
+          h.setAttribute('value', csv);
+          try { h.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+      });
+      var sel = document.querySelector('select[name="settings[' + inputName + ']"], select[name="' + inputName + '"]');
+      if (sel && sel.options) {
+          var want = {};
+          ids.forEach(function(id) { want[id] = true; });
+          for (var i = 0; i < sel.options.length; i++) {
+              sel.options[i].selected = Boolean(want[String(sel.options[i].value || '').trim()]);
+          }
+          try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (e2) {}
+      }
+  }
+
+  function flushAllInputsToHubitat() {
+      ['allowMcpWriteOps', 'logMcpReadOps'].forEach(function(nm) {
+          var el = document.querySelector('input[name="settings[' + nm + ']"], input[id*="' + nm + '"]');
+          if (el && el.disabled) el.disabled = false;
+      });
+      poolCatalog.forEach(function(cat) {
+          if (syncedIdsByInput[cat.input]) syncInputToHubitat(cat.input);
+      });
+  }
+
+  function bindDoneFlushGuard() {
+      var formEl = document.querySelector('form');
+      if (formEl && !formEl._rcFlushBound) {
+          formEl._rcFlushBound = true;
+          formEl.addEventListener('submit', flushAllInputsToHubitat, true);
+      }
+      document.querySelectorAll('#Done, button[name*="_action"], input[name*="_action"], button[type="submit"], input[type="submit"]').forEach(function(btn) {
+          if (btn._rcFlushBound || (btn.closest && btn.closest('.capability, .rc-config-section-card'))) return;
+          btn._rcFlushBound = true;
+          btn.addEventListener('click', flushAllInputsToHubitat, true);
+      });
+  }
+
+  function autoSyncAllHubDevices() {
+      if (preloadRunning || preloadDone || !window.jQuery || !window.jQuery.getJSON) return;
+      preloadRunning = true;
+      var idx = 0;
+      function nextCat() {
+          if (idx >= poolCatalog.length) {
+              preloadRunning = false;
+              preloadDone = true;
+              return;
+          }
+          var cat = poolCatalog[idx++];
+          window.jQuery.getJSON('/device/listJson?capability=' + encodeURIComponent(cat.cap))
+              .done(function(rows) {
+                  var ids = [];
+                  if (Array.isArray(rows)) {
+                      rows.forEach(function(r) {
+                          var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
+                          if (!id) return;
+                          ids.push(id);
+                      });
+                  }
+                  ids.sort();
+                  syncedIdsByInput[cat.input] = ids;
+                  syncInputToHubitat(cat.input);
+                  nextCat();
+              })
+              .fail(function() { nextCat(); });
+      }
+      nextCat();
+  }
+
+  function applyBootstrapStyling() {
+      if (isMutating) return;
+      isMutating = true;
+      try {
+          if (window.syncHubitatShellTheme) window.syncHubitatShellTheme();
+
+          var headerCard = document.querySelector('.rc-header-card');
+          if (headerCard) {
+              var hdrCell = headerCard.closest('.mdl-cell');
+              if (hdrCell) hdrCell.style.setProperty('display', 'none', 'important');
+              var pCard = headerCard.closest('.mdl-card');
+              if (pCard) pCard.classList.add('rc-header-section-wrapper');
+          }
+          var cfgFlagIn = document.querySelector('input[name="settings[devicePoolConfiguredFlag]"], input[id*="devicePoolConfiguredFlag"]');
+          if (cfgFlagIn) {
+              var flagCell = cfgFlagIn.closest('.mdl-cell') || cfgFlagIn.parentElement;
+              if (flagCell && !flagCell.classList.contains('rc-config-section-card')) {
+                  flagCell.classList.add('native-config-hidden');
+                  flagCell.style.setProperty('display', 'none', 'important');
+              }
+          }
+
+          var SECTION_TITLES = {
+              'engine and retention': true,
+              'visual flow canvas': true,
+              'mcp server': true,
+              'security & oauth token': true,
+              'logging': true
+          };
+          var isFooter = function(node) {
+              if (!node) return false;
+              return node.id === 'Done' || node.id === 'removeApp' || Boolean(node.querySelector && node.querySelector('#Done, #removeApp, button[name*="_action"], input[name*="_action"]'));
+          };
+
+          var headings = [];
+          document.querySelectorAll('h2, h3, h4, h5, legend, .section-title, .mdl-card__title-text, .collapse-title').forEach(function(h) {
+              if (h.closest('.rc-header-card, .capability')) return;
+              var txt = String(h.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase();
+              if (SECTION_TITLES[txt] && headings.indexOf(h) === -1) headings.push(h);
+          });
+
+          headings.forEach(function(h) {
+              if (h.closest('.rc-config-section-card')) return;
+              var cur = h.parentElement;
+              var topEl = h;
+              while (cur && cur !== document.body && cur.tagName !== 'FORM' && cur.tagName !== 'MAIN') {
+                  if (cur.querySelector('.rc-header-card') || isFooter(cur)) break;
+                  var cnt = headings.filter(function(x) { return cur.contains(x); }).length;
+                  if (cnt > 1) break;
+                  topEl = cur;
+                  cur = cur.parentElement;
+              }
+              if (topEl && topEl.parentElement) {
+                  var wrap = document.createElement('div');
+                  wrap.className = 'rc-config-section-card p-card p-component border-1 surface-border border-round-lg shadow-none mb-3';
+                  topEl.parentElement.insertBefore(wrap, topEl);
+                  var nx = topEl;
+                  while (nx) {
+                      var after = nx.nextElementSibling;
+                      if (nx !== topEl) {
+                          if (nx.classList && nx.classList.contains('rc-config-section-card')) break;
+                          var hitsOther = headings.some(function(sh) { return sh !== h && (nx === sh || nx.contains(sh)); });
+                          if (hitsOther || isFooter(nx)) break;
+                      }
+                      wrap.appendChild(nx);
+                      nx = after;
+                  }
+              }
+          });
+
+          document.querySelectorAll('.rc-config-section-card input[type="text"]:not(.p-inputtext), .rc-config-section-card input[type="number"]:not(.p-inputtext), .rc-config-section-card input[type="password"]:not(.p-inputtext), .rc-config-section-card .mdl-textfield__input:not(.p-inputtext)').forEach(function(el) {
+              if (el.closest('.capability')) return;
+              el.classList.remove('form-control-sm', 'mdl-textfield__input', 'form-control');
+              el.classList.add('p-inputtext', 'p-component', 'w-full', 'border-round-3xl');
+              el.setAttribute('data-pc-name', 'inputtext');
+              el.setAttribute('data-pc-section', 'root');
+              if (el.value && el.value.trim() !== '') el.classList.add('p-filled');
+              var w = el.closest('.mdl-textfield, .form-group, .mdl-cell');
+              if (w) {
+                  w.classList.remove('mdl-textfield', 'mdl-js-textfield', 'mdl-textfield--floating-label', 'is-upgraded', 'is-dirty');
+                  var lbl = w.querySelector('label:not(.mdl-switch):not(.rc-pv-switch-label)');
+                  if (lbl) {
+                      lbl.classList.remove('mdl-textfield__label');
+                      lbl.classList.add('font-bold', 'pl-2', 'mb-1', 'flex', 'align-items-center');
+                  }
+              }
+          });
+
+          if (window.initHubitatPrimeSwitches) window.initHubitatPrimeSwitches(document);
+          if (window.initHubitatPrimeDropdowns) window.initHubitatPrimeDropdowns(document);
+
+          // Disable secondary MCP switches when Enable MCP Server is off & update access badge live
+          var mcpCb = document.querySelector('input[name="settings[enableMcpServer]"], input[id*="enableMcpServer"]');
+          var mcpWriteCb = document.querySelector('input[name="settings[allowMcpWriteOps]"], input[id*="allowMcpWriteOps"]');
+          var mcpLogReadCb = document.querySelector('input[name="settings[logMcpReadOps]"], input[id*="logMcpReadOps"]');
+          var mcpSec = document.getElementById('rcMcpConfigSection');
+          var mcpAccessBadge = document.getElementById('rcMcpAccessBadge');
+          var syncMcpDependentUi = function() {
+              var on = mcpCb ? Boolean(mcpCb.checked) : false;
+              if (mcpSec) mcpSec.style.display = on ? 'flex' : 'none';
+              [mcpWriteCb, mcpLogReadCb].forEach(function(cb) {
+                  if (!cb) return;
+                  cb.disabled = !on;
+                  cb.setAttribute('aria-disabled', (!on) ? 'true' : 'false');
+                  var pvSw = cb.closest('.p-inputswitch');
+                  if (pvSw) {
+                      pvSw.classList.toggle('p-disabled', !on);
+                      pvSw.setAttribute('data-p-disabled', (!on) ? 'true' : 'false');
+                  }
+                  var rowWrap = pvSw ? pvSw.parentElement : cb.parentElement;
+                  var lbl = rowWrap ? rowWrap.querySelector('.rc-pv-switch-label') : null;
+                  if (lbl) {
+                      lbl.classList.toggle('is-disabled', !on);
+                  }
+              });
+              if (mcpAccessBadge && mcpWriteCb) {
+                  var writeOn = Boolean(mcpWriteCb.checked);
+                  mcpAccessBadge.className = 'p-tag ' + (writeOn ? 'p-tag-warning' : 'p-tag-info') + ' text-xs';
+                  mcpAccessBadge.textContent = writeOn ? 'Read & Write Enabled' : 'Read-Only Mode';
+              }
+          };
+          syncMcpDependentUi();
+          if (mcpCb && !mcpCb._mcpBound) {
+              mcpCb._mcpBound = true;
+              mcpCb.addEventListener('change', syncMcpDependentUi);
+          }
+          if (mcpWriteCb && !mcpWriteCb._mcpWriteBound) {
+              mcpWriteCb._mcpWriteBound = true;
+              mcpWriteCb.addEventListener('change', syncMcpDependentUi);
+          }
+
+          // Wire Show/Hide Token & Copy MCP Config clipboard buttons
+          var toggleTokBtn = document.getElementById('toggleMcpTokenBtn');
+          var toggleTokLbl = document.getElementById('toggleMcpTokenBtnLabel');
+          var toggleTokIco = document.getElementById('toggleMcpTokenBtnIcon');
+          var copyBtn = document.getElementById('copyMcpConfigBtn');
+          var copyLbl = document.getElementById('copyMcpConfigBtnLabel');
+          var codePre = document.getElementById('mcpConfigCodeBlock');
+          if (toggleTokBtn && codePre && !toggleTokBtn._tokBound) {
+              toggleTokBtn._tokBound = true;
+              toggleTokBtn.addEventListener('click', function(e) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  var showing = codePre.getAttribute('data-showing-real') === '1';
+                  var nextReal = !showing;
+                  codePre.setAttribute('data-showing-real', nextReal ? '1' : '0');
+                  codePre.textContent = nextReal
+                      ? (codePre.getAttribute('data-real-config') || '')
+                      : (codePre.getAttribute('data-masked-config') || '');
+                  if (toggleTokLbl) toggleTokLbl.textContent = nextReal ? 'Hide Token' : 'Show Token';
+                  if (toggleTokIco) toggleTokIco.className = 'p-button-icon p-button-icon-left fa-regular ' + (nextReal ? 'fa-eye-slash' : 'fa-eye');
+              });
+          }
+          if (copyBtn && codePre && !copyBtn._copyBound) {
+              copyBtn._copyBound = true;
+              copyBtn.addEventListener('click', function(e) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  var txt = codePre.getAttribute('data-real-config') || codePre.textContent || '';
+                  var markCopied = function() {
+                      if (copyLbl) copyLbl.textContent = 'Copied!';
+                      setTimeout(function() { if (copyLbl) copyLbl.textContent = 'Copy MCP Config'; }, 1800);
+                  };
+                  if (navigator.clipboard && navigator.clipboard.writeText) {
+                      navigator.clipboard.writeText(txt).then(markCopied).catch(function() { fallbackCopy(txt, markCopied); });
+                  } else {
+                      fallbackCopy(txt, markCopied);
+                  }
+              });
+          }
+
+          // Hide native Regenerate OAuth button & wire proxy button with UI2 confirmation modal
+          var nativeRegen = null;
+          document.querySelectorAll('.rc-config-section-card button, .rc-config-section-card input[type="button"], .rc-config-section-card input[type="submit"]').forEach(function(b) {
+              if (b.id === 'proxyRegenerateOAuthBtn' || b.id === 'copyMcpConfigBtn' || b.id === 'toggleMcpTokenBtn' || b.closest('.capability')) return;
+              var t = ((b.getAttribute('name') || '') + ' ' + (b.value || '') + ' ' + (b.textContent || '')).toLowerCase();
+              if (t.indexOf('regeneratetokenbtn') !== -1 || t.indexOf('regenerate oauth token') !== -1) {
+                  nativeRegen = b;
+                  var cell = b.closest('.mdl-cell');
+                  if (cell && !cell.querySelector('#proxyRegenerateOAuthBtn')) {
+                      cell.classList.add('native-config-hidden');
+                      cell.style.setProperty('display', 'none', 'important');
+                  } else {
+                      b.classList.add('native-config-hidden');
+                      b.style.setProperty('display', 'none', 'important');
+                  }
+              }
+          });
+          window._rcCfgNativeRegenBtn = nativeRegen;
+          var proxyRegen = document.getElementById('proxyRegenerateOAuthBtn');
+          if (proxyRegen && !proxyRegen._hasRegenListener) {
+              proxyRegen._hasRegenListener = true;
+              proxyRegen.addEventListener('click', function(e) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  var targetNative = window._rcCfgNativeRegenBtn || nativeRegen;
+                  if (!targetNative) return;
+                  var m = document.getElementById('rcCfgRegenModal');
+                  if (!m) {
+                      m = document.createElement('div');
+                      m.id = 'rcCfgRegenModal';
+                      m.className = 'p-dialog-mask p-component-overlay p-component-overlay-enter rc-modal-overlay';
+                      m.setAttribute('data-pc-section', 'mask');
+                      m.innerHTML = '<div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="alertdialog" aria-labelledby="rcCfgRegenTitle" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;" data-pd-focustrap="true"><div class="p-dialog-header" data-pc-section="header"><span id="rcCfgRegenTitle" class="p-dialog-title" data-pc-section="title">Regenerate OAuth Token</span><div class="p-dialog-header-icons" data-pc-section="headericons"><button id="rcCfgRegenClose" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" class="p-icon p-dialog-header-close-icon" aria-hidden="true" data-pc-section="closebuttonicon"><path d="M8.01186 7.00933L12.27 2.75116C12.341 2.68501 12.398 2.60524 12.4375 2.51661C12.4769 2.42798 12.4982 2.3323 12.4999 2.23529C12.5016 2.13827 12.4838 2.0419 12.4474 1.95194C12.4111 1.86197 12.357 1.78024 12.2884 1.71163C12.2198 1.64302 12.138 1.58893 12.0481 1.55259C11.9581 1.51625 11.8617 1.4984 11.7647 1.50011C11.6677 1.50182 11.572 1.52306 11.4834 1.56255C11.3948 1.60204 11.315 1.65898 11.2488 1.72997L6.99067 5.98814L2.7325 1.72997C2.59553 1.60234 2.41437 1.53286 2.22718 1.53616C2.03999 1.53946 1.8614 1.61529 1.72901 1.74767C1.59663 1.88006 1.5208 2.05865 1.5175 2.24584C1.5142 2.43303 1.58368 2.61419 1.71131 2.75116L5.96948 7.00933L1.71131 11.2675C1.576 11.403 1.5 11.5866 1.5 11.7781C1.5 11.9696 1.576 12.1532 1.71131 12.2887C1.84679 12.424 2.03043 12.5 2.2219 12.5C2.41338 12.5 2.59702 12.424 2.7325 12.2887L6.99067 8.03052L11.2488 12.2887C11.3843 12.424 11.568 12.5 11.7594 12.5C11.9509 12.5 12.1346 12.424 12.27 12.2887C12.4053 12.1532 12.4813 11.9696 12.4813 11.7781C12.4813 11.5866 12.4053 11.403 12.27 11.2675L8.01186 7.00933Z" fill="currentColor"></path></svg></button></div></div><div class="p-dialog-content" data-pc-section="content"><span class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span class="p-confirm-dialog-message">This will immediately revoke active OAuth tokens across Hub Flow Builder (Visual Flow Canvas and MCP Server). Active Canvas tabs refresh automatically when reopened from Hubitat; if MCP Server is enabled, re-copy mcp_config.json after regenerating. Continue?</span></div><div class="p-dialog-footer" data-pc-section="footer"><button id="rcCfgRegenNo" class="p-button p-component p-confirm-dialog-reject p-button-primary" type="button" aria-label="Cancel" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Cancel</span></button><button id="rcCfgRegenYes" class="p-button p-component p-confirm-dialog-accept p-button-text" type="button" aria-label="Regenerate" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Regenerate</span></button></div></div>';
+                      document.body.appendChild(m);
+                      var cls = function() {
+                          m.classList.remove('rc-modal-open');
+                          m.style.display = 'none';
+                          if (m._rcEsc) { document.removeEventListener('keydown', m._rcEsc); m._rcEsc = null; }
+                      };
+                      m._cls = cls;
+                      document.getElementById('rcCfgRegenClose').onclick = cls;
+                      document.getElementById('rcCfgRegenNo').onclick = cls;
+                      m.onclick = function(ev) { if (ev.target === m) cls(); };
+                      document.getElementById('rcCfgRegenYes').onclick = function() {
+                          cls();
+                          var nb = window._rcCfgNativeRegenBtn || nativeRegen;
+                          if (nb) nb.click();
+                      };
+                  }
+                  if (m._rcEsc) document.removeEventListener('keydown', m._rcEsc);
+                  m._rcEsc = function(ev) { if (ev.key === 'Escape' && m._cls) m._cls(); };
+                  document.addEventListener('keydown', m._rcEsc);
+                  m.style.display = '';
+                  m.classList.add('rc-modal-open');
+                  var noBtn = document.getElementById('rcCfgRegenNo');
+                  if (noBtn) { try { noBtn.focus(); } catch (eF) {} }
+              });
+          }
+
+          bindDoneFlushGuard();
+          autoSyncAllHubDevices();
+      } finally {
+          isMutating = false;
+      }
+  }
+
+  function fallbackCopy(txt, cb) {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      cb();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyBootstrapStyling);
+  else applyBootstrapStyling();
+  setTimeout(applyBootstrapStyling, 80);
+  setTimeout(applyBootstrapStyling, 300);
+  '''
+    }
+}

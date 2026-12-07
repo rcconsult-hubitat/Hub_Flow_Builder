@@ -1,0 +1,39 @@
+{
+  "packageName": "Hub Flow Builder",
+  "author": "Rasmus Christiansen",
+  "version": "1.0.0",
+  "minimumHEVersion": "2.4.0",
+  "dateReleased": "2026-12-07",
+  "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/LICENSE",
+  "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Flow_Builder#readme",
+  "releaseNotes": "v1.0.0: Initial HPM release — build, simulate, and manage Hubitat automations visually on an interactive flow canvas with guided migration from 32 Hubitat rule apps, version history, automatic backups, and optional MCP integration.",
+  "bundles": [
+    {
+      "id": "3c4d5e6f-3000-4c7d-8e1f-2a3b4c5d6e00",
+      "name": "Hub Flow Builder Libraries",
+      "namespace": "rcHubFlowBuilder",
+      "location": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/Hub_Flow_Builder_Libraries.zip",
+      "required": true
+    }
+  ],
+  "apps": [
+    {
+      "id": "b1e2f3a4-7c8d-4910-ae2f-3b4c5d6e7f11",
+      "name": "Hub Flow Builder",
+      "namespace": "rcHubFlowBuilder",
+      "location": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/Hub_Flow_Builder.groovy",
+      "required": true,
+      "oauth": true,
+      "primary": true
+    },
+    {
+      "id": "c2f3a4b5-8d9e-4a21-bf3a-4c5d6e7f8a12",
+      "name": "Hub Flow Builder Flow",
+      "namespace": "rcHubFlowBuilder",
+      "location": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/Hub_Flow_Builder_Flow.groovy",
+      "required": true,
+      "oauth": false,
+      "primary": false
+    }
+  ]
+}
