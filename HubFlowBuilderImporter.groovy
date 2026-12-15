@@ -3,7 +3,7 @@ library(
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
     category: "Automations",
-    description: "Multi-Source Rule Importer (32 Hubitat Built-In & Community Rule Apps) and Content-Signature Comparison Engine for Hub Flow Builder."
+    description: "Multi-Source Rule Importer (41 Hubitat Built-In & Community Rule Sources) and Content-Signature Comparison Engine for Hub Flow Builder."
 )
 Map resolveImportSourceMeta(String rawSourceType, Map statusData = null) {
     String st = (rawSourceType ?: "").toString().trim().toLowerCase()
@@ -11,11 +11,20 @@ Map resolveImportSourceMeta(String rawSourceType, Map statusData = null) {
     String appTypeName = (inst.appType?.name ?: inst.name ?: "").toString()
     String typeLow = appTypeName.toLowerCase()
 
+    if (st in ["abcbuttoncontroller", "abc", "advanced-button-controller", "advancedbuttoncontroller"] || (!st && (typeLow.contains("advanced button") || typeLow.startsWith("abc ") || typeLow.contains("abc child")))) {
+        return [key: "abcButtonController", label: "Advanced Button Controller (ABC)", actor: "ABC Import", origin: "Import from Advanced Button Controller (ABC)"]
+    }
     if (st in ["autolock", "auto-lock", "autolockdoor"] || (!st && (typeLow.contains("auto lock") || typeLow.contains("reliable lock")))) {
         return [key: "autoLock", label: "Auto Lock", actor: "Auto Lock Import", origin: "Import from Auto Lock"]
     }
+    if (st in ["autoofftimer", "auto-off", "autooff", "smartswitchtimer", "switchtimer"] || (!st && (typeLow.contains("auto off") || typeLow.contains("auto-off") || typeLow.contains("switch timer")))) {
+        return [key: "autoOffTimer", label: "Auto Off / Smart Switch Timer", actor: "Auto Off Timer Import", origin: "Import from Auto Off / Smart Switch Timer"]
+    }
     if (st in ["batterymonitor", "battery-monitor", "bm", "bm2"] || (!st && (typeLow.contains("battery monitor") || typeLow.contains("battery notifier") || typeLow.contains("low battery")))) {
         return [key: "batteryMonitor", label: "Battery Monitor 2.0", actor: "Battery Monitor 2.0 Import", origin: "Import from Battery Monitor 2.0"]
+    }
+    if (st in ["laundrymonitor", "better-laundry-monitor", "betterlaundrymonitor", "appliancecycle"] || (!st && (typeLow.contains("laundry") || typeLow.contains("appliance cycle") || typeLow.contains("washer monitor")))) {
+        return [key: "laundryMonitor", label: "Better Laundry Monitor / Appliance Cycle Monitor", actor: "Laundry Monitor Import", origin: "Import from Better Laundry Monitor"]
     }
     if (st in ["circadiandaylight", "circadian-daylight", "circadian", "adaptivedaylight"] || (!st && (typeLow.contains("circadian") || typeLow.contains("adaptive daylight")))) {
         return [key: "circadianDaylight", label: "Circadian / Adaptive Daylight", actor: "Circadian Daylight Import", origin: "Import from Circadian Daylight"]
@@ -25,6 +34,9 @@ Map resolveImportSourceMeta(String rawSourceType, Map statusData = null) {
     }
     if (st in ["combinedpresence", "combined-presence", "presencegovernor"] || (!st && (typeLow.contains("combined presence") || typeLow.contains("presence governor")))) {
         return [key: "combinedPresence", label: "Combined Presence", actor: "Combined Presence Import", origin: "Import from Combined Presence"]
+    }
+    if (st in ["daylights", "day-lights"] || (!st && (typeLow.startsWith("day light") || typeLow.contains("day lights")))) {
+        return [key: "dayLights", label: "Day Lights", actor: "Day Lights Import", origin: "Import from Day Lights"]
     }
     if (st in ["deviceactivitycheck", "device-activity-check", "dac"] || (!st && typeLow.contains("device activity check"))) {
         return [key: "deviceActivityCheck", label: "Device Activity Check", actor: "Device Activity Check Import", origin: "Import from Device Activity Check"]
@@ -40,6 +52,18 @@ Map resolveImportSourceMeta(String rawSourceType, Map statusData = null) {
     }
     if (st in ["group21", "group-2.1", "groups"] || (!st && (typeLow == "group-2.1" || typeLow.startsWith("group-") || typeLow.startsWith("group 2")))) {
         return [key: "group21", label: "Groups and Scenes — Group 2.1", actor: "Group-2.1 Import", origin: "Import from Group-2.1"]
+    }
+    if (st in ["holidaylighting", "holiday-lighting", "lightingeffects"] || (!st && (typeLow.contains("holiday light") || typeLow.contains("lighting effect")))) {
+        return [key: "holidayLighting", label: "Holiday Lighting / Lighting Effects", actor: "Holiday Lighting Import", origin: "Import from Holiday Lighting / Lighting Effects"]
+    }
+    if (st in ["exportimportclone", "export-import-clone"]) {
+        Map innerMeta = resolveImportSourceMeta("", statusData)
+        boolean specificDetected = (innerMeta.key != "basicRules") || typeLow.contains("basic rule")
+        String expOrigin = specificDetected ? (innerMeta.origin as String) : "Import from Hubitat Export/Import/Clone"
+        return [key: innerMeta.key, label: "Hubitat Export/Import/Clone (${innerMeta.label})", actor: (specificDetected ? innerMeta.actor : "Export/Import/Clone Import"), origin: expOrigin]
+    }
+    if (st in ["hvaccontactautooff", "hvac-contact-auto-off", "windowhvac"] || (!st && ((typeLow.contains("hvac") || typeLow.contains("thermostat")) && (typeLow.contains("contact") || typeLow.contains("window"))))) {
+        return [key: "hvacContactAutoOff", label: "HVAC / Window Contact Auto-Off", actor: "HVAC Window Auto-Off Import", origin: "Import from HVAC / Window Contact Auto-Off"]
     }
     if (st in ["hsmbuiltin", "hsm-built-in", "safety-monitor"] || (!st && (typeLow == "hubitat safety monitor" || typeLow == "hubitat® safety monitor"))) {
         return [key: "hsmBuiltIn", label: "Hubitat Safety Monitor (Built-In Rules)", actor: "HSM Built-In Import", origin: "Import from Hubitat Safety Monitor"]
@@ -93,6 +117,12 @@ Map resolveImportSourceMeta(String rawSourceType, Map statusData = null) {
     if (st in ["notifier", "notifier2", "notifications"] || (!st && (typeLow.contains("notifier") || typeLow.contains("notification")))) {
         return [key: "notifier", label: "Notifier 2.0", actor: "Notifier Import", origin: "Import from Notifier"]
     }
+    if (st in ["oneatatime", "one-at-a-time", "mutualexclusion"] || (!st && (typeLow.contains("one at a time") || typeLow.contains("mutual exclusion")))) {
+        return [key: "oneAtATime", label: "One At A Time / Mutual-Exclusion Switches", actor: "One At A Time Import", origin: "Import from One At A Time"]
+    }
+    if (st in ["presenceplus", "presence-plus"] || (!st && typeLow.contains("presence plus"))) {
+        return [key: "presencePlus", label: "Presence Plus", actor: "Presence Plus Import", origin: "Import from Presence Plus"]
+    }
     if (st in ["gentlewakeup", "gentle-wake-up", "wakeup", "wake-up", "gwu"] || (!st && (typeLow.contains("wake") || typeLow.contains("gentle")))) {
         return [key: "gentleWakeUp", label: "Wake-Up / Gentle Wake-Up", actor: "Gentle Wake-Up Import", origin: "Import from Gentle Wake-Up"]
     }
@@ -110,9 +140,613 @@ Map resolveImportSourceMeta(String rawSourceType, Map statusData = null) {
 
 Map translateSourceAppStatusToFlow(String sourceType, Map statusData) {
     Map meta = resolveImportSourceMeta(sourceType, statusData)
-    switch (meta.key) {
+    Map res = dispatchSourceAppTranslation(meta.key as String, statusData)
+    if (res?.success == true && res.document instanceof Map) {
+        Map doc = (Map) res.document
+        normalizeImportedDecisionElseFlags(doc)
+        normalizeImportedFlowOptimizations(doc, (meta.key ?: "").toString())
+    }
+    return res
+}
+
+void normalizeImportedFlowOptimizations(Map doc, String sourceKey = "") {
+    if (doc == null) return
+    normalizeImportedLoggingCategories(doc)
+    consolidateImportedSharedTargetTriggers(doc)
+    collapseImportedRedundantTurnOn(doc)
+    applyImportedMultiDeviceMetering(doc)
+    if (isImportMultiActionCardsEnabled()) {
+        consolidateImportedSequentialActions(doc)
+    }
+    inferImportedRetriggerMode(doc, sourceKey)
+}
+
+private String buildImportedTriggerMergeKey(String trigType, Map cfg) {
+    Set<String> nonDeviceTypes = ["timeOfDay", "sunriseSunset", "periodic", "systemStart", "systemMode", "hsmStatus", "hsmAlert", "variable"] as Set
+    if (!trigType || nonDeviceTypes.contains(trigType) || cfg == null) return null
+    if ((cfg.matchMode ?: "any").toString().trim().toLowerCase() != "any") return null
+    if (!(cfg.deviceIds instanceof Collection) || ((Collection) cfg.deviceIds).isEmpty()) return null
+    TreeMap<String, Object> norm = new TreeMap<String, Object>()
+    cfg.each { def k, def v ->
+        String ks = (k ?: "").toString()
+        if (ks && ks != "deviceIds" && ks != "additionalTriggers" && v != null) {
+            norm[ks] = v
+        }
+    }
+    return "${trigType}|${groovy.json.JsonOutput.toJson(norm)}"
+}
+
+private void consolidateImportedSharedTargetTriggers(Map doc) {
+    List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
+    List edges = (doc.edges instanceof List) ? (List) doc.edges : []
+    if (nodes.size() < 2 || edges.isEmpty()) return
+
+    Map<String, List<Map>> outEdgesById = [:]
+    Set<String> hasIncomingIds = new HashSet<String>()
+    edges.each { def eObj ->
+        if (!(eObj instanceof Map)) return
+        Map e = (Map) eObj
+        if (e.from != null) {
+            String fk = e.from.toString()
+            if (!outEdgesById.containsKey(fk)) outEdgesById[fk] = []
+            outEdgesById[fk] << e
+        }
+        if (e.to != null) {
+            hasIncomingIds.add(e.to.toString())
+        }
+    }
+
+    Map<String, List<Map>> trigsBySharedTarget = new LinkedHashMap<String, List<Map>>()
+    nodes.each { def nObj ->
+        if (!(nObj instanceof Map)) return
+        Map n = (Map) nObj
+        if ((n.kind ?: "").toString() != "trigger" || n.disabled == true || n.id == null) return
+        String nid = n.id.toString()
+        if (hasIncomingIds.contains(nid)) return
+        List<Map> outs = outEdgesById[nid] ?: []
+        if (outs.size() != 1) return
+        Map eOut = outs[0]
+        if ((eOut.port ?: "next").toString() != "next" || eOut.to == null) return
+        String targetId = eOut.to.toString()
+        if (!trigsBySharedTarget.containsKey(targetId)) trigsBySharedTarget[targetId] = []
+        trigsBySharedTarget[targetId] << n
+    }
+
+    Set<String> dropTrigIds = new HashSet<String>()
+    trigsBySharedTarget.each { String targetId, List<Map> group ->
+        if (group.size() < 2) return
+        List<Map> flatSpecs = []
+        group.each { Map t ->
+            Map rawCfg = (t.config instanceof Map) ? (Map) t.config : [:]
+            List existingSubs = (rawCfg.additionalTriggers instanceof List) ? (List) rawCfg.additionalTriggers : []
+            Map cleanBaseCfg = new LinkedHashMap(rawCfg)
+            cleanBaseCfg.remove("additionalTriggers")
+            flatSpecs << [type: (t.type ?: "switch").toString(), config: cleanBaseCfg]
+            existingSubs.each { def subObj ->
+                if (subObj instanceof Map) {
+                    Map sub = (Map) subObj
+                    Map subCfg = new LinkedHashMap((sub.config instanceof Map) ? (Map) sub.config : [:])
+                    subCfg.remove("additionalTriggers")
+                    flatSpecs << [type: (sub.type ?: "switch").toString(), config: subCfg]
+                }
+            }
+        }
+
+        List<Map> mergedSpecs = []
+        Map<String, Map> mergeableByKey = [:]
+        flatSpecs.each { Map sp ->
+            String spType = (sp.type ?: "switch").toString()
+            Map spCfg = (Map) sp.config
+            String mKey = buildImportedTriggerMergeKey(spType, spCfg)
+            if (mKey != null && mergeableByKey.containsKey(mKey)) {
+                Map targetSp = mergeableByKey[mKey]
+                Map tCfg = (Map) targetSp.config
+                List<Long> combinedIds = new ArrayList<Long>()
+                ((Collection) tCfg.deviceIds).each { def d ->
+                    if (d != null && d.toString().trim().isLong()) {
+                        Long lv = d.toString().trim().toLong()
+                        if (!combinedIds.contains(lv)) combinedIds << lv
+                    }
+                }
+                ((Collection) spCfg.deviceIds).each { def d ->
+                    if (d != null && d.toString().trim().isLong()) {
+                        Long lv = d.toString().trim().toLong()
+                        if (!combinedIds.contains(lv)) combinedIds << lv
+                    }
+                }
+                tCfg.deviceIds = combinedIds
+            } else {
+                Map copySp = [type: spType, config: new LinkedHashMap(spCfg)]
+                mergedSpecs << copySp
+                if (mKey != null) mergeableByKey[mKey] = copySp
+            }
+        }
+
+        Map primary = group[0]
+        Map firstSpec = mergedSpecs[0]
+        primary.type = firstSpec.type
+        Map finalPrimaryCfg = new LinkedHashMap((Map) firstSpec.config)
+        if (mergedSpecs.size() > 1) {
+            List<Map> addList = []
+            for (int idx = 1; idx < mergedSpecs.size(); idx++) {
+                addList << [
+                    id    : "or_${idx}",
+                    type  : mergedSpecs[idx].type,
+                    config: new LinkedHashMap((Map) mergedSpecs[idx].config)
+                ]
+            }
+            finalPrimaryCfg.additionalTriggers = addList
+        }
+        primary.config = finalPrimaryCfg
+
+        for (int gIdx = 1; gIdx < group.size(); gIdx++) {
+            if (group[gIdx].id != null) dropTrigIds.add(group[gIdx].id.toString())
+        }
+    }
+
+    if (!dropTrigIds.isEmpty()) {
+        nodes.removeAll { def nObj -> (nObj instanceof Map) && nObj.id != null && dropTrigIds.contains(nObj.id.toString()) }
+        edges.removeAll { def eObj -> (eObj instanceof Map) && eObj.from != null && dropTrigIds.contains(eObj.from.toString()) }
+    }
+}
+
+private void normalizeImportedLoggingCategories(Map doc) {
+    if (!(doc.logging instanceof Collection)) {
+        doc.logging = ["triggers", "actions"]
+        return
+    }
+    Collection rawLogs = (Collection) doc.logging
+    if (rawLogs.isEmpty()) return
+    Set<String> clean = new LinkedHashSet<String>()
+    rawLogs.each { def item ->
+        String cat = (item ?: "").toString().trim().toLowerCase()
+        if (cat == "triggers" || cat == "trigger" || cat == "conditions") clean.add("triggers")
+        else if (cat == "actions" || cat == "action" || cat == "waits") clean.add("actions")
+    }
+    if (clean.isEmpty()) {
+        clean.add("triggers")
+        clean.add("actions")
+    }
+    doc.logging = new ArrayList<String>(clean)
+}
+
+private boolean actionSpecWakesDevices(String actType, Map cfg) {
+    if (cfg == null) return false
+    if (brParseInt(cfg.delaySeconds, 0) > 0 || brParseInt(cfg.randomPickCount, 0) > 0) return false
+    if (actType == "setLevel") {
+        boolean hasVar = (cfg.levelVar != null && cfg.levelVar.toString().trim() != "")
+        return hasVar || brParseInt(cfg.level, 100) > 0
+    }
+    if (actType == "setColor") {
+        return brParseInt(cfg.level, 100) > 0
+    }
+    if (actType == "setColorTemperature") {
+        boolean hasVar = (cfg.levelVar != null && cfg.levelVar.toString().trim() != "")
+        boolean hasExplicitLvl = (cfg.level != null && cfg.level.toString().trim() != "" && brParseInt(cfg.level, 0) > 0)
+        return hasVar || hasExplicitLvl
+    }
+    return false
+}
+
+private void collapseImportedRedundantTurnOn(Map doc) {
+    List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
+    List edges = (doc.edges instanceof List) ? (List) doc.edges : []
+    if (nodes.isEmpty()) return
+
+    // 1. Collapse adjacent turnOn -> setLevel/setColor/setColorTemperature specs inside multi-action nodes
+    nodes.each { def nObj ->
+        if (!(nObj instanceof Map)) return
+        Map n = (Map) nObj
+        if (n.kind != "action" || n.disabled == true) return
+        Map nCfg = (n.config instanceof Map) ? (Map) n.config : null
+        if (nCfg == null || !(nCfg.actions instanceof List) || ((List) nCfg.actions).size() < 2) return
+        List<Map> subActs = ((List) nCfg.actions).findAll { it instanceof Map }.collect { (Map) it }
+        List<Map> collapsedSubs = []
+        int idx = 0
+        while (idx < subActs.size()) {
+            Map cur = subActs[idx]
+            String cType = (cur.type ?: "").toString()
+            Map cCfg = (cur.config instanceof Map) ? (Map) cur.config : cur
+            if (idx + 1 < subActs.size() && cType == "turnOn" && brParseInt(cCfg.delaySeconds, 0) <= 0 && brParseInt(cCfg.autoOffSeconds, 0) <= 0 && brParseInt(cCfg.randomPickCount, 0) <= 0) {
+                Map nxt = subActs[idx + 1]
+                String nxType = (nxt.type ?: "").toString()
+                Map nxCfg = (nxt.config instanceof Map) ? (Map) nxt.config : nxt
+                if (actionSpecWakesDevices(nxType, nxCfg)) {
+                    List<Long> onIds = brSortedLongs(cCfg.deviceIds)
+                    Set<Long> wakeIds = new HashSet<Long>(brSortedLongs(nxCfg.deviceIds))
+                    List<Long> remIds = onIds.findAll { !wakeIds.contains(it) }
+                    if (remIds.isEmpty()) {
+                        idx++
+                        continue
+                    } else if (remIds.size() < onIds.size()) {
+                        cCfg.deviceIds = remIds
+                    }
+                }
+            }
+            collapsedSubs << cur
+            idx++
+        }
+        nCfg.actions = collapsedSubs
+    }
+
+    // 2. Collapse sequential turnOn -> setLevel/setColor/setColorTemperature DAG action nodes
+    boolean changed = true
+    int guard = 0
+    while (changed && guard < 30) {
+        changed = false
+        guard++
+        Map<String, Map> nodeById = [:]
+        nodes.each { def nObj ->
+            if (nObj instanceof Map && nObj.id != null) nodeById[nObj.id.toString()] = (Map) nObj
+        }
+        Map<String, List<Map>> outEdgesById = [:]
+        edges.each { def eObj ->
+            if (eObj instanceof Map && eObj.from != null) {
+                String fk = eObj.from.toString()
+                if (!outEdgesById.containsKey(fk)) outEdgesById[fk] = []
+                outEdgesById[fk] << (Map) eObj
+            }
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            def nObj = nodes[i]
+            if (!(nObj instanceof Map)) continue
+            Map n = (Map) nObj
+            if (n.kind != "action" || n.disabled == true || (n.type ?: "").toString() != "turnOn") continue
+            Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
+            if (cfg.actions instanceof List && ((List) cfg.actions).size() > 1) continue
+            if (brParseInt(cfg.delaySeconds, 0) > 0 || brParseInt(cfg.autoOffSeconds, 0) > 0 || brParseInt(cfg.randomPickCount, 0) > 0) continue
+
+            String nid = (n.id ?: "").toString()
+            List<Map> outs = outEdgesById[nid] ?: []
+            if (outs.size() != 1) continue
+            Map eOut = outs[0]
+            if (((eOut.port ?: "next").toString() != "next") || eOut.to == null) continue
+
+            String nextId = eOut.to.toString()
+            Map nextNode = nodeById[nextId]
+            if (nextNode == null || nextNode.kind != "action" || nextNode.disabled == true) continue
+            Map nxCfg = (nextNode.config instanceof Map) ? (Map) nextNode.config : [:]
+            if (nxCfg.actions instanceof List && ((List) nxCfg.actions).size() > 1) continue
+            if (!actionSpecWakesDevices((nextNode.type ?: "").toString(), nxCfg)) continue
+
+            List<Long> onIds = brSortedLongs(cfg.deviceIds)
+            Set<Long> wakeIds = new HashSet<Long>(brSortedLongs(nxCfg.deviceIds))
+            if (onIds.isEmpty() || wakeIds.isEmpty()) continue
+            List<Long> remIds = onIds.findAll { !wakeIds.contains(it) }
+            if (remIds.size() == onIds.size()) continue
+
+            if (remIds.isEmpty()) {
+                edges.each { def eInObj ->
+                    if (eInObj instanceof Map && eInObj.to?.toString() == nid) {
+                        ((Map) eInObj).to = nextId
+                    }
+                }
+                edges.removeAll { def eRm -> (eRm instanceof Map) && eRm.from?.toString() == nid && eRm.to?.toString() == nextId }
+                nodes.remove(i)
+                changed = true
+                break
+            } else {
+                cfg.deviceIds = remIds
+                n.config = cfg
+            }
+        }
+    }
+}
+
+private void applyImportedMultiDeviceMetering(Map doc) {
+    Set<String> meterTypes = ["turnOn", "turnOff", "toggle", "setLevel", "setColor", "setColorTemperature", "setModeLighting", "restoreDevices"] as Set
+    List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
+    nodes.each { def nObj ->
+        if (!(nObj instanceof Map)) return
+        Map n = (Map) nObj
+        if (n.kind != "action") return
+        Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
+        if (cfg.actions instanceof List && !((List) cfg.actions).isEmpty()) {
+            ((List) cfg.actions).each { def spObj ->
+                if (!(spObj instanceof Map)) return
+                Map sp = (Map) spObj
+                String st = (sp.type ?: "").toString()
+                Map sCfg = (sp.config instanceof Map) ? (Map) sp.config : sp
+                if (meterTypes.contains(st) && (sCfg.meteringMs == null || sCfg.meteringMs.toString().trim() == "") && brSortedLongs(sCfg.deviceIds).size() >= 3) {
+                    sCfg.meteringMs = 100
+                }
+            }
+        } else {
+            String at = (n.type ?: "").toString()
+            if (meterTypes.contains(at) && (cfg.meteringMs == null || cfg.meteringMs.toString().trim() == "") && brSortedLongs(cfg.deviceIds).size() >= 3) {
+                cfg.meteringMs = 100
+                n.config = cfg
+            }
+            if (cfg.additionalActions instanceof List) {
+                ((List) cfg.additionalActions).each { def spObj ->
+                    if (!(spObj instanceof Map)) return
+                    Map sp = (Map) spObj
+                    String st = (sp.type ?: "").toString()
+                    Map sCfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+                    if (meterTypes.contains(st) && (sCfg.meteringMs == null || sCfg.meteringMs.toString().trim() == "") && brSortedLongs(sCfg.deviceIds).size() >= 3) {
+                        sCfg.meteringMs = 100
+                        sp.config = sCfg
+                    }
+                }
+            }
+        }
+    }
+}
+
+private Boolean hasInlineActionDelay(Map actNode) {
+    if (actNode == null) return false
+    Map cfg = (actNode.config instanceof Map) ? (Map) actNode.config : [:]
+    if (brParseInt(cfg.delaySeconds, 0) > 0) return true
+    if (cfg.additionalActions instanceof List) {
+        return ((List) cfg.additionalActions).any { def sub ->
+            (sub instanceof Map) && (sub.config instanceof Map) && brParseInt(((Map) sub.config).delaySeconds, 0) > 0
+        }
+    }
+    return false
+}
+
+private void consolidateImportedSequentialActions(Map doc) {
+    List nodes = (doc?.nodes instanceof List) ? (List) doc.nodes : null
+    List edges = (doc?.edges instanceof List) ? (List) doc.edges : null
+    if (!nodes || !edges || nodes.size() < 2) return
+
+    int seq = 0
+    boolean changed = true
+    int guard = 0
+    while (changed && guard < 120) {
+        changed = false
+        guard++
+        Map<String, Map> nodeById = new LinkedHashMap<String, Map>()
+        nodes.each { def nObj ->
+            if (nObj instanceof Map && ((Map) nObj).id != null) {
+                nodeById[((Map) nObj).id.toString()] = (Map) nObj
+            }
+        }
+        Map<String, List<Map>> outById = new LinkedHashMap<String, List<Map>>()
+        Map<String, List<Map>> inById = new LinkedHashMap<String, List<Map>>()
+        edges.each { def eObj ->
+            if (!(eObj instanceof Map)) return
+            Map e = (Map) eObj
+            String f = (e.from ?: "").toString()
+            String t = (e.to ?: "").toString()
+            if (f) {
+                if (!outById.containsKey(f)) outById[f] = []
+                outById[f] << e
+            }
+            if (t) {
+                if (!inById.containsKey(t)) inById[t] = []
+                inById[t] << e
+            }
+        }
+
+        for (int i = 0; i < nodes.size(); i++) {
+            if (!(nodes[i] instanceof Map)) continue
+            Map a = (Map) nodes[i]
+            String aId = (a.id ?: "").toString()
+            String aType = (a.type ?: "").toString()
+            if (!aId || a.kind != "action" || a.disabled == true || aType == "repeatAction" || hasInlineActionDelay(a)) continue
+
+            List<Map> aOut = outById[aId] ?: []
+            if (aOut.size() != 1 || (aOut[0].port ?: "next").toString() != "next") continue
+            String bId = (aOut[0].to ?: "").toString()
+            if (!bId || bId == aId) continue
+
+            Map b = nodeById[bId]
+            if (b == null || b.kind != "action" || b.disabled == true) continue
+            String bType = (b.type ?: "").toString()
+            if (!bType || bType == "repeatAction" || hasInlineActionDelay(b)) continue
+
+            List<Map> bIn = inById[bId] ?: []
+            if (bIn.size() != 1) continue
+
+            Map aCfg = (a.config instanceof Map) ? new LinkedHashMap((Map) a.config) : new LinkedHashMap()
+            List addList = (aCfg.additionalActions instanceof List) ? new ArrayList((List) aCfg.additionalActions) : []
+            if ((1 + addList.size()) >= 8) continue
+
+            Map bCfgRaw = (b.config instanceof Map) ? new LinkedHashMap((Map) b.config) : new LinkedHashMap()
+            List bTrailing = (bCfgRaw.additionalActions instanceof List) ? new ArrayList((List) bCfgRaw.additionalActions) : []
+            bCfgRaw.remove("additionalActions")
+
+            addList << [
+                id    : "then_${++seq}",
+                type  : bType,
+                config: bCfgRaw
+            ]
+            bTrailing.each { def subObj ->
+                if (subObj instanceof Map) {
+                    Map sub = (Map) subObj
+                    Map sCfg = (sub.config instanceof Map) ? new LinkedHashMap((Map) sub.config) : new LinkedHashMap()
+                    sCfg.remove("additionalActions")
+                    addList << [
+                        id    : (sub.id ?: "then_${++seq}").toString(),
+                        type  : (sub.type ?: "turnOn").toString(),
+                        config: sCfg
+                    ]
+                }
+            }
+            aCfg.additionalActions = addList
+            a.config = aCfg
+
+            String aLbl = (a.label ?: "").toString().trim()
+            String bLbl = (b.label ?: "").toString().trim()
+            if (aLbl && bLbl && !aLbl.contains(" + ") && (aLbl.length() + bLbl.length()) <= 54) {
+                a.label = "${aLbl} + ${bLbl}"
+            }
+
+            edges.removeAll { def eRm -> (eRm instanceof Map) && eRm.from?.toString() == aId && eRm.to?.toString() == bId }
+            edges.each { def eOutObj ->
+                if (eOutObj instanceof Map && eOutObj.from?.toString() == bId) {
+                    ((Map) eOutObj).from = aId
+                }
+            }
+            nodes.removeAll { def nRm -> (nRm instanceof Map) && ((Map) nRm).id?.toString() == bId }
+            changed = true
+            break
+        }
+    }
+}
+
+private void collectReqOffGatedSwitchIds(Map grp, Set<Long> acc, int depth = 0) {
+    if (grp == null || depth > 5 || grp.negate == true) return
+    if (grp.conditions instanceof List) {
+        ((List) grp.conditions).each { def cObj ->
+            if (!(cObj instanceof Map)) return
+            Map c = (Map) cObj
+            if ((c.type ?: "").toString() == "switch") {
+                Map cfg = (c.config instanceof Map) ? (Map) c.config : c
+                if ((cfg.state ?: "").toString().toLowerCase() == "off") {
+                    acc.addAll(brSortedLongs(cfg.deviceIds))
+                }
+            }
+        }
+    }
+    if (grp.groups instanceof List) {
+        ((List) grp.groups).each { def sg ->
+            if (sg instanceof Map) collectReqOffGatedSwitchIds((Map) sg, acc, depth + 1)
+        }
+    }
+}
+
+private void inferImportedRetriggerMode(Map doc, String sourceKey = "") {
+    String curMode = (doc.retriggerMode ?: "restart").toString().trim().toLowerCase()
+    if (curMode != "restart" || sourceKey == "autoOffTimer") return
+
+    List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
+    List edges = (doc.edges instanceof List) ? (List) doc.edges : []
+    List<Map> activeTrigs = []
+    Map<String, Map> nodeById = [:]
+    boolean hasAnyWaitOrRepeat = false
+    boolean hasCapture = false
+    boolean hasRestore = false
+    boolean hasCancelWaits = false
+    boolean hasTurnOffOrDim = false
+    Set<Long> targetLightIds = new HashSet<Long>()
+    Set<String> lightActionTypes = ["turnOn", "turnOff", "toggle", "setLevel", "setColor", "setColorTemperature", "setModeLighting"] as Set
+
+    Closure inspectActSpec = { String aType, Map aCfg ->
+        if (aType == "repeatAction" || brParseInt(aCfg?.delaySeconds, 0) > 0) hasAnyWaitOrRepeat = true
+        if (aType == "captureDevices") hasCapture = true
+        if (aType == "restoreDevices") hasRestore = true
+        if (aType == "cancelPendingWaits") hasCancelWaits = true
+        if (aType in ["turnOff", "setLevel"]) hasTurnOffOrDim = true
+        if (lightActionTypes.contains(aType)) targetLightIds.addAll(brSortedLongs(aCfg?.deviceIds))
+    }
+
+    nodes.each { def nObj ->
+        if (!(nObj instanceof Map)) return
+        Map n = (Map) nObj
+        if (n.id != null) nodeById[n.id.toString()] = n
+        if (n.disabled == true) return
+        String k = (n.kind ?: "").toString()
+        Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
+        if (k == "trigger") {
+            activeTrigs << n
+        } else if (k == "wait") {
+            hasAnyWaitOrRepeat = true
+        } else if (k == "action") {
+            if (cfg.actions instanceof List && !((List) cfg.actions).isEmpty()) {
+                ((List) cfg.actions).each { def sp ->
+                    if (sp instanceof Map) inspectActSpec((sp.type ?: "").toString(), (sp.config instanceof Map) ? (Map) sp.config : (Map) sp)
+                }
+            } else {
+                inspectActSpec((n.type ?: "").toString(), cfg)
+            }
+        }
+    }
+
+    if (!hasAnyWaitOrRepeat || activeTrigs.isEmpty()) return
+
+    Map<String, List<String>> adj = [:]
+    edges.each { def eObj ->
+        if (eObj instanceof Map && eObj.from != null && eObj.to != null) {
+            String fk = eObj.from.toString()
+            if (!adj.containsKey(fk)) adj[fk] = []
+            adj[fk] << eObj.to.toString()
+        }
+    }
+
+    // 1. Disjoint multi-lane flows with waits/repeats (e.g. wet repeat lane + dry cancel lane) -> "parallel"
+    if (activeTrigs.size() >= 2) {
+        List<Set<String>> laneReachSets = []
+        activeTrigs.each { Map t ->
+            String tid = (t.id ?: "").toString()
+            Set<String> reached = new HashSet<String>()
+            List<String> queue = new ArrayList<String>(adj[tid] ?: [])
+            while (!queue.isEmpty()) {
+                String cur = queue.remove(0)
+                if (reached.add(cur)) {
+                    (adj[cur] ?: []).each { String nxt -> if (!reached.contains(nxt)) queue << nxt }
+                }
+            }
+            if (!reached.isEmpty()) {
+                Set<String> mergedInto = laneReachSets.find { Set<String> ex -> !Collections.disjoint(ex, reached) }
+                if (mergedInto != null) mergedInto.addAll(reached)
+                else laneReachSets << reached
+            }
+        }
+        if (laneReachSets.size() >= 2) {
+            doc.retriggerMode = "parallel"
+            return
+        }
+    }
+
+    // 2. Single-lane Capture -> Wait/Delay -> Restore alert flows -> "ignore" (protects captured pre-alert state)
+    if (hasCapture && hasRestore && !hasCancelWaits) {
+        doc.retriggerMode = "ignore"
+        return
+    }
+
+    // 3. Single-lane occupancy hold flows without a Required Expression 'Switch is Off' gate on target lights -> "ignore"
+    Set<String> occupancyTrigTypes = ["motion", "contact", "presence", "acceleration", "shock", "sound"] as Set
+    boolean allOccupancyTrigs = activeTrigs.every { Map t ->
+        Map tCfg = (t.config instanceof Map) ? (Map) t.config : [:]
+        if (tCfg.additionalTriggers instanceof List && !((List) tCfg.additionalTriggers).isEmpty()) {
+            return ((List) tCfg.additionalTriggers).every { def st -> (st instanceof Map) && occupancyTrigTypes.contains((st.type ?: "").toString()) } && occupancyTrigTypes.contains((t.type ?: "").toString())
+        }
+        return occupancyTrigTypes.contains((t.type ?: "").toString())
+    }
+    if (allOccupancyTrigs && hasTurnOffOrDim && !hasCancelWaits) {
+        Set<Long> reqOffIds = new HashSet<Long>()
+        Map req = (doc.requiredExpression instanceof Map) ? (Map) doc.requiredExpression : null
+        if (req != null && req.enabled == true) {
+            collectReqOffGatedSwitchIds(req, reqOffIds, 0)
+        }
+        boolean hasTargetOffGate = !targetLightIds.isEmpty() && targetLightIds.any { reqOffIds.contains(it) }
+        if (!hasTargetOffGate) {
+            doc.retriggerMode = "ignore"
+        }
+    }
+}
+
+void normalizeImportedDecisionElseFlags(Map doc) {
+    if (doc == null) return
+    List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
+    List edges = (doc.edges instanceof List) ? (List) doc.edges : []
+    Set<String> nodesWithElseEdge = new HashSet<String>()
+    edges.each { def eObj ->
+        if (eObj instanceof Map && (eObj.port ?: "").toString() == "else" && eObj.from != null) {
+            nodesWithElseEdge.add(eObj.from.toString())
+        }
+    }
+    nodes.each { def nObj ->
+        if (!(nObj instanceof Map)) return
+        Map n = (Map) nObj
+        if (n.kind == "decision") {
+            Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
+            cfg.hasElse = nodesWithElseEdge.contains((n.id ?: "").toString())
+            n.config = cfg
+        }
+    }
+}
+
+private Map dispatchSourceAppTranslation(String sourceKey, Map statusData) {
+    switch (sourceKey) {
+        case "abcButtonController":
+            return translateAbcButtonControllerStatusToFlow(statusData)
         case "autoLock":
             return translateAutoLockStatusToFlow(statusData)
+        case "autoOffTimer":
+            return translateAutoOffTimerStatusToFlow(statusData)
         case "batteryMonitor":
             return translateBatteryMonitorStatusToFlow(statusData)
         case "buttonControllers":
@@ -123,6 +757,8 @@ Map translateSourceAppStatusToFlow(String sourceType, Map statusData) {
             return translateColorAnimationStatusToFlow(statusData)
         case "combinedPresence":
             return translateCombinedPresenceStatusToFlow(statusData)
+        case "dayLights":
+            return translateDayLightsStatusToFlow(statusData)
         case "deviceActivityCheck":
             return translateDeviceActivityCheckStatusToFlow(statusData)
         case "dimmerButtonController":
@@ -133,10 +769,16 @@ Map translateSourceAppStatusToFlow(String sourceType, Map statusData) {
             return translateGentleWakeUpStatusToFlow(statusData)
         case "group21":
             return translateGroup21StatusToFlow(statusData)
+        case "holidayLighting":
+            return translateHolidayLightingStatusToFlow(statusData)
         case "hsmBuiltIn":
             return translateHsmBuiltInStatusToFlow(statusData)
         case "hsmCustomRules":
             return translateHsmCustomRuleStatusToFlow(statusData)
+        case "hvacContactAutoOff":
+            return translateHvacContactAutoOffStatusToFlow(statusData)
+        case "laundryMonitor":
+            return translateLaundryMonitorStatusToFlow(statusData)
         case "mirrorSwitchBindings":
             return translateMirrorSwitchBindingsStatusToFlow(statusData)
         case "modeManager":
@@ -145,8 +787,12 @@ Map translateSourceAppStatusToFlow(String sourceType, Map statusData) {
             return translateMotionModeLightingStatusToFlow(statusData)
         case "notifier":
             return translateNotifierStatusToFlow(statusData)
+        case "oneAtATime":
+            return translateOneAtATimeStatusToFlow(statusData)
         case "powerEnergyManager":
             return translatePowerEnergyManagerStatusToFlow(statusData)
+        case "presencePlus":
+            return translatePresencePlusStatusToFlow(statusData)
         case "roomLighting":
             return translateRoomLightingStatusToFlow(statusData)
         case "ruleMachine":

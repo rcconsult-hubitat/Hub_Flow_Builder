@@ -2,6 +2,13 @@
 
 All notable user-facing changes to **Hub Flow Builder** (`rcHubFlowBuilder`) are documented in this file.
 
+## [1.2.0] - 2026-12-15
+
+- **Guided Migration Expanded from 32 to 41 Hubitat Rule Sources (`37` at `100%`)**: Added dedicated translators for `Advanced Button Controller (ABC)`, `Auto Off / Smart Switch Timer`, `Better Laundry Monitor`, `Day Lights`, `Holiday Lighting`, `HVAC / Window Contact Auto-Off`, `One At A Time`, `Presence Plus`, and offline **Hubitat Export/Import/Clone (`.json`)** rule files, with optional multi-action card consolidation and unified post-import flow optimization.
+- **Interactive Step-Through Simulator, Duplicate Flow & Reboot Recovery**: Added an on-canvas **Interactive Step-Through Simulator** (`Start`, `Step`, `Run to Wait`, `Auto-Play`, `Full Path` with virtual device, variable, Mode, HSM, and clock overrides), 1-click **Duplicate Flow** across the dashboard, Canvas, and built-in MCP Server (`duplicate_flow`), configurable **On Hub Restart** state persistence (`Resume` vs. `Clear Waits/Repeats`), and 1-click **Reset State** / **Reset All** recovery controls.
+- **New Triggers, Conditions, Waits & Actions (`39` / `37` / `4` / `44`)**: Added **Custom Attribute** triggers and conditions, **Device Health** offline/inactivity triggers, **Wait for Event** mid-flow waits, **Set Mode Lighting** per-Mode lighting tables, and per-action delay offsets.
+- **Hubitat UI2 / PrimeVue Canvas Upgrade & Modular Split**: Upgraded all Canvas Inspector toggles, device pickers, Variables Manager selects, Simulator controls, and Reset dialogs to native Hubitat UI2 / PrimeVue `.p-inputswitch` and `.p-dropdown` components, standardized UI2 typography, pills, and Nordic (`A–Z, æ, ø, å`) sorting, and modularized Canvas History and Simulator into dedicated libraries (`21` total `#include` libraries).
+
 ## [1.1.1] - 2026-12-07
 
 - **Faster Dashboard, Flow Overview & Canvas Page Loads**: Externalized static stylesheets and scripts across the main dashboard, **Flow Engine Settings**, individual Flow overview pages, and the **Visual Flow Canvas** into browser-cached `/api/asset` bundles with instant in-app re-mounting and anti-flash critical styling—cutting warm dashboard and Flow page HTML downloads and response times to ~`150–360 ms`.

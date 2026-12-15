@@ -9,9 +9,11 @@ library(
 String interpolateMessage(Map doc, String rawMsg) {
     if (!rawMsg) return ""
     if (!rawMsg.contains("%")) return rawMsg
-    Map ctx = (state.lastTriggerContext instanceof Map) ? (Map) state.lastTriggerContext : [:]
+    Map ctx = (simSandboxCtx != null && simSandboxCtx.triggerContext instanceof Map)
+        ? (Map) simSandboxCtx.triggerContext
+        : ((state.lastTriggerContext instanceof Map) ? (Map) state.lastTriggerContext : [:])
     TimeZone tz = location?.timeZone ?: TimeZone.getDefault()
-    Date nowDt = new Date(now())
+    Date nowDt = new Date(simNowMs())
     String devStr = (ctx.device ?: "Trigger").toString()
     String valStr = (ctx.value != null ? ctx.value.toString() : "")
     String dateStr = nowDt.format("yyyy-MM-dd", tz)
@@ -38,6 +40,15 @@ String interpolateMessage(Map doc, String rawMsg) {
         }
     }
     if (out.contains("%")) {
+        if (simSandboxCtx != null && simSandboxCtx.globalVars instanceof Map) {
+            ((Map) simSandboxCtx.globalVars).each { def kObj, def gvVal ->
+                String k = (kObj ?: "").toString()
+                if (k) {
+                    String sv = (gvVal != null ? gvVal.toString() : "")
+                    out = out.replace("%global.${k}%", sv).replace("%${k}%", sv)
+                }
+            }
+        }
         try {
             Map allGv = getAllGlobalVars() ?: [:]
             allGv.each { def kObj, def rec ->
@@ -72,10 +83,15 @@ String buildLowBatterySummaryText(Map doc) {
         if (!(nObj instanceof Map) || nObj.disabled == true) return
         Map n = (Map) nObj
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
-        if (n.kind == "trigger" && n.type == "battery") {
-            extractDeviceIds(cfg).each { batDevIds.add(it) }
-            Double tv = parseDoubleSafe(cfg.value)
-            if (tv != null && tv > 0) thresh = tv
+        if (n.kind == "trigger") {
+            expandTriggerSpecs(n).each { Map sp ->
+                if (sp.type == "battery") {
+                    Map spCfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+                    extractDeviceIds(spCfg).each { batDevIds.add(it) }
+                    Double tv = parseDoubleSafe(spCfg.value)
+                    if (tv != null && tv > 0) thresh = tv
+                }
+            }
         }
         walkConditionGroupItems(cfg, scanCond)
         if (cfg.branches instanceof List) {
@@ -85,13 +101,13 @@ String buildLowBatterySummaryText(Map doc) {
     List<Map> lowItems = []
     batDevIds.each { Long dId ->
         def d = resolveDevice(dId)
-        Double bv = parseDoubleSafe(d?.currentValue("battery"))
+        Double bv = parseDoubleSafe(readEffectiveDeviceAttr(d, "battery"))
         if (d != null && bv != null && bv <= thresh) {
             String nm = (d.displayName ?: d.label ?: d.name ?: "Device #${dId}").toString().trim()
             lowItems << [name: nm, pct: Math.round(bv)]
         }
     }
-    lowItems.sort { Map a, Map b -> (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() }
+    lowItems.sort { Map a, Map b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) }
     if (lowItems.isEmpty()) return "All monitored batteries OK"
     return lowItems.collect { "${it.name}: ${it.pct}%" }.join(", ")
 }
@@ -134,7 +150,7 @@ String buildInactiveDevicesSummaryText(Map doc) {
             staleItems << [name: nm, age: ageStr]
         }
     }
-    staleItems.sort { Map a, Map b -> (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() }
+    staleItems.sort { Map a, Map b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) }
     if (staleItems.isEmpty()) return "All monitored devices active"
     return staleItems.collect { "${it.name} (${it.age})" }.join(", ")
 }
@@ -163,19 +179,53 @@ void eachMeteredDevice(List devs, Map cfg, Closure body) {
 }
 
 String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
-    String aType = (node.type ?: "").toString()
-    Map cfg = (node.config instanceof Map) ? (Map) node.config : [:]
+    List<Map> specs = expandActionSpecs(node)
+    if (specs.isEmpty()) return ""
+    List<String> parts = []
+    specs.each { Map sp ->
+        parts << executeSingleActionSpec(doc, node, sp, dryRun, false)
+    }
+    return parts.join(" -> ")
+}
+
+String executeSingleActionSpec(Map doc, Map node, Map spec, Boolean dryRun = false, Boolean skipDelay = false) {
+    String aType = (spec.type ?: "").toString()
+    Map cfg = (spec.config instanceof Map) ? (Map) spec.config : [:]
     List<Long> devIds = extractDeviceIds(cfg)
     List devs = devIds.collect { resolveDevice(it) }.findAll { it != null }
-    String devNames = devs.collect { it.displayName ?: it.label ?: it.name }.join(", ")
+    String devNames = devs.collect { formatDeviceLogRef(it) }.join(", ")
+
+    int delaySec = Math.max(((cfg.delaySeconds ?: 0) as int), 0)
+    if (!skipDelay && delaySec > 0 && !(aType in ["repeatAction", "stopRepeat", "cancelPendingWaits"])) {
+        String dSummary = "Delayed ${formatDurationSeconds(delaySec)}: ${aType}${devNames ? ' (' + devNames + ')' : ''}"
+        if (!dryRun) {
+            long nowMs = now()
+            enqueuePendingWait([
+                waitId     : "ad_${nowMs}_${Math.abs(new Random().nextInt(9999))}",
+                runId      : "ad_${nowMs}",
+                nodeId     : (node.id ?: "").toString(),
+                specId     : (spec.id ?: node.id ?: "").toString(),
+                type       : "actionDelay",
+                createdAt  : nowMs,
+                resumeEpoch: nowMs + (delaySec * 1000L),
+                description: dSummary
+            ])
+            rescheduleNextWakeup()
+            logFlow(doc, "actions", "Action: ${dSummary}")
+            recordTrace("action", dSummary)
+        }
+        return dSummary
+    }
 
     String summary = "${aType}"
     boolean hadTopError = false
+    List<Long> autoOffEligibleIds = []
     try {
         switch (aType) {
             case "turnOn":
                 summary = "On: ${devNames}"
                 if (!dryRun) eachMeteredDevice(devs, cfg) { d -> safeDeviceCall(d, "on") { d.on() } }
+                autoOffEligibleIds.addAll(devIds)
                 break
 
             case "turnOff":
@@ -196,13 +246,22 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                         safeDeviceCall(d, "toggle") {
                             if (d.currentValue("switch")?.toString() == "on") {
                                 d.off()
-                            } else if (tCt != null && d.hasCommand("setColorTemperature")) {
-                                if (tLvl != null) d.setColorTemperature(tCt, tLvl) else d.setColorTemperature(tCt)
-                            } else if (tLvl != null && d.hasCommand("setLevel")) {
-                                d.setLevel(tLvl)
                             } else {
-                                d.on()
+                                if (tCt != null && d.hasCommand("setColorTemperature")) {
+                                    if (tLvl != null) d.setColorTemperature(tCt, tLvl) else d.setColorTemperature(tCt)
+                                } else if (tLvl != null && d.hasCommand("setLevel")) {
+                                    d.setLevel(tLvl)
+                                } else {
+                                    d.on()
+                                }
+                                if (d?.id != null && (tLvl == null || tLvl > 0)) autoOffEligibleIds << (d.id as Long)
                             }
+                        }
+                    }
+                } else {
+                    devs.each { d ->
+                        if (d?.id != null && readEffectiveDeviceAttr(d, "switch")?.toString() != "on" && (tLvl == null || tLvl > 0)) {
+                            autoOffEligibleIds << (d.id as Long)
                         }
                     }
                 }
@@ -219,6 +278,7 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                         }
                     }
                 }
+                if (lvl > 0) autoOffEligibleIds.addAll(devIds)
                 break
 
             case "adjustLevel":
@@ -306,6 +366,7 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                         eachMeteredDevice(devs, cfg) { d -> safeDeviceCall(d, "setColor") { d.setColor(colorMap) } }
                     }
                 }
+                if (l > 0) autoOffEligibleIds.addAll(devIds)
                 break
 
             case "setColorTemperature":
@@ -323,6 +384,52 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                             else d.setColorTemperature(ct)
                         }
                     }
+                }
+                if (lvl == null || lvl > 0) autoOffEligibleIds.addAll(devIds)
+                break
+
+            case "setModeLighting":
+                Map presets = (cfg.presets instanceof Map) ? (Map) cfg.presets : [:]
+                String curModeName = simLocationMode()
+                Long curModeId = simLocationModeId(curModeName)
+                Map pEntry = null
+                if (curModeId != null && presets.containsKey(curModeId.toString()) && presets[curModeId.toString()] instanceof Map) {
+                    pEntry = (Map) presets[curModeId.toString()]
+                } else if (curModeName && presets.containsKey(curModeName) && presets[curModeName] instanceof Map) {
+                    pEntry = (Map) presets[curModeName]
+                } else {
+                    def ciKey = presets.keySet().find { it != null && it.toString().equalsIgnoreCase(curModeName ?: "") }
+                    if (ciKey != null && presets[ciKey] instanceof Map) pEntry = (Map) presets[ciKey]
+                    else if (presets.default instanceof Map) pEntry = (Map) presets.default
+                }
+                String mAct = (pEntry?.action ?: "skip").toString().trim().toLowerCase()
+                if (mAct == "off") {
+                    summary = "Mode Lighting (${curModeName ?: 'Current'} -> Off): ${devNames}"
+                    if (!dryRun) eachMeteredDevice(devs, cfg) { d -> safeDeviceCall(d, "off") { d.off() } }
+                } else if (mAct == "on") {
+                    int mLvl = clampInt(pEntry?.level, 0, 100, 100)
+                    Integer mCt = (pEntry?.colorTemperature != null && pEntry.colorTemperature.toString().trim() != "")
+                        ? clampInt(pEntry.colorTemperature, 1500, 9000, 2700)
+                        : null
+                    summary = "Mode Lighting (${curModeName ?: 'Current'} -> ${mLvl}%${mCt != null ? ' @ ' + mCt + 'K' : ''}): ${devNames}"
+                    if (!dryRun) {
+                        eachMeteredDevice(devs, cfg) { d ->
+                            safeDeviceCall(d, "setModeLighting") {
+                                if (mLvl <= 0) {
+                                    d.off()
+                                } else if (mCt != null && d.hasCommand("setColorTemperature")) {
+                                    d.setColorTemperature(mCt, mLvl)
+                                } else if (d.hasCommand("setLevel")) {
+                                    d.setLevel(mLvl)
+                                } else {
+                                    d.on()
+                                }
+                            }
+                        }
+                    }
+                    if (mLvl > 0) autoOffEligibleIds.addAll(devIds)
+                } else {
+                    summary = "Mode Lighting (${curModeName ?: 'Current'} -> Skip)"
                 }
                 break
 
@@ -523,22 +630,29 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
             case "httpRequest":
                 String method = (cfg.method ?: "GET").toString().trim().toUpperCase()
                 String rawUrl = interpolateMessage(doc, (cfg.url ?: "").toString().trim())
-                String safeUrlLog = rawUrl.contains("?") ? (rawUrl.substring(0, rawUrl.indexOf("?")) + "?[query]") : rawUrl
+                String safeUrlLog = sanitizeLogMessage(rawUrl.contains("?") ? (rawUrl.substring(0, rawUrl.indexOf("?")) + "?[query]") : rawUrl)
                 String reqBody = cfg.body != null ? interpolateMessage(doc, cfg.body.toString()) : ""
                 String cType = (cfg.contentType ?: "application/json").toString()
+                Boolean ignoreSsl = (cfg.ignoreSSLIssues == true)
                 summary = "HTTP ${method} ${safeUrlLog}"
                 if (!dryRun && (rawUrl.startsWith("http://") || rawUrl.startsWith("https://"))) {
                     Map reqParams = [uri: rawUrl, timeout: 10]
+                    if (ignoreSsl && rawUrl.startsWith("https://")) {
+                        reqParams.ignoreSSLIssues = true
+                    }
+                    Map cbData = [method: method, safeUrl: safeUrlLog]
                     if (method == "POST") {
                         reqParams.requestContentType = cType
+                        reqParams.contentType = cType
                         reqParams.body = reqBody
-                        httpPost(reqParams) { resp -> }
+                        asynchttpPost("handleAsyncHttpActionResponse", reqParams, cbData)
                     } else if (method == "PUT") {
                         reqParams.requestContentType = cType
+                        reqParams.contentType = cType
                         reqParams.body = reqBody
-                        httpPut(reqParams) { resp -> }
+                        asynchttpPut("handleAsyncHttpActionResponse", reqParams, cbData)
                     } else {
-                        httpGet(reqParams) { resp -> }
+                        asynchttpGet("handleAsyncHttpActionResponse", reqParams, cbData)
                     }
                 }
                 break
@@ -550,8 +664,8 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                 def srcDev = resolveDevice(explicitSrcId ?: ctxDevId)
                 if (srcDev == null && !devs.isEmpty()) srcDev = devs[0]
                 List followers = devs.findAll { d -> srcDev == null || (d.id as Long) != (srcDev.id as Long) }
-                String srcNm = (srcDev?.displayName ?: srcDev?.label ?: srcDev?.name ?: "Source").toString()
-                summary = "Mirror '${srcNm}' -> ${followers.collect { it.displayName ?: it.label ?: it.name }.join(', ')}"
+                String srcNm = (srcDev != null) ? formatDeviceLogRef(srcDev) : "Source"
+                summary = "Mirror '${srcNm}' -> ${followers.collect { formatDeviceLogRef(it) }.join(', ')}"
                 if (!dryRun && srcDev != null && !followers.isEmpty()) {
                     String sSw = srcDev.currentValue("switch")?.toString()
                     Integer sLvl = parseDoubleSafe(srcDev.currentValue("level")) != null ? clampInt(srcDev.currentValue("level"), 0, 100, 100) : null
@@ -693,7 +807,7 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
 
             case "logMessage":
                 String lLevel = (cfg.level ?: "info").toString().toLowerCase()
-                String lMsg = interpolateMessage(doc, (cfg.message ?: "").toString())
+                String lMsg = sanitizeLogMessage(interpolateMessage(doc, (cfg.message ?: "").toString()))
                 summary = "Log (${lLevel}): '${lMsg}'"
                 if (!dryRun && lMsg) {
                     if (lLevel == "error") log.error "[${getCleanFlowName()}] ${lMsg}"
@@ -792,7 +906,7 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
             case "restoreDevices":
                 String slot = (cfg.slot ?: "default").toString()
                 summary = "Restore State (${slot}): ${devNames}"
-                if (!dryRun) restoreDeviceStates(devs, slot)
+                if (!dryRun) restoreDeviceStates(devs, slot, cfg)
                 break
 
             case "cancelPendingWaits":
@@ -802,6 +916,7 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                     if (targetFlowId == null || targetFlowId == (app.id as Long)) {
                         state.pendingWaits = []
                         state.activeRepeats = [:]
+                        rescheduleNextWakeup()
                     } else {
                         parent?.cancelWaitsOnChildFlow(targetFlowId)
                     }
@@ -869,7 +984,7 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
                 String mName = (cfg.modeName ?: "").toString().trim()
                 boolean unlessAway = (cfg.unlessAway == true)
                 boolean exitAway = (cfg.exitAway == true)
-                String curLocMode = (location?.mode ?: "").toString()
+                String curLocMode = simLocationMode()
                 if (exitAway) {
                     summary = "Exit Away Mode"
                     if (!dryRun && curLocMode.equalsIgnoreCase("Away")) {
@@ -933,10 +1048,31 @@ String executeActionNode(Map doc, Map node, Boolean dryRun = false) {
     } catch (Exception e) {
         hadTopError = true
         String rawErr = (e.message ?: "Action error").toString()
-        String safeErr = (aType == "httpRequest") ? URL_QUERY_REDACT_PATTERN.matcher(rawErr).replaceAll("?[REDACTED]") : rawErr
-        log.error "[Hub Flow Builder Flow #${app.id}] Action '${aType}' error: ${safeErr}"
+        String safeErr = sanitizeLogMessage((aType == "httpRequest") ? URL_QUERY_REDACT_PATTERN.matcher(rawErr).replaceAll("?[REDACTED]") : rawErr)
+        errorLog("Action '${aType}' error: ${safeErr}")
         if (!dryRun) {
             recordTrace("error", "Action '${aType}' error: ${safeErr}")
+        }
+    }
+
+    if (!hadTopError) {
+        int autoOffSec = Math.max(((cfg.autoOffSeconds ?: 0) as int), 0)
+        if (autoOffSec > 0 && !autoOffEligibleIds.isEmpty()) {
+            summary = "${summary} (auto-off ${formatDurationSeconds(autoOffSec)})"
+            if (!dryRun) {
+                long nowMs = now()
+                enqueuePendingWait([
+                    waitId     : "ao_${nowMs}_${Math.abs(new Random().nextInt(9999))}",
+                    runId      : "ao_${nowMs}",
+                    nodeId     : (node.id ?: "").toString(),
+                    deviceIds  : new ArrayList<Long>(new LinkedHashSet<Long>(autoOffEligibleIds)),
+                    type       : "actionAutoOff",
+                    createdAt  : nowMs,
+                    resumeEpoch: nowMs + (autoOffSec * 1000L),
+                    description: "Auto-Off in ${formatDurationSeconds(autoOffSec)} (${devNames})"
+                ])
+                rescheduleNextWakeup()
+            }
         }
     }
 
@@ -1000,26 +1136,52 @@ void captureDeviceStates(List devs, String slot) {
     state.capturedStates = allSlots
 }
 
-void restoreDeviceStates(List devs, String slot) {
+void restoreDeviceStates(List devs, String slot, Map cfg = null) {
     Map allSlots = (state.capturedStates instanceof Map) ? (Map) state.capturedStates : [:]
     Map slotMap = (allSlots[slot] instanceof Map) ? (Map) allSlots[slot] : [:]
+    int meterMs = clampInt(cfg?.meteringMs, 0, 2000, 0)
+    boolean sendTwice = (cfg?.sendTwice == true)
+    int restoredIdx = 0
     devs.each { d ->
         if (d?.id == null) return
         Map snap = (slotMap[d.id.toString()] instanceof Map) ? (Map) slotMap[d.id.toString()] : null
         if (snap == null) return
+        if (restoredIdx > 0 && meterMs > 0) {
+            try { pauseExecution(meterMs) } catch (Exception ignored) {}
+        }
+        restoredIdx++
         safeDeviceCall(d, "restore") {
             if (snap.switch == "off") {
+                String curCm = d.currentValue("colorMode")?.toString()
+                if (snap.colorMode == "CT" && snap.colorTemperature != null && curCm && curCm != "CT" && d.hasCommand("setColorTemperature")) {
+                    d.setColorTemperature((snap.colorTemperature as Double).intValue())
+                    try { pauseExecution(120) } catch (Exception ignored) {}
+                } else if (snap.colorMode == "RGB" && snap.hue != null && snap.saturation != null && curCm && curCm != "RGB" && d.hasCommand("setColor")) {
+                    d.setColor([hue: (snap.hue as Double).intValue(), saturation: (snap.saturation as Double).intValue(), level: (snap.level != null ? Math.max(1, (snap.level as Double).intValue()) : 10)])
+                    try { pauseExecution(120) } catch (Exception ignored) {}
+                }
                 d.off()
+                if (sendTwice) {
+                    try { pauseExecution(150) } catch (Exception ignored) {}
+                    d.off()
+                }
             } else {
-                if (snap.colorMode == "RGB" && snap.hue != null && snap.saturation != null) {
-                    d.setColor([hue: (snap.hue as Double).intValue(), saturation: (snap.saturation as Double).intValue(), level: (snap.level != null ? (snap.level as Double).intValue() : 100)])
-                } else if (snap.colorMode == "CT" && snap.colorTemperature != null) {
-                    if (snap.level != null) d.setColorTemperature((snap.colorTemperature as Double).intValue(), (snap.level as Double).intValue())
-                    else d.setColorTemperature((snap.colorTemperature as Double).intValue())
-                } else if (snap.level != null && d.hasCommand("setLevel")) {
-                    d.setLevel((snap.level as Double).intValue())
-                } else {
-                    d.on()
+                Closure applyOnState = {
+                    if (snap.colorMode == "RGB" && snap.hue != null && snap.saturation != null) {
+                        d.setColor([hue: (snap.hue as Double).intValue(), saturation: (snap.saturation as Double).intValue(), level: (snap.level != null ? (snap.level as Double).intValue() : 100)])
+                    } else if (snap.colorMode == "CT" && snap.colorTemperature != null) {
+                        if (snap.level != null) d.setColorTemperature((snap.colorTemperature as Double).intValue(), (snap.level as Double).intValue())
+                        else d.setColorTemperature((snap.colorTemperature as Double).intValue())
+                    } else if (snap.level != null && d.hasCommand("setLevel")) {
+                        d.setLevel((snap.level as Double).intValue())
+                    } else {
+                        d.on()
+                    }
+                }
+                applyOnState()
+                if (sendTwice) {
+                    try { pauseExecution(150) } catch (Exception ignored) {}
+                    applyOnState()
                 }
             }
         }
@@ -1032,6 +1194,7 @@ void cancelPendingWaitsExternal() {
     Map doc = getFlowDocument()
     recordTrace("wait", "Canceled pending waits/repeats via external request")
     refreshAppLabelBadge(doc)
+    rescheduleNextWakeup()
 }
 
 int getCommandMaxArgs(def dev, String cmdName) {
@@ -1048,14 +1211,29 @@ int getCommandMaxArgs(def dev, String cmdName) {
     }
 }
 
+void handleAsyncHttpActionResponse(def resp, def data) {
+    String m = (data instanceof Map && data.method) ? data.method.toString() : "HTTP"
+    String u = (data instanceof Map && data.safeUrl) ? data.safeUrl.toString() : "endpoint"
+    try {
+        int st = (resp?.status ?: 0) as int
+        if (resp?.hasError() || st >= 400 || st <= 0) {
+            String errDetail = sanitizeLogMessage(resp?.getErrorMessage() ?: "HTTP ${st}")
+            warnLog("Async ${m} ${u} returned HTTP ${st}: ${errDetail}")
+        }
+    } catch (Exception e) {
+        warnLog("Async ${m} ${u} callback error: ${e.message}")
+    }
+}
+
 Boolean safeDeviceCall(def dev, String opName, Closure action) {
     try {
         action.call()
         return true
     } catch (Exception e) {
         String dName = (dev?.displayName ?: dev?.label ?: dev?.name ?: "unknown").toString()
-        log.warn "[Hub Flow Builder Flow #${app.id}] Device '${dName}' command '${opName}' failed: ${e.message}"
-        recordTrace("error", "Device '${dName}' ${opName} failed: ${e.message}")
+        String dIdSuffix = (dev?.id != null) ? " (#${dev.id})" : ""
+        warnLog("Device '${dName}'${dIdSuffix} command '${opName}' failed: ${e.message}")
+        recordTrace("error", "Device '${dName}'${dIdSuffix} ${opName} failed: ${sanitizeLogMessage(e.message)}")
         return false
     }
 }
@@ -1110,7 +1288,7 @@ List<Map> getLocalVarDefs(Map doc = null) {
         Object initV = coerceVarValue(m.initialValue, tp)
         defs << [name: nm, type: tp, initialValue: initV]
     }
-    defs.sort { Map a, Map b -> (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() }
+    defs.sort { Map a, Map b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) }
     return defs
 }
 
@@ -1132,14 +1310,17 @@ void syncLocalVarState(Map doc = null) {
 }
 
 Map<String, Object> getLocalVariablesLiveMap(Map doc = null) {
-    Map d = doc ?: getFlowDocument()
+    Map d = doc ?: ((simSandboxCtx?.doc instanceof Map) ? (Map) simSandboxCtx.doc : getFlowDocument())
     List<Map> defs = getLocalVarDefs(d)
     Map cur = (state.localVars instanceof Map) ? (Map) state.localVars : [:]
+    Map simCur = (simSandboxCtx != null && simSandboxCtx.localVars instanceof Map) ? (Map) simSandboxCtx.localVars : null
     Map<String, Object> out = new LinkedHashMap<String, Object>()
     defs.each { Map v ->
         String nm = v.name as String
         String tp = v.type as String
-        Object val = cur.containsKey(nm) ? coerceVarValue(cur[nm], tp) : v.initialValue
+        Object val = (simCur != null && simCur.containsKey(nm))
+            ? coerceVarValue(simCur[nm], tp)
+            : (cur.containsKey(nm) ? coerceVarValue(cur[nm], tp) : v.initialValue)
         out[nm] = val
     }
     return out
@@ -1185,7 +1366,14 @@ Map resolveVariableSnapshot(Map doc, String scope, String varName, String overri
         String cName = vDef.name as String
         String tp = vDef.type as String
         Map cur = (state.localVars instanceof Map) ? (Map) state.localVars : [:]
-        Object val = cur.containsKey(cName) ? coerceVarValue(cur[cName], tp) : vDef.initialValue
+        Map simLocal = (simSandboxCtx != null && simSandboxCtx.localVars instanceof Map) ? (Map) simSandboxCtx.localVars : null
+        def simHit = (simLocal != null) ? simLocal.entrySet().find { it.key?.toString()?.equalsIgnoreCase(cName) } : null
+        Object val = (simHit != null)
+            ? coerceVarValue(simHit.value, tp)
+            : (cur.containsKey(cName) ? coerceVarValue(cur[cName], tp) : vDef.initialValue)
+        if (overrideEvtName != null && (overrideEvtName.equalsIgnoreCase("local:${cName}") || overrideEvtName.equalsIgnoreCase(cName)) && overrideEvtVal != null) {
+            val = coerceVarValue(overrideEvtVal, tp)
+        }
         return [exists: true, scope: "local", name: cName, type: tp, rawType: tp, value: val]
     }
     try {
@@ -1198,10 +1386,12 @@ Map resolveVariableSnapshot(Map doc, String scope, String varName, String overri
                 gv = hitEntry.value
             }
         }
-        if (gv == null) return [exists: false, scope: "global", name: cleanNm, type: "string", rawType: "string", value: null]
-        String rawTp = ((gv instanceof Map) ? gv.type : gv?.type)?.toString() ?: "string"
+        Map simGlobal = (simSandboxCtx != null && simSandboxCtx.globalVars instanceof Map) ? (Map) simSandboxCtx.globalVars : null
+        def simGvHit = (simGlobal != null) ? simGlobal.entrySet().find { it.key?.toString()?.equalsIgnoreCase(cleanNm) } : null
+        if (gv == null && simGvHit == null) return [exists: false, scope: "global", name: cleanNm, type: "string", rawType: "string", value: null]
+        String rawTp = (gv != null) ? (((gv instanceof Map) ? gv.type : gv?.type)?.toString() ?: "string") : "string"
         String normTp = normalizeVarType(rawTp)
-        Object val = (gv instanceof Map) ? gv.value : gv?.value
+        Object val = (simGvHit != null) ? coerceVarValue(simGvHit.value, rawTp) : ((gv instanceof Map) ? gv.value : gv?.value)
         if (overrideEvtName != null && (overrideEvtName == "variable:${cleanNm}" || overrideEvtName.equalsIgnoreCase("variable:${cleanNm}") || overrideEvtName.equalsIgnoreCase(cleanNm)) && overrideEvtVal != null) {
             val = coerceVarValue(overrideEvtVal, rawTp)
         }
@@ -1269,8 +1459,9 @@ Map evaluateVariableComparison(Map doc, String scope, String varName, String op,
         Long dId = (cfg?.compareDeviceId != null && cfg.compareDeviceId.toString().trim().isLong()) ? cfg.compareDeviceId.toString().trim().toLong() : null
         String attr = (cfg?.compareAttribute ?: "switch").toString()
         def dev = resolveDevice(dId)
-        rhsVal = dev?.currentValue(attr)
-        rhsDesc = "${dev?.displayName ?: ('#' + dId)}.${attr} (${rhsVal})"
+        rhsVal = readEffectiveDeviceAttr(dev, attr)
+        String dRef = (dev != null) ? formatDeviceLogRef(dev, dId) : "Device (#${dId})"
+        rhsDesc = "${dRef}.${attr} (${rhsVal})"
     }
 
     Object lVal = lhs.value
@@ -1308,9 +1499,11 @@ Boolean isSameVarInReqExprAndTrigger(Map doc, String varName) {
     }
 }
 
-void evaluateVariableTriggerOnEvent(Map doc, Map trig, String varName, String evtVal, Boolean reqAllowed) {
-    String tId = trig.id.toString()
-    Map cfg = (trig.config instanceof Map) ? (Map) trig.config : [:]
+void evaluateVariableTriggerOnEvent(Map doc, Map trig, String varName, String evtVal, Boolean reqAllowed, Map specOverride = null) {
+    Map spec = specOverride ?: trig
+    String ownerNodeId = trig.id.toString()
+    String tId = (spec.id ?: ownerNodeId).toString()
+    Map cfg = (spec.config instanceof Map) ? (Map) spec.config : [:]
     String targetVar = (cfg.varName ?: "").toString().trim()
     if (!targetVar || !targetVar.equalsIgnoreCase(varName)) return
 
@@ -1331,16 +1524,16 @@ void evaluateVariableTriggerOnEvent(Map doc, Map trig, String varName, String ev
         Map trigTimers = (state.triggerStaysTimers instanceof Map) ? new LinkedHashMap((Map) state.triggerStaysTimers) : [:]
         if (passesNow && reqAllowed) {
             if (!trigTimers.containsKey(timerKey)) {
-                trigTimers[timerKey] = [nodeId: tId, deadlineEpoch: now() + (staysSec * 1000L), device: targetVar, value: evtVal]
+                trigTimers[timerKey] = [nodeId: ownerNodeId, specId: tId, deadlineEpoch: now() + (staysSec * 1000L), device: targetVar, value: evtVal]
                 state.triggerStaysTimers = trigTimers
-                String startMsg = "Trigger '${trig.label ?: tId}' started ${staysSec}s stays countdown (${vEval.summary})"
+                String startMsg = "Trigger '${trig.label ?: ownerNodeId}' started ${staysSec}s stays countdown (${vEval.summary})"
                 logFlow(doc, "triggers", startMsg)
                 recordTrace("trigger", startMsg)
             }
         } else if (trigTimers.containsKey(timerKey)) {
             trigTimers.remove(timerKey)
             state.triggerStaysTimers = trigTimers
-            String cancelMsg = "Trigger '${trig.label ?: tId}' canceled stays countdown (${targetVar}=${evtVal})"
+            String cancelMsg = "Trigger '${trig.label ?: ownerNodeId}' canceled stays countdown (${targetVar}=${evtVal})"
             logFlow(doc, "triggers", cancelMsg)
             recordTrace("trigger", cancelMsg)
         }
@@ -1395,7 +1588,7 @@ String executeSetVariableAction(Map doc, Map cfg, Boolean dryRun = false) {
         Long dId = (cfg.sourceDeviceId != null && cfg.sourceDeviceId.toString().trim().isLong()) ? cfg.sourceDeviceId.toString().trim().toLong() : null
         String attr = (cfg.sourceAttribute ?: "switch").toString()
         def dev = resolveDevice(dId)
-        nextVal = coerceVarValue(dev?.currentValue(attr), targetType)
+        nextVal = coerceVarValue(readEffectiveDeviceAttr(dev, attr), targetType)
     } else {
         Object rawV = cfg.value
         if (normType == "string" && rawV != null) {
@@ -1465,7 +1658,7 @@ Set<String> collectReferencedHubVars(Map doc) {
         if ((kind == "trigger" && type == "timeOfDay") || (kind == "wait" && type == "waitUntilTime")) {
             if (cfg.timeVariable) vars.add(cfg.timeVariable.toString().trim())
         }
-        if (kind == "trigger" && type == "variable") {
+        if ((kind == "trigger" && type == "variable") || (kind == "wait" && type == "waitForEvent" && cfg.eventType?.toString() == "variable")) {
             if (cfg.varName) vars.add(cfg.varName.toString().trim())
             if (cfg.compareSource == "variable") addIfGlobal(cfg.compareScope, cfg.compareVarName)
         }
@@ -1493,7 +1686,17 @@ Set<String> collectReferencedHubVars(Map doc) {
         String kind = (n.kind ?: "").toString()
         String type = (n.type ?: "").toString()
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
-        inspectCfg(kind, type, cfg)
+        if (kind == "trigger") {
+            expandTriggerSpecs((Map) n).each { Map sp ->
+                inspectCfg("trigger", (sp.type ?: "").toString(), (sp.config instanceof Map) ? (Map) sp.config : [:])
+            }
+        } else if (kind == "action") {
+            expandActionSpecs((Map) n).each { Map sp ->
+                inspectCfg("action", (sp.type ?: "").toString(), (sp.config instanceof Map) ? (Map) sp.config : [:])
+            }
+        } else {
+            inspectCfg(kind, type, cfg)
+        }
         walkConditionGroupItems(cfg, inspectCond)
         if (cfg.branches instanceof List) {
             ((List) cfg.branches).each { b ->
@@ -1537,10 +1740,22 @@ Set<String> collectSubscribedHubVars(Map doc) {
         String kind = (n.kind ?: "").toString()
         String type = (n.type ?: "").toString()
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
-        if ((kind == "trigger" && type == "timeOfDay") || (kind == "wait" && type == "waitUntilTime")) {
+        if (kind == "trigger") {
+            expandTriggerSpecs((Map) n).each { Map sp ->
+                String spType = (sp.type ?: "").toString()
+                Map spCfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+                if (spType == "timeOfDay" && spCfg.timeVariable) {
+                    vars.add(spCfg.timeVariable.toString().trim())
+                } else if (spType == "variable") {
+                    if (spCfg.varName) vars.add(spCfg.varName.toString().trim())
+                    if (spCfg.compareSource == "variable" && (spCfg.compareScope ?: "local").toString().equalsIgnoreCase("global") && spCfg.compareVarName) {
+                        vars.add(spCfg.compareVarName.toString().trim())
+                    }
+                }
+            }
+        } else if (kind == "wait" && type == "waitUntilTime") {
             if (cfg.timeVariable) vars.add(cfg.timeVariable.toString().trim())
-        }
-        if (kind == "trigger" && type == "variable") {
+        } else if (kind == "wait" && type == "waitForEvent" && cfg.eventType?.toString() == "variable") {
             if (cfg.varName) vars.add(cfg.varName.toString().trim())
             if (cfg.compareSource == "variable" && (cfg.compareScope ?: "local").toString().equalsIgnoreCase("global") && cfg.compareVarName) {
                 vars.add(cfg.compareVarName.toString().trim())
@@ -1558,13 +1773,23 @@ void renameVariable(String oldName, String newName) {
     if (!oldName || !newName || oldName == newName) return
     String raw = (state.flowJson ?: "").toString()
     if (!raw) return
+    String oldJsonStr = groovy.json.JsonOutput.toJson(oldName)
+    String newJsonStr = groovy.json.JsonOutput.toJson(newName)
+    String oldJsonInner = oldJsonStr.substring(1, oldJsonStr.length() - 1)
+    String newJsonInner = newJsonStr.substring(1, newJsonStr.length() - 1)
     String updatedRaw = raw
-        .replace("\"varName\":\"${oldName}\"", "\"varName\":\"${newName}\"")
-        .replace("\"compareVarName\":\"${oldName}\"", "\"compareVarName\":\"${newName}\"")
-        .replace("\"sourceVarName\":\"${oldName}\"", "\"sourceVarName\":\"${newName}\"")
-        .replace("\"global:${oldName}\"", "\"global:${newName}\"")
-        .replace("%global.${oldName}%", "%global.${newName}%")
-        .replace("%${oldName}%", "%${newName}%")
+        .replace("\"varName\":${oldJsonStr}", "\"varName\":${newJsonStr}")
+        .replace("\"compareVarName\":${oldJsonStr}", "\"compareVarName\":${newJsonStr}")
+        .replace("\"sourceVarName\":${oldJsonStr}", "\"sourceVarName\":${newJsonStr}")
+        .replace("\"global:${oldJsonInner}\"", "\"global:${newJsonInner}\"")
+        .replace("%global.${oldJsonInner}%", "%global.${newJsonInner}%")
+        .replace("%${oldJsonInner}%", "%${newJsonInner}%")
+        .replace("\"varName\":\"${oldName}\"", "\"varName\":${newJsonStr}")
+        .replace("\"compareVarName\":\"${oldName}\"", "\"compareVarName\":${newJsonStr}")
+        .replace("\"sourceVarName\":\"${oldName}\"", "\"sourceVarName\":${newJsonStr}")
+        .replace("\"global:${oldName}\"", "\"global:${newJsonInner}\"")
+        .replace("%global.${oldName}%", "%global.${newJsonInner}%")
+        .replace("%${oldName}%", "%${newJsonInner}%")
     if (updatedRaw != raw) {
         long nowTs = now()
         state.flowJson = updatedRaw
@@ -1573,5 +1798,315 @@ void renameVariable(String oldName, String newName) {
         evictParsedDocCache()
         recordTrace("config", "Updated Global Variable reference '${oldName}' -> '${newName}'")
         initializeFlowRuntime()
+        parent?.notifyChildFlowActivity(app?.id as Long)
     }
+}
+
+List<Map> applyVirtualActionMutations(Map doc, Map node, Map sandbox) {
+    List<Map> mutations = []
+    if (sandbox == null || node == null) return mutations
+    expandActionSpecs(node).each { Map sp ->
+        mutations.addAll(applySingleVirtualActionSpecMutations(doc, sp, sandbox))
+    }
+    return mutations
+}
+
+List<Map> applySingleVirtualActionSpecMutations(Map doc, Map spec, Map sandbox) {
+    List<Map> mutations = []
+    if (sandbox == null || spec == null) return mutations
+    String aType = (spec.type ?: "").toString()
+    Map cfg = (spec.config instanceof Map) ? (Map) spec.config : [:]
+    List<Long> devIds = extractDeviceIds(cfg)
+    List devs = devIds.collect { resolveDevice(it) }.findAll { it != null }
+    if (!(sandbox.devices instanceof Map)) sandbox.devices = new LinkedHashMap()
+    if (!(sandbox.localVars instanceof Map)) sandbox.localVars = new LinkedHashMap()
+    if (!(sandbox.globalVars instanceof Map)) sandbox.globalVars = new LinkedHashMap()
+    if (!(sandbox.captures instanceof Map)) sandbox.captures = new LinkedHashMap()
+    Map devBag = (Map) sandbox.devices
+
+    Closure setDevAttr = { def d, String attr, Object newVal ->
+        if (d?.id == null || !attr) return
+        String dKey = d.id.toString()
+        String dName = (d.displayName ?: d.label ?: d.name ?: "Device #${dKey}").toString()
+        Object oldVal = readEffectiveDeviceAttr(d, attr)
+        if (!(devBag[dKey] instanceof Map)) devBag[dKey] = new LinkedHashMap()
+        ((Map) devBag[dKey])[attr] = newVal
+        if ("${oldVal}" != "${newVal}") {
+            mutations << [kind: "device", deviceId: dKey, deviceName: dName, attribute: attr, from: oldVal, to: newVal, summary: "${dName}.${attr}: ${oldVal} -> ${newVal}"]
+        }
+    }
+
+    switch (aType) {
+        case "turnOn":
+            devs.each { d -> setDevAttr(d, "switch", "on") }
+            break
+        case "turnOff":
+            devs.each { d -> setDevAttr(d, "switch", "off") }
+            break
+        case "toggle":
+            Integer tLvl = ((cfg.levelVar != null && cfg.levelVar.toString().trim() != "") || (cfg.level != null && cfg.level.toString().trim() != ""))
+                ? resolveIntWithVar(doc, cfg.level, cfg.levelVar, 0, 100, 100) : null
+            Integer tCt = ((cfg.ctVar != null && cfg.ctVar.toString().trim() != "") || (cfg.colorTemperature != null && cfg.colorTemperature.toString().trim() != ""))
+                ? resolveIntWithVar(doc, cfg.colorTemperature, cfg.ctVar, 1500, 9000, 2700) : null
+            devs.each { d ->
+                String curSw = readEffectiveDeviceAttr(d, "switch")?.toString()
+                if (curSw == "on") {
+                    setDevAttr(d, "switch", "off")
+                } else {
+                    setDevAttr(d, "switch", "on")
+                    if (tLvl != null) setDevAttr(d, "level", tLvl)
+                    if (tCt != null) setDevAttr(d, "colorTemperature", tCt)
+                }
+            }
+            break
+        case "setLevel":
+            int lvl = resolveIntWithVar(doc, cfg.level, cfg.levelVar, 0, 100, 100)
+            devs.each { d ->
+                setDevAttr(d, "level", lvl)
+                setDevAttr(d, "switch", (lvl > 0 ? "on" : "off"))
+            }
+            break
+        case "adjustLevel":
+            int delta = (int) Math.round(resolveNumericWithVar(doc, cfg.delta, cfg.deltaVar, 10d))
+            boolean wrapLvl = (cfg.wrap == true)
+            devs.each { d ->
+                int curLvl = clampInt(readEffectiveDeviceAttr(d, "level"), 0, 100, (readEffectiveDeviceAttr(d, "switch")?.toString() == "on" ? 100 : 0))
+                int nextLvl = curLvl + delta
+                if (wrapLvl) {
+                    if (nextLvl > 100) nextLvl = nextLvl - 100
+                    else if (nextLvl < 0) nextLvl = 100 + nextLvl
+                }
+                nextLvl = Math.min(Math.max(nextLvl, 0), 100)
+                setDevAttr(d, "level", nextLvl)
+                setDevAttr(d, "switch", (nextLvl > 0 ? "on" : "off"))
+            }
+            break
+        case "setColor":
+            String cMode = (cfg.mode ?: "custom").toString().toLowerCase()
+            int l = resolveIntWithVar(doc, cfg.level, cfg.levelVar, 0, 100, 100)
+            int h = clampInt(cfg.hue, 0, 100, 11)
+            int s = clampInt(cfg.saturation, 0, 100, 100)
+            devs.each { d ->
+                if (cMode == "toggle") {
+                    boolean isOn = (readEffectiveDeviceAttr(d, "switch")?.toString() == "on")
+                    Double curH = parseDoubleSafe(readEffectiveDeviceAttr(d, "hue"))
+                    if (isOn && curH != null && Math.abs(curH - h) <= 3.0d) {
+                        setDevAttr(d, "switch", "off")
+                        return
+                    }
+                }
+                setDevAttr(d, "switch", (l > 0 ? "on" : "off"))
+                setDevAttr(d, "level", l)
+                setDevAttr(d, "hue", h)
+                setDevAttr(d, "saturation", s)
+            }
+            break
+        case "setColorTemperature":
+            int ct = resolveIntWithVar(doc, cfg.colorTemperature, cfg.ctVar, 1500, 9000, 2700)
+            Integer lvl = ((cfg.levelVar != null && cfg.levelVar.toString().trim() != "") || (cfg.level != null && cfg.level.toString().trim() != ""))
+                ? resolveIntWithVar(doc, cfg.level, cfg.levelVar, 0, 100, 100) : null
+            devs.each { d ->
+                setDevAttr(d, "switch", (lvl != null && lvl <= 0) ? "off" : "on")
+                setDevAttr(d, "colorTemperature", ct)
+                if (lvl != null) setDevAttr(d, "level", lvl)
+            }
+            break
+        case "lock":
+            devs.each { d -> setDevAttr(d, "lock", "locked") }
+            break
+        case "unlock":
+            devs.each { d -> setDevAttr(d, "lock", "unlocked") }
+            break
+        case "openShade":
+            devs.each { d -> setDevAttr(d, "windowShade", "open"); setDevAttr(d, "position", 100) }
+            break
+        case "closeShade":
+            devs.each { d -> setDevAttr(d, "windowShade", "closed"); setDevAttr(d, "position", 0) }
+            break
+        case "setShadePosition":
+            int pos = resolveIntWithVar(doc, cfg.position, cfg.positionVar, 0, 100, 50)
+            String shSt = (pos <= 0) ? "closed" : ((pos >= 100) ? "open" : "partially open")
+            devs.each { d -> setDevAttr(d, "position", pos); setDevAttr(d, "windowShade", shSt) }
+            break
+        case "controlGarageDoor":
+            String gSt = ((cfg.command ?: "open").toString().toLowerCase() == "close") ? "closed" : "open"
+            devs.each { d -> setDevAttr(d, "door", gSt); setDevAttr(d, "contact", gSt) }
+            break
+        case "controlValve":
+            String vSt = ((cfg.command ?: "open").toString().toLowerCase() == "close") ? "closed" : "open"
+            devs.each { d -> setDevAttr(d, "valve", vSt) }
+            break
+        case "controlSiren":
+            String sCmd = (cfg.command ?: "both").toString().toLowerCase()
+            devs.each { d -> setDevAttr(d, "alarm", sCmd) }
+            break
+        case "setFanSpeed":
+            String spd = (cfg.speed ?: "auto").toString()
+            devs.each { d ->
+                setDevAttr(d, "speed", spd)
+                setDevAttr(d, "switch", (spd == "off" ? "off" : "on"))
+            }
+            break
+        case "controlThermostat":
+            Double hSp = ((cfg.heatingSetpointVar != null && cfg.heatingSetpointVar.toString().trim() != "") || (cfg.heatingSetpoint != null && cfg.heatingSetpoint.toString().trim() != ""))
+                ? resolveNumericWithVar(doc, cfg.heatingSetpoint, cfg.heatingSetpointVar, null) : null
+            Double cSp = ((cfg.coolingSetpointVar != null && cfg.coolingSetpointVar.toString().trim() != "") || (cfg.coolingSetpoint != null && cfg.coolingSetpoint.toString().trim() != ""))
+                ? resolveNumericWithVar(doc, cfg.coolingSetpoint, cfg.coolingSetpointVar, null) : null
+            Double ecoOff = parseDoubleSafe(cfg.ecoOffset)
+            devs.each { d ->
+                if (cfg.thermostatMode) setDevAttr(d, "thermostatMode", cfg.thermostatMode.toString())
+                if (cfg.fanMode) setDevAttr(d, "thermostatFanMode", cfg.fanMode.toString())
+                if (hSp != null) setDevAttr(d, "heatingSetpoint", hSp)
+                else if (ecoOff != null && ecoOff != 0d) {
+                    Double curH = parseDoubleSafe(readEffectiveDeviceAttr(d, "heatingSetpoint"))
+                    if (curH != null) setDevAttr(d, "heatingSetpoint", curH - ecoOff)
+                }
+                if (cSp != null) setDevAttr(d, "coolingSetpoint", cSp)
+                else if (ecoOff != null && ecoOff != 0d) {
+                    Double curC = parseDoubleSafe(readEffectiveDeviceAttr(d, "coolingSetpoint"))
+                    if (curC != null) setDevAttr(d, "coolingSetpoint", curC + ecoOff)
+                }
+            }
+            break
+        case "controlPlayer":
+            String pCmd = (cfg.command ?: "play").toString()
+            Integer pVol = (cfg.volume != null && cfg.volume.toString().trim() != "") ? clampInt(cfg.volume, 0, 100, 50) : null
+            devs.each { d ->
+                if (pVol != null) setDevAttr(d, "volume", pVol)
+                if (pCmd == "mute") setDevAttr(d, "mute", "muted")
+                else if (pCmd == "unmute") setDevAttr(d, "mute", "unmuted")
+                else if (pCmd == "play" || pCmd == "playTrack") setDevAttr(d, "status", "playing")
+                else if (pCmd == "pause") setDevAttr(d, "status", "paused")
+                else if (pCmd == "stop") setDevAttr(d, "status", "stopped")
+            }
+            break
+        case "captureDevices":
+            String slot = (cfg.slot ?: "default").toString()
+            Map capSlot = new LinkedHashMap()
+            devs.each { d ->
+                if (d?.id != null) {
+                    capSlot[d.id.toString()] = [
+                        switch          : readEffectiveDeviceAttr(d, "switch"),
+                        level           : readEffectiveDeviceAttr(d, "level"),
+                        hue             : readEffectiveDeviceAttr(d, "hue"),
+                        saturation      : readEffectiveDeviceAttr(d, "saturation"),
+                        colorTemperature: readEffectiveDeviceAttr(d, "colorTemperature")
+                    ]
+                }
+            }
+            ((Map) sandbox.captures)[slot] = capSlot
+            mutations << [kind: "capture", slot: slot, summary: "Captured virtual state to slot '${slot}'"]
+            break
+        case "restoreDevices":
+            String slot = (cfg.slot ?: "default").toString()
+            Map capSlot = (((Map) sandbox.captures)[slot] instanceof Map) ? (Map) ((Map) sandbox.captures)[slot] : null
+            if (capSlot != null) {
+                devs.each { d ->
+                    Map st = (d?.id != null && capSlot[d.id.toString()] instanceof Map) ? (Map) capSlot[d.id.toString()] : null
+                    if (st != null) {
+                        st.each { def k, def v -> if (v != null) setDevAttr(d, k.toString(), v) }
+                    }
+                }
+            }
+            break
+        case "setMode":
+            Long mId = (cfg.modeId != null && cfg.modeId.toString().isLong()) ? cfg.modeId.toString().toLong() : null
+            String mName = (cfg.modeName ?: "").toString().trim()
+            if (!mName && mId != null) {
+                def mObj = (location?.modes ?: []).find { (it?.id as Long) == mId }
+                if (mObj != null) mName = mObj.name.toString()
+            }
+            boolean unlessAway = (cfg.unlessAway == true)
+            boolean exitAway = (cfg.exitAway == true)
+            String curMode = simLocationMode()
+            if (exitAway && curMode.equalsIgnoreCase("Away")) {
+                def fb = (location?.modes ?: []).find { !it.name.toString().equalsIgnoreCase("Away") }
+                if (fb != null) {
+                    String nextM = fb.name.toString()
+                    sandbox.mode = nextM
+                    mutations << [kind: "mode", from: curMode, to: nextM, summary: "Location Mode: ${curMode} -> ${nextM}"]
+                }
+            } else if (mName && !(unlessAway && curMode.equalsIgnoreCase("Away")) && !curMode.equalsIgnoreCase(mName)) {
+                sandbox.mode = mName
+                mutations << [kind: "mode", from: curMode, to: mName, summary: "Location Mode: ${curMode} -> ${mName}"]
+            }
+            break
+        case "setHsm":
+            String hsmOp = (cfg.operation ?: "disarm").toString()
+            Map hsmMap = [armAway: "armedAway", armHome: "armedHome", armNight: "armedNight", disarm: "disarmed", disarmAll: "allDisarmed"]
+            String nextHsm = (hsmMap[hsmOp] ?: hsmOp).toString()
+            String oldHsm = simHsmStatus()
+            if (oldHsm != nextHsm) {
+                sandbox.hsmStatus = nextHsm
+                mutations << [kind: "hsm", from: oldHsm, to: nextHsm, summary: "HSM Status: ${oldHsm} -> ${nextHsm}"]
+            }
+            break
+        case "setVariable":
+            String scope = ((cfg.scope ?: "local").toString().equalsIgnoreCase("global")) ? "global" : "local"
+            String varName = (cfg.varName ?: "").toString().trim()
+            String op = (cfg.operation ?: "set").toString()
+            if (varName) {
+                Map snap = resolveVariableSnapshot(doc, scope, varName)
+                String targetType = snap.exists ? (snap.rawType as String) : "string"
+                String normType = snap.exists ? (snap.type as String) : "string"
+                String cName = (snap.name ?: varName).toString()
+                Object curVal = snap.value
+                Object nextVal = null
+                if (op == "toggle") {
+                    nextVal = !(coerceVarValue(curVal, "boolean") == true)
+                } else if (op == "add" || op == "subtract") {
+                    double curD = parseDoubleSafe(curVal) ?: 0d
+                    double delta = resolveNumericWithVar(doc, cfg.value, cfg.valueVar, 1d)
+                    nextVal = coerceVarValue((op == "subtract") ? (curD - delta) : (curD + delta), targetType)
+                } else if (op == "fromVariable") {
+                    String sSc = ((cfg.sourceScope ?: "local").toString().equalsIgnoreCase("global")) ? "global" : "local"
+                    String sNm = (cfg.sourceVarName ?: "").toString().trim()
+                    nextVal = coerceVarValue(resolveVariableSnapshot(doc, sSc, sNm).value, targetType)
+                } else if (op == "fromDevice") {
+                    Long dId = (cfg.sourceDeviceId != null && cfg.sourceDeviceId.toString().trim().isLong()) ? cfg.sourceDeviceId.toString().trim().toLong() : null
+                    String attr = (cfg.sourceAttribute ?: "switch").toString()
+                    nextVal = coerceVarValue(readEffectiveDeviceAttr(resolveDevice(dId), attr), targetType)
+                } else {
+                    Object rawV = cfg.value
+                    if (normType == "string" && rawV != null) rawV = interpolateMessage(doc, rawV.toString())
+                    else if (normType == "number" && cfg.valueVar != null && cfg.valueVar.toString().trim() != "") rawV = resolveNumericWithVar(doc, cfg.value, cfg.valueVar, 0d)
+                    nextVal = coerceVarValue(rawV, targetType)
+                }
+                if (scope == "local") ((Map) sandbox.localVars)[cName] = nextVal
+                else ((Map) sandbox.globalVars)[cName] = nextVal
+                if ("${curVal}" != "${nextVal}") {
+                    mutations << [kind: "variable", scope: scope, name: cName, from: curVal, to: nextVal, summary: "${scope == 'global' ? 'Global' : 'Local'} %${cName}%: ${curVal} -> ${nextVal}"]
+                }
+            }
+            break
+        case "setModeLighting":
+            Map presets = (cfg.presets instanceof Map) ? (Map) cfg.presets : [:]
+            String curModeName = simLocationMode()
+            Long curModeId = simLocationModeId(curModeName)
+            Map pEntry = null
+            if (curModeId != null && presets.containsKey(curModeId.toString()) && presets[curModeId.toString()] instanceof Map) {
+                pEntry = (Map) presets[curModeId.toString()]
+            } else if (curModeName && presets.containsKey(curModeName) && presets[curModeName] instanceof Map) {
+                pEntry = (Map) presets[curModeName]
+            } else {
+                def ciKey = presets.keySet().find { it != null && it.toString().equalsIgnoreCase(curModeName ?: "") }
+                if (ciKey != null && presets[ciKey] instanceof Map) pEntry = (Map) presets[ciKey]
+                else if (presets.default instanceof Map) pEntry = (Map) presets.default
+            }
+            String mAct = (pEntry?.action ?: "skip").toString().trim().toLowerCase()
+            if (mAct == "off") {
+                devs.each { d -> setDevAttr(d, "switch", "off") }
+            } else if (mAct == "on") {
+                int mLvl = clampInt(pEntry?.level, 0, 100, 100)
+                Integer mCt = (pEntry?.colorTemperature != null && pEntry.colorTemperature.toString().trim() != "")
+                    ? clampInt(pEntry.colorTemperature, 1500, 9000, 2700) : null
+                devs.each { d ->
+                    setDevAttr(d, "switch", (mLvl > 0 ? "on" : "off"))
+                    if (mLvl > 0) setDevAttr(d, "level", mLvl)
+                    if (mLvl > 0 && mCt != null) setDevAttr(d, "colorTemperature", mCt)
+                }
+            }
+            break
+    }
+    return mutations
 }

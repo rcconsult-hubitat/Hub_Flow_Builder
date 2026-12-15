@@ -3,7 +3,7 @@ library(
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
     category: "Automations",
-    description: "Visual Flow Canvas Inspector, Diff Viewer, and Live Status Poller for Hub Flow Builder."
+    description: "Visual Flow Canvas Node Inspector, Variables Manager, JSON Editor, and Live Status Poller for Hub Flow Builder."
 )
 String getCanvasJsPart3() {
     return '''
@@ -40,11 +40,11 @@ String getCanvasJsPart3() {
     var delBtn = document.getElementById('insDeleteNodeBtn');
     var isReq = (nodeId === '__req__');
     if (disBtn) {
-      disBtn.disabled = isReq || !nodeObj;
       var curDis = Boolean(nodeObj && nodeObj.disabled);
       if (disIco) disIco.className = 'fa-regular ' + (curDis ? 'fa-circle-check' : 'fa-ban');
       if (disLbl) disLbl.textContent = curDis ? 'Enable' : 'Disable';
-      disBtn.title = isReq ? 'Use Enable Required Expression Gate checkbox above' : (curDis ? 'Enable this step' : 'Disable this step (keep on canvas without running)');
+      var disTip = isReq ? 'Use Enable Required Expression Gate switch above' : (curDis ? 'Enable this step' : 'Disable this step (keep on canvas without running)');
+      syncCanvasDisabledTipBtn(disBtn, isReq || !nodeObj, disTip);
       disBtn.onclick = (isReq || !nodeObj) ? null : function() {
         nodeObj.disabled = !nodeObj.disabled;
         setDirty(true);
@@ -84,14 +84,17 @@ String getCanvasJsPart3() {
       };
     }
     if (delBtn) {
-      delBtn.disabled = isReq;
-      delBtn.title = isReq ? 'Required Expression Gate is built into every Flow' : 'Delete step';
+      syncCanvasDisabledTipBtn(delBtn, isReq, isReq ? 'Required Expression Gate is built into every Flow' : 'Delete step');
       delBtn.onclick = isReq ? null : function() { deleteNodeById(nodeId); };
     }
     syncStepActionsPadding();
   }
 
   function openInspector(nodeId) {
+    var simDrw = document.getElementById('simulatorDrawer');
+    if (simDrw && simDrw.style.display !== 'none' && typeof pauseInteractiveSimulatorUi === 'function') {
+      pauseInteractiveSimulatorUi();
+    }
     var drawer = document.getElementById('inspectorDrawer');
     var titleEl = document.getElementById('inspectorTitle');
     var bodyEl = document.getElementById('inspectorBody');
@@ -105,12 +108,27 @@ String getCanvasJsPart3() {
       req.conditions = req.conditions || [];
       var curLogs = Array.isArray(state.doc.logging) ? state.doc.logging : ['triggers', 'actions'];
       var hasLog = function(cat) { return curLogs.some(function(x) { return String(x).toLowerCase() === cat; }); };
+      var curRbPol = state.doc.rebootPolicy || 'default';
+      var globPolMap = {
+        resetWaits: 'Clear in-flight waits & repeats',
+        resetAll: 'Clear waits, repeats & reset local variables',
+        resume: 'Resume saved waits, repeats & variables'
+      };
+      var globDesc = globPolMap[state.globalRebootPolicy || 'resume'] || 'Resume saved waits, repeats & variables';
       bodyEl.innerHTML =
         '<div class="hfb-field"><label>Re-Trigger Concurrency Mode</label>' +
           '<select id="insRetrig" class="hfb-input">' +
             '<option value="ignore"' + (state.doc.retriggerMode === 'ignore' ? ' selected' : '') + '>Ignore Re-Triggers While Waiting</option>' +
             '<option value="parallel"' + (state.doc.retriggerMode === 'parallel' ? ' selected' : '') + '>Parallel Execution</option>' +
             '<option value="restart"' + (state.doc.retriggerMode !== 'ignore' && state.doc.retriggerMode !== 'parallel' ? ' selected' : '') + '>Restart (Cancel pending waits &amp; restart)</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="hfb-field"><label>On Hub Restart / Reboot</label>' +
+          '<select id="insRebootPol" class="hfb-input">' +
+            '<option value="resetWaits"' + (curRbPol === 'resetWaits' ? ' selected' : '') + '>Clear in-flight waits &amp; repeats</option>' +
+            '<option value="resetAll"' + (curRbPol === 'resetAll' ? ' selected' : '') + '>Clear waits, repeats &amp; reset local variables</option>' +
+            '<option value="resume"' + (curRbPol === 'resume' ? ' selected' : '') + '>Resume saved waits, repeats &amp; variables</option>' +
+            '<option value="default"' + (curRbPol === 'default' ? ' selected' : '') + '>Use global default (' + esc(globDesc) + ')</option>' +
           '</select>' +
         '</div>' +
         '<div class="hfb-field"><label>Flow Logging (Hubitat Live Logs)</label>' +
@@ -131,6 +149,7 @@ String getCanvasJsPart3() {
         '<div class="hfb-field hfb-field-grow"><label>Required Expression Conditions</label><div id="insReqConds">' + renderConditionGroupEditorHtml(req, 'req') + '</div></div>';
 
       document.getElementById('insRetrig').onchange = function(e) { state.doc.retriggerMode = e.target.value; setDirty(true); renderCanvas(); };
+      document.getElementById('insRebootPol').onchange = function(e) { state.doc.rebootPolicy = e.target.value; setDirty(true); renderCanvas(); };
       document.getElementById('insFlowLoggingBox').onchange = function() {
         var selLogs = [];
         document.getElementById('insFlowLoggingBox').querySelectorAll('input[type="checkbox"]:checked').forEach(function(cb) { selLogs.push(cb.value); });
@@ -143,25 +162,66 @@ String getCanvasJsPart3() {
       document.getElementById('insReqCancel').onchange = function(e) { req.cancelPendingOnFalse = e.target.checked; setDirty(true); renderCanvas(); };
       bindConditionGroupEditorEvents(document.getElementById('insReqConds'), req, function() { openInspector('__req__'); });
       initCanvasPrimeDropdowns(bodyEl);
+      initCanvasPrimeSwitches(bodyEl);
       syncStepActionsFooter('__req__', null);
       return;
     }
-
+''' + "\n" + '''
     var node = (state.doc.nodes || []).find(function(n) { return n.id === nodeId; });
     if (!node) { drawer.style.display = 'none'; return; }
+    if (state.inspectorLastNodeId !== nodeId) {
+      state.inspectorLastNodeId = nodeId;
+      state.activeTriggerSubIdx = 0;
+      state.activeActionSubIdx = 0;
+    }
     node.config = node.config || {};
-    var cfg = node.config;
+    var activeTrigSpec = node;
+    var addTrigsList = [];
+    var curTrigSubIdx = 0;
+    if (node.kind === 'trigger') {
+      addTrigsList = Array.isArray(node.config.additionalTriggers) ? node.config.additionalTriggers : [];
+      curTrigSubIdx = Math.min(Math.max(Number(state.activeTriggerSubIdx || 0), 0), addTrigsList.length);
+      state.activeTriggerSubIdx = curTrigSubIdx;
+      if (curTrigSubIdx > 0 && addTrigsList[curTrigSubIdx - 1]) {
+        activeTrigSpec = addTrigsList[curTrigSubIdx - 1];
+        activeTrigSpec.config = activeTrigSpec.config || {};
+      }
+    }
+    var activeActSpec = node;
+    var addActsList = [];
+    var curActSubIdx = 0;
+    if (node.kind === 'action' && node.type !== 'repeatAction') {
+      addActsList = Array.isArray(node.config.additionalActions) ? node.config.additionalActions : [];
+      curActSubIdx = Math.min(Math.max(Number(state.activeActionSubIdx || 0), 0), addActsList.length);
+      state.activeActionSubIdx = curActSubIdx;
+      if (curActSubIdx > 0 && addActsList[curActSubIdx - 1]) {
+        activeActSpec = addActsList[curActSubIdx - 1];
+        activeActSpec.config = activeActSpec.config || {};
+      }
+    }
+    var cfg = (node.kind === 'action' && node.type !== 'repeatAction') ? activeActSpec.config : activeTrigSpec.config;
     titleEl.innerHTML = '<i class="' + kindIconClass(node.kind) + '"></i> <span>Edit ' + esc(kindLabel(node.kind)) + '</span>';
 
     var specificHtml = '';
     if (node.kind === 'trigger') {
+      var curTrigType = activeTrigSpec.type || 'switch';
       var trigTypes = sortByAlphaLabel(Object.keys(TRIGGER_TYPE_LABELS), triggerTypeLabel);
       var sortedHsmStTrig = sortByAlphaLabel(HSM_STATUS_OPTIONS, stateValueLabel);
       var sortedHsmAlTrig = sortByAlphaLabel(HSM_ALERT_OPTIONS, stateValueLabel);
-      specificHtml += '<div class="hfb-field"><label>Trigger Type</label><select id="insType" class="hfb-input">' +
-        trigTypes.map(function(t) { return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + esc(triggerTypeLabel(t)) + '</option>'; }).join('') +
+      var orTabsHtml = '<button type="button" class="hfb-or-trig-tab' + (curTrigSubIdx === 0 ? ' is-active' : '') + '" data-trig-sub-idx="0">1: ' + esc(triggerTypeLabel(node.type || 'switch')) + '</button>';
+      addTrigsList.forEach(function(sub, sIdx) {
+        var subT = (sub && sub.type) ? sub.type : 'switch';
+        orTabsHtml += '<button type="button" class="hfb-or-trig-tab' + (curTrigSubIdx === (sIdx + 1) ? ' is-active' : '') + '" data-trig-sub-idx="' + (sIdx + 1) + '">OR ' + (sIdx + 2) + ': ' + esc(triggerTypeLabel(subT)) + '</button>';
+      });
+      orTabsHtml += '<button type="button" id="insAddOrTrigBtn" class="hfb-or-trig-add" title="Add another OR trigger event to this Trigger card"><i class="fa-regular fa-plus"></i> <span>Add OR Event</span></button>';
+      var remOrBtnHtml = addTrigsList.length > 0
+        ? '<button type="button" id="insRemOrTrigBtn" class="hfb-btn hfb-btn-sm" style="margin-left:auto;color:var(--hfb-err);" title="Remove selected trigger event"><i class="fa-regular fa-trash-can"></i> <span>Remove Event</span></button>'
+        : '';
+      specificHtml += '<div class="hfb-field"><label style="width:100%;display:flex;align-items:center;justify-content:space-between;"><span>Trigger Events (OR)</span>' + remOrBtnHtml + '</label><div class="hfb-or-trig-bar">' + orTabsHtml + '</div></div>';
+      specificHtml += '<div class="hfb-field"><label>Trigger Type' + (addTrigsList.length > 0 ? (' (Event #' + (curTrigSubIdx + 1) + ')') : '') + '</label><select id="insType" class="hfb-input">' +
+        trigTypes.map(function(t) { return '<option value="' + t + '"' + (curTrigType === t ? ' selected' : '') + '>' + esc(triggerTypeLabel(t)) + '</option>'; }).join('') +
       '</select></div>';
-      if (node.type === 'timeOfDay') {
+      if (curTrigType === 'timeOfDay') {
         var tSrc = (cfg.timeSource === 'variable' || cfg.timeVariable) ? 'variable' : 'clock';
         var dtVars = getSortedHubVars();
         specificHtml += '<div class="hfb-field"><label>Time Source</label><select id="insTimeSrc" class="hfb-input">' +
@@ -174,9 +234,9 @@ String getCanvasJsPart3() {
             dtVars.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.timeVariable === v.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.rawType + ')') + '</option>'; }).join('') +
           '</select></div>';
         } else {
-          specificHtml += '<div class="hfb-field"><label>Time of Day (HH:mm)</label><input id="insTime" type="text" class="hfb-input" value="' + esc(cfg.time || '08:00') + '"></div>';
+          specificHtml += '<div class="hfb-field"><label>Time of Day</label><input id="insTime" type="time" class="hfb-input" value="' + esc(cfg.time || '08:00') + '"></div>';
         }
-      } else if (node.type === 'periodic') {
+      } else if (curTrigType === 'periodic') {
         var isCron = Boolean(cfg.cronExpression);
         specificHtml += '<div class="hfb-field"><label>Schedule Mode</label><select id="insPeriodicMode" class="hfb-input">' +
           '<option value="interval"' + (!isCron ? ' selected' : '') + '>Every N Interval</option>' +
@@ -185,19 +245,21 @@ String getCanvasJsPart3() {
         if (isCron) {
           specificHtml += '<div class="hfb-field"><label>Quartz Cron Expression</label><input id="insCronExpr" type="text" class="hfb-input" placeholder="0 */15 * * * ?" value="' + esc(cfg.cronExpression || '0 */15 * * * ?') + '"></div>';
         } else {
-          specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
             '<div class="hfb-field"><label>Every</label><input id="insEveryVal" type="number" min="1" class="hfb-input" value="' + (cfg.everyValue || 5) + '"></div>' +
             '<div class="hfb-field"><label>Unit</label><select id="insEveryUnit" class="hfb-input">' +
               [['days','Days'],['hours','Hours'],['minutes','Minutes'],['seconds','Seconds']].map(function(u) { return '<option value="' + u[0] + '"' + ((cfg.everyUnit || 'minutes') === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join('') +
             '</select></div>' +
           '</div>';
         }
-      } else if (node.type === 'sunriseSunset') {
-        specificHtml += '<div class="hfb-field"><label>Solar Anchor</label><select id="insAnchor" class="hfb-input"><option value="sunrise"' + (cfg.anchor === 'sunrise' ? ' selected' : '') + '>Sunrise</option><option value="sunset"' + (cfg.anchor !== 'sunrise' ? ' selected' : '') + '>Sunset</option></select></div>' +
-          '<div class="hfb-field"><label>Offset Minutes (- before / + after)</label><input id="insOffset" type="number" class="hfb-input" value="' + (cfg.offsetMinutes || 0) + '"></div>';
-      } else if (node.type === 'systemStart') {
-        specificHtml += '<div class="hfb-field"><div style="font-size:12.5px;color:var(--hfb-muted);">Fires automatically when the Hubitat hub restarts / boots up.</div></div>';
-      } else if (node.type === 'systemMode') {
+      } else if (curTrigType === 'sunriseSunset') {
+        var curSolAnchor = (cfg.anchor === 'sunrise') ? 'sunrise' : 'sunset';
+        var calcSolTrigHHmm = calcSolarPointHHmm(curSolAnchor, cfg.offsetMinutes || 0);
+        specificHtml += '<div class="hfb-field"><label>Solar Anchor</label><select id="insAnchor" class="hfb-input"><option value="sunrise"' + (curSolAnchor === 'sunrise' ? ' selected' : '') + '>' + esc(timeRefOptionLabel('sunrise')) + '</option><option value="sunset"' + (curSolAnchor !== 'sunrise' ? ' selected' : '') + '>' + esc(timeRefOptionLabel('sunset')) + '</option></select></div>' +
+          '<div class="hfb-field"><label>Offset Minutes (- before / + after)' + (calcSolTrigHHmm ? (' <span id="insSolarCalcHint" style="color:var(--hfb-accent);font-weight:700;">(' + esc(calcSolTrigHHmm) + ')</span>') : '') + '</label><input id="insOffset" type="number" class="hfb-input" value="' + (cfg.offsetMinutes || 0) + '"></div>';
+      } else if (curTrigType === 'systemStart') {
+        specificHtml += '<div class="hfb-field"><div style="font-size:0.875rem;color:var(--hfb-muted);">Fires automatically when the Hubitat hub restarts / boots up.</div></div>';
+      } else if (curTrigType === 'systemMode') {
         var tModes = (cfg.modeIds || []).map(String);
         specificHtml += '<div class="hfb-field hfb-field-grow"><label>Target System Modes</label><div class="hfb-dev-box" id="insTrigModes">' +
           sortedModes.map(function(m) {
@@ -205,21 +267,21 @@ String getCanvasJsPart3() {
             return '<label class="hfb-dev-row"><input type="checkbox" value="' + m.id + '"' + ck + '> <span>' + esc(m.name) + '</span></label>';
           }).join('') + '</div></div>' +
           '<div class="hfb-field"><label><input type="checkbox" id="insModeNegate"' + (cfg.negate ? ' checked' : '') + '> Trigger when mode becomes NOT in selected modes</label></div>';
-      } else if (node.type === 'hsmStatus') {
+      } else if (curTrigType === 'hsmStatus') {
         var tHsm = Array.isArray(cfg.statuses) ? cfg.statuses.map(String) : (cfg.status ? [String(cfg.status)] : []);
         specificHtml += '<div class="hfb-field"><label>Target HSM Statuses</label><div class="hfb-dev-box" id="insTrigHsmStatus">' +
           sortedHsmStTrig.map(function(st) {
             var ck = tHsm.indexOf(st) !== -1 ? ' checked' : '';
             return '<label class="hfb-dev-row"><input type="checkbox" value="' + esc(st) + '"' + ck + '> <span>' + esc(stateValueLabel(st)) + '</span></label>';
           }).join('') + '</div></div>';
-      } else if (node.type === 'hsmAlert') {
+      } else if (curTrigType === 'hsmAlert') {
         var tAlerts = Array.isArray(cfg.alerts) ? cfg.alerts.map(String) : (cfg.alert ? [String(cfg.alert)] : ['any']);
         specificHtml += '<div class="hfb-field"><label>Target HSM Alerts</label><div class="hfb-dev-box" id="insTrigHsmAlert">' +
           sortedHsmAlTrig.map(function(al) {
             var ck = tAlerts.indexOf(al) !== -1 ? ' checked' : '';
             return '<label class="hfb-dev-row"><input type="checkbox" value="' + esc(al) + '"' + ck + '> <span>' + esc(stateValueLabel(al)) + '</span></label>';
           }).join('') + '</div></div>';
-      } else if (node.type === 'variable') {
+      } else if (curTrigType === 'variable') {
         var hVars = getSortedHubVars();
         var trigVarOps = [['changes', 'Changes (Any new value)']].concat(VAR_OP_SELECT_OPTIONS);
         var curTrigOp = cfg.operator || 'changes';
@@ -241,7 +303,7 @@ String getCanvasJsPart3() {
             '<option value="variable"' + (curCmpSrc === 'variable' ? ' selected' : '') + '>Another Variable</option>' +
           '</select></div>';
           if (curCmpSrc === 'variable') {
-            specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div class="hfb-field"><label>Scope</label><select id="insCmpScope" class="hfb-input">' +
+            specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div class="hfb-field"><label>Scope</label><select id="insCmpScope" class="hfb-input">' +
               '<option value="global"' + (curCmpSc === 'global' ? ' selected' : '') + '>Global Variable</option>' +
               '<option value="local"' + (curCmpSc !== 'global' ? ' selected' : '') + '>Local Variable</option>' +
             '</select></div><div class="hfb-field"><label>Variable</label><select id="insCmpVar" class="hfb-input">' +
@@ -249,23 +311,70 @@ String getCanvasJsPart3() {
               cmpVarsPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.compareVarName === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
             '</select></div></div>';
           } else if (curCmpSrc === 'device') {
-            specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div class="hfb-field"><label>Device</label><select id="insCmpDev" class="hfb-input">' +
+            var trigCmpAttrs = getDevicesUnionAttributes(cfg.compareDeviceId || (sortedAllDevs[0] && sortedAllDevs[0].id));
+            if (cfg.compareAttribute && trigCmpAttrs.indexOf(cfg.compareAttribute) === -1) trigCmpAttrs = sortByAlphaLabel(trigCmpAttrs.concat([cfg.compareAttribute]), function(x) { return x; });
+            specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div class="hfb-field"><label>Device</label><select id="insCmpDev" class="hfb-input">' +
               sortedAllDevs.map(function(d) { return '<option value="' + d.id + '"' + (Number(cfg.compareDeviceId) === Number(d.id) ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
             '</select></div><div class="hfb-field"><label>Attribute</label><select id="insCmpAttr" class="hfb-input">' +
-              COMMON_DEVICE_ATTRS.map(function(a) { return '<option value="' + a + '"' + ((cfg.compareAttribute || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
+              trigCmpAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + ((cfg.compareAttribute || trigCmpAttrs[0] || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
             '</select></div></div>';
+          } else if (getVarDataType('global', cfg.varName) === 'boolean') {
+            var curTrigBool = String(cfg.value) === 'true' ? 'true' : 'false';
+            specificHtml += '<div class="hfb-field"><label>Target Value</label><select id="insValTxt" class="hfb-input"><option value="false"' + (curTrigBool !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (curTrigBool === 'true' ? ' selected' : '') + '>true</option></select></div>';
           } else {
             specificHtml += '<div class="hfb-field"><label>Target Value</label><input id="insValTxt" type="text" class="hfb-input" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '"></div>';
           }
           specificHtml += '<div class="hfb-field"><label>Stays That Way Duration (Seconds, 0 = Immediate)</label><input id="insStays" type="number" min="0" class="hfb-input" value="' + (cfg.staysSeconds || 0) + '"></div>';
         }
+''' + "\n" + '''
+      } else if (curTrigType === 'deviceHealth') {
+        specificHtml += '<div class="hfb-field hfb-field-grow"><label>Monitored Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>' +
+          '<div class="hfb-field"><label><input type="checkbox" id="insCheckOffline"' + (cfg.checkOffline !== false ? ' checked' : '') + '> Trigger when device reports healthStatus == &ldquo;offline&rdquo;</label></div>' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+            '<div class="hfb-field"><label>Stale Inactive Hours (0 = Off)</label><input id="insInactHours" type="number" min="0" class="hfb-input" value="' + (cfg.inactiveHours !== undefined ? cfg.inactiveHours : 24) + '"></div>' +
+            '<div class="hfb-field"><label>Stale Inactive Minutes</label><input id="insInactMins" type="number" min="0" max="59" class="hfb-input" value="' + (cfg.inactiveMinutes !== undefined ? cfg.inactiveMinutes : 0) + '"></div>' +
+          '</div>';
+      } else if (curTrigType === 'customAttribute') {
+        var tCaAttrs = getDevicesUnionAttributes(cfg.deviceIds);
+        var curTCaAttr = cfg.attribute || tCaAttrs[0] || 'switch';
+        if (curTCaAttr && tCaAttrs.indexOf(curTCaAttr) === -1) tCaAttrs = sortByAlphaLabel(tCaAttrs.concat([curTCaAttr]), function(x) { return x; });
+        var tCaSpec = getDeviceAttributeSpec(cfg.deviceIds, curTCaAttr);
+        var tCaOps = [['changes', 'Changes (Any new reading)']].concat(VAR_OP_SELECT_OPTIONS);
+        var curTCaOp = cfg.operator || 'eq';
+        var tCaValHtml = '';
+        if (curTCaOp !== 'changes') {
+          if (tCaSpec.values.length > 0 && (curTCaOp === 'eq' || curTCaOp === 'neq')) {
+            var tCaEnums = tCaSpec.values.slice();
+            var tCaCurV = String(cfg.value !== undefined ? cfg.value : tCaEnums[0]);
+            if (tCaCurV && tCaEnums.indexOf(tCaCurV) === -1) tCaEnums = sortByAlphaLabel(tCaEnums.concat([tCaCurV]), function(x) { return x; });
+            tCaValHtml = '<div class="hfb-field"><label>Target Value</label><select id="insValTxt" class="hfb-input">' +
+              tCaEnums.map(function(ev) { return '<option value="' + esc(ev) + '"' + (tCaCurV === ev ? ' selected' : '') + '>' + esc(ev) + '</option>'; }).join('') +
+            '</select></div>';
+          } else if (tCaSpec.dataType === 'BOOLEAN' && (curTCaOp === 'eq' || curTCaOp === 'neq')) {
+            var tCaBool = String(cfg.value) === 'true' ? 'true' : 'false';
+            tCaValHtml = '<div class="hfb-field"><label>Target Value</label><select id="insValTxt" class="hfb-input"><option value="false"' + (tCaBool !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (tCaBool === 'true' ? ' selected' : '') + '>true</option></select></div>';
+          } else {
+            tCaValHtml = '<div class="hfb-field"><label>Target Value</label><input id="insValTxt" type="text" class="hfb-input" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '"></div>';
+          }
+        }
+        specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+            '<div class="hfb-field"><label>Attribute</label><select id="insCustomAttr" class="hfb-input">' +
+              tCaAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (curTCaAttr === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="hfb-field"><label>Operator</label><select id="insOp" class="hfb-input">' +
+              tCaOps.map(function(p) { return '<option value="' + p[0] + '"' + (curTCaOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
+            '</select></div>' +
+          '</div>' +
+          tCaValHtml +
+          (curTCaOp !== 'changes' ? '<div class="hfb-field"><label>Stays That Way Duration (Seconds, 0 = Immediate)</label><input id="insStays" type="number" min="0" class="hfb-input" value="' + (cfg.staysSeconds || 0) + '"></div>' : '');
       } else {
-        specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>';
-        if (NUMERIC_TYPES_LIST.indexOf(node.type) !== -1) {
-          specificHtml += '<div class="hfb-field"><label>Comparison Operator &amp; Threshold</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><select id="insOp" class="hfb-input">' +
+        specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], capFilterForStep(curTrigType)) + '</div>';
+        if (NUMERIC_TYPES_LIST.indexOf(curTrigType) !== -1) {
+          specificHtml += '<div class="hfb-field"><label>Comparison Operator &amp; Threshold</label><div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><select id="insOp" class="hfb-input">' +
             OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.operator || 'lte') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
           '</select><input id="insVal" type="number" step="any" class="hfb-input" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '></div></div>';
-          if (node.type === 'level') {
+          if (curTrigType === 'level') {
             specificHtml += '<div class="hfb-field"><label>Event Source Filter</label><select id="insEvtType" class="hfb-input">' +
               [['any','Any (Physical or Digital)'],['Digital Only','digital'],['Physical Only','physical']].map(function(p) {
                 var val = p[0] === 'any' ? 'any' : p[1];
@@ -297,8 +406,9 @@ String getCanvasJsPart3() {
             windowShade: ['open','closed','partially open','opening','closing','any'],
             button: ['pushed','held','doubleTapped','released']
           };
-          var rawTOpts = trigStatesMap[node.type];
+          var rawTOpts = (curTrigType === 'button') ? getDeviceSupportedButtonEvents(cfg.deviceIds, false) : trigStatesMap[curTrigType];
           var curEvt = cfg.event || (rawTOpts ? rawTOpts[0] : 'active');
+          if (curTrigType === 'button' && curEvt && rawTOpts.indexOf(curEvt) === -1) rawTOpts = sortByAlphaLabel(rawTOpts.concat([curEvt]), stateValueLabel);
           var tOpts = rawTOpts ? sortByAlphaLabel(rawTOpts, stateValueLabel) : null;
           if (tOpts) {
             specificHtml += '<div class="hfb-field"><label>Trigger Event</label><select id="insEvt" class="hfb-input">' +
@@ -307,42 +417,130 @@ String getCanvasJsPart3() {
           } else {
             specificHtml += '<div class="hfb-field"><label>Trigger Event Value</label><input id="insEvt" type="text" class="hfb-input" value="' + esc(curEvt) + '"></div>';
           }
-          if (node.type === 'switch') {
+          if (curTrigType === 'switch') {
             specificHtml += '<div class="hfb-field"><label>Event Source Filter</label><select id="insEvtType" class="hfb-input">' +
               [['any','Any (Physical or Digital)'],['digital','Digital Only'],['physical','Physical Only']].map(function(p) {
                 return '<option value="' + p[0] + '"' + ((cfg.eventType || 'any') === p[0] ? ' selected' : '') + '>' + p[1] + '</option>';
               }).join('') +
             '</select></div>';
           }
-          if (node.type === 'lock') {
+          if (curTrigType === 'lock') {
             var codeCsv = cfg.anyLockCode ? 'any' : (Array.isArray(cfg.lockCodes) ? cfg.lockCodes.join(', ') : '');
             specificHtml += '<div class="hfb-field"><label>Lock Code Filter (Optional: "any", slot #, or code name)</label><input id="insLockCodes" type="text" class="hfb-input" placeholder="Leave blank for any unlock" value="' + esc(codeCsv) + '"></div>';
           }
-          if (node.type === 'button') {
-            specificHtml += '<div class="hfb-field"><label>Button Number (0 = Any Button)</label><input id="insBtnNum" type="number" min="0" class="hfb-input" value="' + (cfg.buttonNumber || 0) + '"></div>';
+          if (curTrigType === 'button') {
+            specificHtml += '<div class="hfb-field"><label>Button</label>' + renderButtonNumberSelectHtml('id="insBtnNum"', cfg.deviceIds, cfg.buttonNumber || 0, true) + '</div>';
           } else {
             specificHtml += '<div class="hfb-field"><label>Stays That Way Duration (Seconds, 0 = Immediate)</label><input id="insStays" type="number" min="0" class="hfb-input" value="' + (cfg.staysSeconds || 0) + '"></div>';
           }
         }
       }
+''' + "\n" + '''
     } else if (node.kind === 'wait') {
-      var waitTypes = sortByAlphaLabel(['waitForConditions','waitUntilTime','delay'], waitTypeLabel);
+      var waitTypes = sortByAlphaLabel(Object.keys(WAIT_TYPE_LABELS), waitTypeLabel);
       specificHtml += '<div class="hfb-field"><label>Wait Mode</label><select id="insType" class="hfb-input">' +
         waitTypes.map(function(t) { return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + esc(waitTypeLabel(t)) + '</option>'; }).join('') +
       '</select></div>';
       if (node.type === 'waitForConditions') {
         cfg.conditions = cfg.conditions || [];
         specificHtml += '<div class="hfb-field"><label>Match Operator</label><select id="insWaitOp" class="hfb-input"><option value="all"' + (cfg.operator !== 'any' ? ' selected' : '') + '>All Conditions True (AND)</option><option value="any"' + (cfg.operator === 'any' ? ' selected' : '') + '>Any Condition True (OR)</option></select></div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
             '<div class="hfb-field"><label>Stays That Way (Sec)</label><input id="insStays" type="number" min="0" class="hfb-input" value="' + (cfg.staysSeconds || 0) + '"></div>' +
             '<div class="hfb-field"><label>Timeout (Sec, 0 = None)</label><input id="insTimeout" type="number" min="0" class="hfb-input" value="' + (cfg.timeoutSeconds || 0) + '"></div>' +
           '</div>' +
           '<div class="hfb-field hfb-field-grow"><label>Conditions</label><div id="insWaitConds">' + renderConditionGroupEditorHtml(cfg, 'wait') + '</div></div>';
+      } else if (node.type === 'waitForEvent') {
+        var evTypesPool = sortByAlphaLabel(Object.keys(TRIGGER_TYPE_LABELS).filter(function(k) {
+          return ['periodic', 'sunriseSunset', 'systemStart', 'timeOfDay', 'deviceHealth'].indexOf(k) === -1;
+        }), triggerTypeLabel);
+        var wEvType = cfg.eventType || 'switch';
+        specificHtml += '<div class="hfb-field"><label>Event Type to Wait For</label><select id="insWaitEvType" class="hfb-input">' +
+          evTypesPool.map(function(k) { return '<option value="' + k + '"' + (wEvType === k ? ' selected' : '') + '>' + esc(triggerTypeLabel(k)) + '</option>'; }).join('') +
+        '</select></div>';
+        if (wEvType === 'systemMode') {
+          var wModes = (cfg.modeIds || []).map(String);
+          specificHtml += '<div class="hfb-field hfb-field-grow"><label>Target System Modes</label><div class="hfb-dev-box" id="insTrigModes">' +
+            sortedModes.map(function(m) {
+              var ck = wModes.indexOf(String(m.id)) !== -1 ? ' checked' : '';
+              return '<label class="hfb-dev-row"><input type="checkbox" value="' + m.id + '"' + ck + '> <span>' + esc(m.name) + '</span></label>';
+            }).join('') + '</div></div>' +
+            '<div class="hfb-field"><label><input type="checkbox" id="insModeNegate"' + (cfg.negate ? ' checked' : '') + '> Resume when mode becomes NOT in selected modes</label></div>';
+        } else if (wEvType === 'hsmStatus') {
+          var wHsmSt = Array.isArray(cfg.statuses) ? cfg.statuses.map(String) : [];
+          specificHtml += '<div class="hfb-field"><label>Target HSM Statuses</label><div class="hfb-dev-box" id="insTrigHsmStatus">' +
+            sortByAlphaLabel(HSM_STATUS_OPTIONS, stateValueLabel).map(function(st) {
+              return '<label class="hfb-dev-row"><input type="checkbox" value="' + esc(st) + '"' + (wHsmSt.indexOf(st) !== -1 ? ' checked' : '') + '> <span>' + esc(stateValueLabel(st)) + '</span></label>';
+            }).join('') + '</div></div>';
+        } else if (wEvType === 'hsmAlert') {
+          var wHsmAl = Array.isArray(cfg.alerts) ? cfg.alerts.map(String) : ['any'];
+          specificHtml += '<div class="hfb-field"><label>Target HSM Alerts</label><div class="hfb-dev-box" id="insTrigHsmAlert">' +
+            sortByAlphaLabel(HSM_ALERT_OPTIONS, stateValueLabel).map(function(al) {
+              return '<label class="hfb-dev-row"><input type="checkbox" value="' + esc(al) + '"' + (wHsmAl.indexOf(al) !== -1 ? ' checked' : '') + '> <span>' + esc(stateValueLabel(al)) + '</span></label>';
+            }).join('') + '</div></div>';
+        } else if (wEvType === 'variable') {
+          var wHVars = getSortedHubVars();
+          var wVarOps = [['changes', 'Changes (Any new value)']].concat(VAR_OP_SELECT_OPTIONS);
+          var curWVarOp = cfg.operator || 'changes';
+          specificHtml += '<div class="hfb-field"><label>Global Variable</label><select id="insVarName" class="hfb-input">' +
+            '<option value="">-- Select Global Variable --</option>' +
+            wHVars.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.varName === v.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.rawType + ')') + '</option>'; }).join('') +
+          '</select></div><div class="hfb-field"><label>Operator</label><select id="insOp" class="hfb-input">' +
+            wVarOps.map(function(p) { return '<option value="' + p[0] + '"' + (curWVarOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
+          '</select></div>' +
+          (curWVarOp !== 'changes'
+            ? (getVarDataType('global', cfg.varName) === 'boolean'
+                ? '<div class="hfb-field"><label>Target Value</label><select id="insValTxt" class="hfb-input"><option value="false"' + (String(cfg.value) !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (String(cfg.value) === 'true' ? ' selected' : '') + '>true</option></select></div>'
+                : '<div class="hfb-field"><label>Target Value</label><input id="insValTxt" type="text" class="hfb-input" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '"></div>')
+            : '');
+        } else if (wEvType === 'customAttribute') {
+          var wCaAttrs = getDevicesUnionAttributes(cfg.deviceIds);
+          var wCurCa = cfg.attribute || wCaAttrs[0] || 'switch';
+          if (wCurCa && wCaAttrs.indexOf(wCurCa) === -1) wCaAttrs = sortByAlphaLabel(wCaAttrs.concat([wCurCa]), function(x) { return x; });
+          var wCaSpec = getDeviceAttributeSpec(cfg.deviceIds, wCurCa);
+          var wCaOps = [['changes', 'Changes (Any new reading)']].concat(VAR_OP_SELECT_OPTIONS);
+          var wCurOp = cfg.operator || 'eq';
+          specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>' +
+            '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<div class="hfb-field"><label>Attribute</label><select id="insCustomAttr" class="hfb-input">' + wCaAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (wCurCa === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
+              '<div class="hfb-field"><label>Operator</label><select id="insOp" class="hfb-input">' + wCaOps.map(function(p) { return '<option value="' + p[0] + '"' + (wCurOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
+            '</div>' +
+            (wCurOp !== 'changes'
+              ? ((wCaSpec.values.length > 0 && (wCurOp === 'eq' || wCurOp === 'neq'))
+                  ? '<div class="hfb-field"><label>Target Value</label><select id="insValTxt" class="hfb-input">' + wCaSpec.values.map(function(ev) { return '<option value="' + esc(ev) + '"' + (String(cfg.value) === ev ? ' selected' : '') + '>' + esc(ev) + '</option>'; }).join('') + '</select></div>'
+                  : '<div class="hfb-field"><label>Target Value</label><input id="insValTxt" type="text" class="hfb-input" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '"></div>')
+              : '');
+        } else {
+          specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], capFilterForStep(wEvType)) + '</div>';
+          if (NUMERIC_TYPES_LIST.indexOf(wEvType) !== -1) {
+            specificHtml += '<div class="hfb-field"><label>Comparison Operator &amp; Threshold</label><div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><select id="insOp" class="hfb-input">' +
+              OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.operator || 'lte') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
+            '</select><input id="insVal" type="number" step="any" class="hfb-input" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '></div></div>';
+          } else {
+            var wStatesMap = {
+              acceleration: ['active','inactive','any'], alarm: ['both','off','on','siren','strobe','any'], carbonMonoxide: ['clear','detected','tested','any'],
+              contact: ['open','closed','any'], door: ['open','closed','opening','closing','any'], gas: ['detected','clear','tested','any'],
+              lock: ['locked','unlocked','any'], motion: ['active','inactive','any'], presence: ['present','not present','any'],
+              shock: ['detected','clear','any'], smoke: ['detected','clear','tested','any'], sound: ['detected','not detected','any'],
+              switch: ['on','off','any'], tamper: ['detected','clear','any'], thermostatMode: ['auto','cool','emergency heat','heat','off','any'],
+              thermostatOperatingState: ['cooling','fan only','heating','idle','any'], valve: ['open','closed','any'], water: ['wet','dry','any'],
+              windowShade: ['open','closed','partially open','opening','closing','any']
+            };
+            var wEvOpts = (wEvType === 'button') ? getDeviceSupportedButtonEvents(cfg.deviceIds, false) : sortByAlphaLabel(wStatesMap[wEvType] || ['on','off','any'], stateValueLabel);
+            var wCurEv = cfg.event || wEvOpts[0] || 'on';
+            specificHtml += '<div class="hfb-field"><label>Event</label><select id="insEvt" class="hfb-input">' +
+              wEvOpts.map(function(ev) { return '<option value="' + ev + '"' + (wCurEv === ev ? ' selected' : '') + '>' + esc(stateValueLabel(ev)) + '</option>'; }).join('') +
+            '</select></div>';
+            if (wEvType === 'button') {
+              specificHtml += '<div class="hfb-field"><label>Button</label>' + renderButtonNumberSelectHtml('id="insBtnNum"', cfg.deviceIds, cfg.buttonNumber || 0, true) + '</div>';
+            }
+          }
+        }
+        specificHtml += '<div class="hfb-field"><label>Timeout (Seconds, 0 = None &mdash; adds Timeout port when &gt; 0)</label><input id="insTimeout" type="number" min="0" class="hfb-input" value="' + (cfg.timeoutSeconds || 0) + '"></div>';
       } else if (node.type === 'waitUntilTime') {
         var curWRef = (cfg.timeType === 'variable' || cfg.timeVariable) ? 'variable' : (cfg.timeType || 'clock');
         var wHubVars = getSortedHubVars();
         specificHtml += '<div class="hfb-field"><label>Time Reference</label><select id="insTimeType" class="hfb-input">' +
-          ['clock','variable','sunrise','sunset'].map(function(o) { return '<option value="' + o + '"' + (curWRef === o ? ' selected' : '') + '>' + esc(timeRefLabel(o)) + '</option>'; }).join('') +
+          ['clock','variable','sunrise','sunset'].map(function(o) { return '<option value="' + o + '"' + (curWRef === o ? ' selected' : '') + '>' + esc(timeRefOptionLabel(o)) + '</option>'; }).join('') +
         '</select></div>';
         if (curWRef === 'variable') {
           specificHtml += '<div class="hfb-field"><label>DateTime Global Variable</label><select id="insTimeVar" class="hfb-input">' +
@@ -350,17 +548,18 @@ String getCanvasJsPart3() {
             wHubVars.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.timeVariable === v.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.rawType + ')') + '</option>'; }).join('') +
           '</select></div>';
         } else if (curWRef === 'clock') {
-          specificHtml += '<div class="hfb-field"><label>Clock Time (HH:mm)</label><input id="insTime" type="text" class="hfb-input" value="' + esc(cfg.time || '23:00') + '"></div>';
+          specificHtml += '<div class="hfb-field"><label>Clock Time</label><input id="insTime" type="time" class="hfb-input" value="' + esc(cfg.time || '23:00') + '"></div>';
         } else {
-          specificHtml += '<div class="hfb-field"><label>Solar Offset Minutes (- before / + after)</label><input id="insOffset" type="number" class="hfb-input" value="' + (cfg.offsetMinutes || 0) + '"></div>';
+          var calcWaitSolHHmm = calcSolarPointHHmm(curWRef, cfg.offsetMinutes || 0);
+          specificHtml += '<div class="hfb-field"><label>Solar Offset Minutes (- before / + after)' + (calcWaitSolHHmm ? (' <span id="insSolarCalcHint" style="color:var(--hfb-accent);font-weight:700;">(' + esc(calcWaitSolHHmm) + ')</span>') : '') + '</label><input id="insOffset" type="number" class="hfb-input" value="' + (cfg.offsetMinutes || 0) + '"></div>';
         }
       } else {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Minutes</label><input id="insMin" type="number" min="0" class="hfb-input" value="' + (cfg.minutes || 0) + '"></div>' +
           '<div class="hfb-field"><label>Seconds</label><input id="insSec" type="number" min="0" class="hfb-input" value="' + (cfg.seconds || 0) + '"></div>' +
         '</div>' +
         '<div class="hfb-field"><label>Or Delay Seconds From Number Variable</label>' + renderNumberVarRefSelectHtml('insSecVar', cfg.secondsVar) + '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+        '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Random Jitter (±Sec, Optional)</label><input id="insJitterSec" type="number" min="0" class="hfb-input" value="' + (cfg.randomJitterSeconds || '') + '"></div>' +
           '<div class="hfb-field" style="display:flex;align-items:flex-end;padding-bottom:6px;"><label><input type="checkbox" id="insRandomUpTo"' + (cfg.randomUpTo ? ' checked' : '') + '> Random 1s..Delay</label></div>' +
         '</div>';
@@ -369,33 +568,98 @@ String getCanvasJsPart3() {
       cfg.branches = cfg.branches || [{ port: 'b0', label: 'IF', operator: 'all', conditions: [] }];
       specificHtml += cfg.branches.map(function(b, bIdx) {
         var bTitle = b.label || (bIdx === 0 ? 'IF' : ('ELSE-IF #' + bIdx));
+        var delBrBtnHtml = bIdx > 0
+          ? '<button type="button" class="hfb-icon-btn" data-del-dec-br="' + bIdx + '" title="Remove ' + esc(bTitle) + ' branch"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button>'
+          : '';
         return '<div class="hfb-cond-card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
           '<span class="font-bold">' + esc(bTitle) + ' Branch</span>' +
-          '<select class="hfb-input" style="width:auto;" data-dec-op="' + bIdx + '">' +
-            '<option value="all"' + (b.operator !== 'any' ? ' selected' : '') + '>All True (AND)</option>' +
-            '<option value="any"' + (b.operator === 'any' ? ' selected' : '') + '>Any True (OR)</option>' +
-          '</select></div>' +
+          '<div class="hfb-sg-hdr" style="display:inline-flex;align-items:center;gap:6px;">' +
+            '<select class="hfb-input" style="width:auto;" data-dec-op="' + bIdx + '">' +
+              '<option value="all"' + (b.operator !== 'any' ? ' selected' : '') + '>All True (AND)</option>' +
+              '<option value="any"' + (b.operator === 'any' ? ' selected' : '') + '>Any True (OR)</option>' +
+            '</select>' +
+            delBrBtnHtml +
+          '</div></div>' +
           '<div id="insDecBranch_' + bIdx + '">' + renderConditionGroupEditorHtml(b, 'dec_' + bIdx) + '</div></div>';
-      }).join('') + '<button id="addElseIfBtn" class="hfb-btn w-full">+ Add ELSE-IF Branch</button>';
+      }).join('') + '<button id="addElseIfBtn" class="hfb-btn w-full"><i class="fa-regular fa-plus"></i> Add ELSE-IF Branch</button>';
     } else if (node.kind === 'action') {
-      var actTypes = sortByAlphaLabel(Object.keys(ACTION_TYPE_LABELS), actionTypeLabel);
-      specificHtml += '<div class="hfb-field"><label>Action Type</label><select id="insType" class="hfb-input">' +
-        actTypes.map(function(t) { return '<option value="' + t + '"' + (node.type === t ? ' selected' : '') + '>' + esc(actionTypeLabel(t)) + '</option>'; }).join('') +
+      var curActType = activeActSpec.type || 'turnOn';
+      if (node.type !== 'repeatAction') {
+        var outEdgesForMerge = ((state.doc && state.doc.edges) || []).filter(function(e) { return e && e.from === node.id && (e.port || 'next') === 'next'; });
+        var mergeCandNode = null;
+        if (outEdgesForMerge.length === 1 && !node.disabled) {
+          var candId = outEdgesForMerge[0].to;
+          var candInCnt = ((state.doc && state.doc.edges) || []).filter(function(e) { return e && e.to === candId; }).length;
+          var candObj = (candId && candId !== node.id && candInCnt === 1)
+            ? ((state.doc && state.doc.nodes) || []).find(function(x) { return x && x.id === candId; })
+            : null;
+          if (candObj && candObj.kind === 'action' && candObj.type !== 'repeatAction' && !candObj.disabled) {
+            mergeCandNode = candObj;
+          }
+        }
+        var thenTabsHtml = '<button type="button" class="hfb-or-trig-tab hfb-then-act-tab' + (curActSubIdx === 0 ? ' is-active' : '') + '" data-act-sub-idx="0">1: ' + esc(actionTypeLabel(node.type || 'turnOn')) + '</button>';
+        addActsList.forEach(function(sub, sIdx) {
+          var subT = (sub && sub.type) ? sub.type : 'turnOn';
+          thenTabsHtml += '<button type="button" class="hfb-or-trig-tab hfb-then-act-tab' + (curActSubIdx === (sIdx + 1) ? ' is-active' : '') + '" data-act-sub-idx="' + (sIdx + 1) + '">THEN ' + (sIdx + 2) + ': ' + esc(actionTypeLabel(subT)) + '</button>';
+        });
+        thenTabsHtml += '<button type="button" id="insAddThenActBtn" class="hfb-or-trig-add" title="Add another sequential THEN action inside this Action card"><i class="fa-regular fa-plus"></i> <span>Add THEN Action</span></button>';
+        if (mergeCandNode) {
+          thenTabsHtml += '<button type="button" id="insMergeNextActBtn" class="hfb-or-trig-add" title="Merge the next connected Action card (' + esc(mergeCandNode.label || actionTypeLabel(mergeCandNode.type || 'turnOn')) + ') into this card"><i class="fa-regular fa-object-group"></i> <span>Merge Next Card</span></button>';
+        }
+        var stepToolsHtml = '';
+        if (addActsList.length > 0) {
+          var canMoveUp = curActSubIdx > 0;
+          var canMoveDn = curActSubIdx < addActsList.length;
+          stepToolsHtml = '<span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;">' +
+            '<button type="button" id="insMoveActPrevBtn" class="hfb-btn hfb-btn-sm"' + (canMoveUp ? '' : ' disabled') + ' title="Move selected step earlier"><i class="fa-regular fa-arrow-up"></i></button>' +
+            '<button type="button" id="insMoveActNextBtn" class="hfb-btn hfb-btn-sm"' + (canMoveDn ? '' : ' disabled') + ' title="Move selected step later"><i class="fa-regular fa-arrow-down"></i></button>' +
+            '<button type="button" id="insSplitThenActBtn" class="hfb-btn hfb-btn-sm" title="Extract selected step into its own Action card"><i class="fa-regular fa-arrows-split-up-and-left"></i> <span>Split</span></button>' +
+            '<button type="button" id="insRemThenActBtn" class="hfb-btn hfb-btn-sm" style="color:var(--hfb-err);" title="Remove selected action step"><i class="fa-regular fa-trash-can"></i></button>' +
+          '</span>';
+        }
+        specificHtml += '<div class="hfb-field"><label style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;"><span>Action Steps (THEN)</span>' + stepToolsHtml + '</label><div class="hfb-or-trig-bar">' + thenTabsHtml + '</div></div>';
+      }
+      var actTypes = sortByAlphaLabel(Object.keys(ACTION_TYPE_LABELS).filter(function(k) {
+        return !(k === 'repeatAction' && (curActSubIdx > 0 || addActsList.length > 0));
+      }), actionTypeLabel);
+      specificHtml += '<div class="hfb-field"><label>Action Type' + (addActsList.length > 0 ? (' (Step #' + (curActSubIdx + 1) + ')') : '') + '</label><select id="insType" class="hfb-input">' +
+        actTypes.map(function(t) { return '<option value="' + t + '"' + (curActType === t ? ' selected' : '') + '>' + esc(actionTypeLabel(t)) + '</option>'; }).join('') +
       '</select></div>';
-      if (['appendToFile','cancelPendingWaits','pingHost','setMode','setHsm','runFlow','repeatAction','setVariable','httpRequest','logMessage'].indexOf(node.type) === -1) {
-        specificHtml += '<div class="hfb-field hfb-field-grow"><label>Target Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>';
+      if (['appendToFile','cancelPendingWaits','pingHost','setMode','setHsm','runFlow','repeatAction','setVariable','httpRequest','logMessage'].indexOf(curActType) === -1) {
+        specificHtml += '<div class="hfb-field hfb-field-grow"><label>Target Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], capFilterForStep(curActType)) + '</div>';
       }
 ''' + "\n" + '''
-      if (node.type === 'setMode') {
+      if (curActType === 'setMode') {
         specificHtml += '<div class="hfb-field"><label>System Mode</label><select id="insActMode" class="hfb-input">' +
           sortedModes.map(function(m) { return '<option value="' + m.id + '"' + (String(cfg.modeId || '') === String(m.id) ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') +
         '</select></div>';
-      } else if (node.type === 'setHsm') {
+      } else if (curActType === 'setModeLighting') {
+        cfg.presets = (cfg.presets && typeof cfg.presets === 'object') ? cfg.presets : {};
+        specificHtml += '<div class="hfb-field"><label>Per-Mode Lighting Table</label><div class="hfb-cond-card" style="display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="display:grid;grid-template-columns:1.1fr 1.1fr 0.75fr 0.85fr;gap:6px;font-size:0.75rem;font-weight:700;color:var(--hfb-muted);"><span>Mode</span><span>Action</span><span>Level %</span><span>CT (K, Opt)</span></div>' +
+          sortedModes.map(function(m) {
+            var mk = String(m.id);
+            var pe = cfg.presets[mk] || cfg.presets[m.name] || { action: 'skip', level: 80 };
+            var pAct = pe.action || 'skip';
+            var isOn = (pAct === 'on');
+            return '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1.1fr 1.1fr 0.75fr 0.85fr;gap:6px;align-items:center;">' +
+              '<span style="font-size:0.875rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(m.name) + '</span>' +
+              '<select class="hfb-input" data-ml-mode="' + esc(mk) + '" data-ml-field="action">' +
+                '<option value="skip"' + (pAct === 'skip' ? ' selected' : '') + '>No Change</option>' +
+                '<option value="on"' + (pAct === 'on' ? ' selected' : '') + '>Set Level / CT</option>' +
+                '<option value="off"' + (pAct === 'off' ? ' selected' : '') + '>Turn Off</option>' +
+              '</select>' +
+              '<input type="number" min="0" max="100" class="hfb-input" data-ml-mode="' + esc(mk) + '" data-ml-field="level" value="' + (pe.level !== undefined ? pe.level : 80) + '"' + (isOn ? '' : ' disabled') + '>' +
+              '<input type="number" min="1500" max="9000" step="100" class="hfb-input" placeholder="Keep" data-ml-mode="' + esc(mk) + '" data-ml-field="colorTemperature" value="' + (pe.colorTemperature !== undefined && pe.colorTemperature !== null ? pe.colorTemperature : '') + '"' + (isOn ? '' : ' disabled') + '>' +
+            '</div>';
+          }).join('') +
+        '</div></div>';
+      } else if (curActType === 'setHsm') {
         var sortedHsmOps = sortByAlphaLabel(HSM_OPERATION_OPTIONS, stateValueLabel);
         specificHtml += '<div class="hfb-field"><label>HSM Arm / Alert Command</label><select id="insHsmOp" class="hfb-input">' +
           sortedHsmOps.map(function(op) { return '<option value="' + op + '"' + ((cfg.operation || 'armAway') === op ? ' selected' : '') + '>' + esc(stateValueLabel(op)) + '</option>'; }).join('') +
         '</select></div>';
-      } else if (node.type === 'setVariable') {
+      } else if (curActType === 'setVariable') {
         var svSc = (cfg.scope || 'local') === 'global' ? 'global' : 'local';
         var svPool = svSc === 'global' ? getSortedHubVars() : getDocLocalVars();
         var svOp = cfg.operation || 'set';
@@ -407,7 +671,7 @@ String getCanvasJsPart3() {
           ['subtract', 'Subtract (- Math)'],
           ['toggle', 'Toggle Boolean']
         ];
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
           '<div class="hfb-field"><label>Variable Scope</label><select id="insVarScope" class="hfb-input">' +
             '<option value="global"' + (svSc === 'global' ? ' selected' : '') + '>Global Variable</option>' +
             '<option value="local"' + (svSc !== 'global' ? ' selected' : '') + '>Local Variable</option>' +
@@ -416,14 +680,14 @@ String getCanvasJsPart3() {
             '<option value="">-- Select Variable --</option>' +
             svPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.varName === v.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.type + ')') + '</option>'; }).join('') +
           '</select></div></div>' +
-          '<div style="margin-bottom:8px;"><button type="button" id="insOpenVarsModalBtn" class="hfb-btn w-full" style="font-size:12px;padding:5px 10px;"><i class="fa-regular fa-brackets-curly"></i> Manage Flow Local &amp; Global Variables...</button></div>' +
+          '<div style="margin-bottom:8px;"><button type="button" id="insOpenVarsModalBtn" class="hfb-btn w-full" style="font-size:0.875rem;padding:5px 10px;"><i class="fa-regular fa-brackets-curly"></i> Manage Flow Local &amp; Global Variables...</button></div>' +
           '<div class="hfb-field"><label>Operation</label><select id="insVarOp" class="hfb-input">' +
             svOpsList.map(function(p) { return '<option value="' + p[0] + '"' + (svOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
           '</select></div>';
         if (svOp === 'fromVariable') {
           var srcSc = (cfg.sourceScope || 'local') === 'global' ? 'global' : 'local';
           var srcPool = srcSc === 'global' ? getSortedHubVars() : getDocLocalVars();
-          specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<div class="hfb-field"><label>Source Scope</label><select id="insSrcScope" class="hfb-input">' +
               '<option value="global"' + (srcSc === 'global' ? ' selected' : '') + '>Global Variable</option>' +
               '<option value="local"' + (srcSc !== 'global' ? ' selected' : '') + '>Local Variable</option>' +
@@ -434,22 +698,27 @@ String getCanvasJsPart3() {
             '</select></div></div>';
         } else if (svOp === 'fromDevice') {
           var sDevs = sortByAlphaLabel(state.devices || [], function(d) { return d.name; });
-          specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          var svDevAttrs = getDevicesUnionAttributes(cfg.sourceDeviceId || (sDevs[0] && sDevs[0].id));
+          if (cfg.sourceAttribute && svDevAttrs.indexOf(cfg.sourceAttribute) === -1) svDevAttrs = sortByAlphaLabel(svDevAttrs.concat([cfg.sourceAttribute]), function(x) { return x; });
+          specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<div class="hfb-field"><label>Source Device</label><select id="insSrcDev" class="hfb-input">' +
               sDevs.map(function(d) { return '<option value="' + d.id + '"' + (Number(cfg.sourceDeviceId) === Number(d.id) ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
             '</select></div>' +
             '<div class="hfb-field"><label>Attribute</label><select id="insSrcAttr" class="hfb-input">' +
-              COMMON_DEVICE_ATTRS.map(function(a) { return '<option value="' + a + '"' + ((cfg.sourceAttribute || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
+              svDevAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + ((cfg.sourceAttribute || svDevAttrs[0] || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
             '</select></div></div>';
+        } else if (svOp === 'set' && getVarDataType(svSc, cfg.varName) === 'boolean') {
+          var svBoolV = String(cfg.value) === 'true' ? 'true' : 'false';
+          specificHtml += '<div class="hfb-field"><label>Boolean Value</label><select id="insValTxt" class="hfb-input"><option value="false"' + (svBoolV !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (svBoolV === 'true' ? ' selected' : '') + '>true</option></select></div>';
         } else if (svOp !== 'toggle') {
           specificHtml += '<div class="hfb-field"><label>' + (svOp === 'add' || svOp === 'subtract' ? 'Amount (Number)' : 'Value (Supports %device%, %value%, %varName%)') + '</label>' +
             '<input id="insValTxt" type="text" class="hfb-input" value="' + esc(cfg.value !== undefined ? cfg.value : (svOp === 'add' || svOp === 'subtract' ? '1' : '')) + '"></div>';
         }
-      } else if (node.type === 'runFlow') {
+      } else if (curActType === 'runFlow') {
         var rSys = cfg.targetType || 'flow';
         var rOpCur = cfg.operation || 'run';
         var rTargetNoun = (rSys === 'ruleMachine') ? 'Rule' : 'Flow';
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
           '<div class="hfb-field"><label>Target Type</label><select id="insFlowTargetType" class="hfb-input">' +
             '<option value="flow"' + (rSys !== 'ruleMachine' ? ' selected' : '') + '>Hub Flow Builder Flow</option>' +
             '<option value="ruleMachine"' + (rSys === 'ruleMachine' ? ' selected' : '') + '>Rule Machine Rule</option>' +
@@ -477,73 +746,98 @@ String getCanvasJsPart3() {
           '</select></div>' +
           (rOpCur === 'run' ? '<div class="hfb-field"><label><input type="checkbox" id="insBypassConds"' + (cfg.bypassConditions ? ' checked' : '') + '> Bypass target Required Expression Gate</label></div>' : '');
         }
-      } else if (node.type === 'cancelPendingWaits') {
+''' + "\n" + '''
+      } else if (curActType === 'cancelPendingWaits') {
         var otherWaitRules = sortByAlphaLabel((state.flows || []).filter(function(r) { return Number(r.id) !== Number(state.activeFlowId); }), function(r) { return r.name; });
         var allRuleOpts = '<option value="">This Flow (Self)</option>' +
           otherWaitRules.map(function(r) {
             return '<option value="' + r.id + '"' + (Number(cfg.targetFlowId) === Number(r.id) ? ' selected' : '') + '>' + esc(r.name) + '</option>';
           }).join('');
         specificHtml += '<div class="hfb-field"><label>Target Flow</label><select id="insTargetFlow" class="hfb-input">' + allRuleOpts + '</select></div>';
-      } else if (node.type === 'setLevel') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Dimmer Level (0..100%)</label><input id="insLevel" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.level !== undefined ? cfg.level : 100) + '"></div>' +
+      } else if (curActType === 'setLevel') {
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Dimmer Level (0..100%)</label><input id="insLevel" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.level !== undefined ? cfg.level : 100) + '"></div>' +
           '<div class="hfb-field"><label>Fade Duration Seconds (Optional)</label><input id="insDur" type="number" min="0" step="0.5" class="hfb-input" value="' + (cfg.duration !== undefined ? cfg.duration : '') + '"></div></div>' +
           '<div class="hfb-field"><label>Or Level From Number Variable</label>' + renderNumberVarRefSelectHtml('insLvlVar', cfg.levelVar) + '</div>';
-      } else if (node.type === 'adjustLevel') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Brightness Delta (-100..+100%)</label><input id="insDelta" type="number" min="-100" max="100" class="hfb-input" value="' + (cfg.delta !== undefined ? cfg.delta : 10) + '"></div>' +
+      } else if (curActType === 'adjustLevel') {
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Brightness Delta (-100..+100%)</label><input id="insDelta" type="number" min="-100" max="100" class="hfb-input" value="' + (cfg.delta !== undefined ? cfg.delta : 10) + '"></div>' +
           '<div class="hfb-field"><label>Fade Duration Seconds (Optional)</label><input id="insDur" type="number" min="0" step="0.5" class="hfb-input" value="' + (cfg.duration !== undefined ? cfg.duration : '') + '"></div></div>' +
           '<div class="hfb-field"><label>Or Delta From Number Variable</label>' + renderNumberVarRefSelectHtml('insDeltaVar', cfg.deltaVar) + '</div>' +
           '<div class="hfb-field"><label><input type="checkbox" id="insWrapLvl"' + (cfg.wrap ? ' checked' : '') + '> Wrap around 0% / 100%</label></div>';
-      } else if (node.type === 'startLevelChange') {
+      } else if (curActType === 'startLevelChange') {
         specificHtml += '<div class="hfb-field"><label>Dimmer Change Direction</label><select id="insLevelDir" class="hfb-input">' +
           '<option value="down"' + (cfg.direction === 'down' ? ' selected' : '') + '>Down (Lower Brightness)</option>' +
           '<option value="up"' + (cfg.direction !== 'down' ? ' selected' : '') + '>Up (Raise Brightness)</option>' +
         '</select></div>';
-      } else if (node.type === 'controlGarageDoor' || node.type === 'controlValve') {
+      } else if (curActType === 'controlGarageDoor' || curActType === 'controlValve') {
         specificHtml += '<div class="hfb-field"><label>Command</label><select id="insDevCmd" class="hfb-input">' +
           '<option value="close"' + (cfg.command === 'close' ? ' selected' : '') + '>Close</option>' +
           '<option value="open"' + (cfg.command !== 'close' ? ' selected' : '') + '>Open</option>' +
         '</select></div>';
-      } else if (node.type === 'controlSiren') {
+      } else if (curActType === 'controlSiren') {
         var sirenOpts = [['both', 'Both (Siren & Strobe)'], ['off', 'Off'], ['siren', 'Siren Only'], ['strobe', 'Strobe Only']];
         specificHtml += '<div class="hfb-field"><label>Alarm Command</label><select id="insDevCmd" class="hfb-input">' +
           sirenOpts.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.command || 'both') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
         '</select></div>';
-      } else if (node.type === 'playChime') {
-        specificHtml += '<div class="hfb-field"><label>Sound / Tone Number</label><input id="insSoundNum" type="number" min="1" max="99" class="hfb-input" value="' + (cfg.soundNumber || 1) + '"></div>';
-      } else if (node.type === 'setShadePosition') {
+      } else if (curActType === 'playChime') {
+        var chimeOpts = getDevicesJsonMapAttr(cfg.deviceIds, 'soundEffects');
+        if (chimeOpts.length > 0) {
+          var curSndNum = Number(cfg.soundNumber || chimeOpts[0].id || 1);
+          specificHtml += '<div class="hfb-field"><label>Sound / Tone</label><select id="insSoundNum" class="hfb-input">' +
+            chimeOpts.map(function(e) { return '<option value="' + e.id + '"' + (curSndNum === e.id ? ' selected' : '') + '>' + esc(e.label) + '</option>'; }).join('') +
+          '</select></div>';
+        } else {
+          specificHtml += '<div class="hfb-field"><label>Sound / Tone Number</label><input id="insSoundNum" type="number" min="1" max="99" class="hfb-input" value="' + (cfg.soundNumber || 1) + '"></div>';
+        }
+      } else if (curActType === 'setShadePosition') {
         specificHtml += '<div class="hfb-field"><label>Shade Position (0..100%)</label><input id="insPos" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.position !== undefined ? cfg.position : 50) + '"></div>' +
           '<div class="hfb-field"><label>Or Position From Number Variable</label>' + renderNumberVarRefSelectHtml('insPosVar', cfg.positionVar) + '</div>';
-      } else if (node.type === 'setFanSpeed') {
-        var fanSpeeds = sortByAlphaLabel(['auto','cycle','low','medium-low','medium','medium-high','high','on','off'], humanizeCamel);
+      } else if (curActType === 'setFanSpeed') {
+        var fanSpeeds = getDevicesJsonListAttr(cfg.deviceIds, 'supportedFanSpeeds', ['auto','cycle','low','medium-low','medium','medium-high','high','on','off']);
+        if (cfg.speed && fanSpeeds.indexOf(cfg.speed) === -1) fanSpeeds = sortByAlphaLabel(fanSpeeds.concat([cfg.speed]), humanizeCamel);
         specificHtml += '<div class="hfb-field"><label>Fan Speed</label><select id="insFanSpeed" class="hfb-input">' +
-          fanSpeeds.map(function(s) { return '<option value="' + s + '"' + ((cfg.speed || 'auto') === s ? ' selected' : '') + '>' + esc(humanizeCamel(s)) + '</option>'; }).join('') +
+          fanSpeeds.map(function(s) { return '<option value="' + esc(s) + '"' + ((cfg.speed || fanSpeeds[0] || 'auto') === s ? ' selected' : '') + '>' + esc(humanizeCamel(s)) + '</option>'; }).join('') +
         '</select></div>';
-      } else if (node.type === 'controlThermostat') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      } else if (curActType === 'controlThermostat') {
+        var supThermModes = getDevicesJsonListAttr(cfg.deviceIds, 'supportedThermostatModes', ['auto','cool','emergency heat','heat','off']);
+        if (cfg.thermostatMode && supThermModes.indexOf(cfg.thermostatMode) === -1) supThermModes = sortByAlphaLabel(supThermModes.concat([cfg.thermostatMode]), humanizeCamel);
+        var supFanModes = getDevicesJsonListAttr(cfg.deviceIds, 'supportedThermostatFanModes', ['auto','circulate','on']);
+        if (cfg.fanMode && supFanModes.indexOf(cfg.fanMode) === -1) supFanModes = sortByAlphaLabel(supFanModes.concat([cfg.fanMode]), humanizeCamel);
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Thermostat Mode</label><select id="insThermMode" class="hfb-input">' +
-            [''].concat(sortByAlphaLabel(['auto','cool','emergency heat','heat','off'], humanizeCamel)).map(function(m) { return '<option value="' + m + '"' + ((cfg.thermostatMode || '') === m ? ' selected' : '') + '>' + esc(m ? humanizeCamel(m) : '(Unchanged)') + '</option>'; }).join('') +
+            [''].concat(supThermModes).map(function(m) { return '<option value="' + esc(m) + '"' + ((cfg.thermostatMode || '') === m ? ' selected' : '') + '>' + esc(m ? humanizeCamel(m) : '(Unchanged)') + '</option>'; }).join('') +
           '</select></div>' +
           '<div class="hfb-field"><label>Fan Mode</label><select id="insThermFan" class="hfb-input">' +
-            [''].concat(sortByAlphaLabel(['auto','circulate','on'], humanizeCamel)).map(function(m) { return '<option value="' + m + '"' + ((cfg.fanMode || '') === m ? ' selected' : '') + '>' + esc(m ? humanizeCamel(m) : '(Unchanged)') + '</option>'; }).join('') +
+            [''].concat(supFanModes).map(function(m) { return '<option value="' + esc(m) + '"' + ((cfg.fanMode || '') === m ? ' selected' : '') + '>' + esc(m ? humanizeCamel(m) : '(Unchanged)') + '</option>'; }).join('') +
           '</select></div>' +
           '<div class="hfb-field"><label>Heat Setpoint</label><input id="insHeatSp" type="number" step="0.5" class="hfb-input" value="' + (cfg.heatingSetpoint !== undefined && cfg.heatingSetpoint !== null ? cfg.heatingSetpoint : '') + '"></div>' +
           '<div class="hfb-field"><label>Cool Setpoint</label><input id="insCoolSp" type="number" step="0.5" class="hfb-input" value="' + (cfg.coolingSetpoint !== undefined && cfg.coolingSetpoint !== null ? cfg.coolingSetpoint : '') + '"></div>' +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+        '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Heat Setpoint Variable</label>' + renderNumberVarRefSelectHtml('insHeatSpVar', cfg.heatingSetpointVar) + '</div>' +
           '<div class="hfb-field"><label>Cool Setpoint Variable</label>' + renderNumberVarRefSelectHtml('insCoolSpVar', cfg.coolingSetpointVar) + '</div>' +
         '</div>' +
         '<div class="hfb-field"><label>EcoMode Setpoint Offset (±°, Optional)</label><input id="insEcoOffset" type="number" step="0.5" class="hfb-input" value="' + (cfg.ecoOffset !== undefined && cfg.ecoOffset !== null ? cfg.ecoOffset : '') + '"></div>';
-      } else if (node.type === 'pushButton') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      } else if (curActType === 'pushButton') {
+        var btnCmdOpts = getDeviceSupportedButtonEvents(cfg.deviceIds, true);
+        if (cfg.action && btnCmdOpts.indexOf(cfg.action) === -1) btnCmdOpts = sortByAlphaLabel(btnCmdOpts.concat([cfg.action]), humanizeCamel);
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Button Command</label><select id="insBtnAct" class="hfb-input">' +
-            sortByAlphaLabel(['push','hold','doubleTap','release'], humanizeCamel).map(function(a) { return '<option value="' + a + '"' + ((cfg.action || 'push') === a ? ' selected' : '') + '>' + esc(humanizeCamel(a)) + '</option>'; }).join('') +
+            btnCmdOpts.map(function(a) { return '<option value="' + a + '"' + ((cfg.action || btnCmdOpts[0] || 'push') === a ? ' selected' : '') + '>' + esc(humanizeCamel(a)) + '</option>'; }).join('') +
           '</select></div>' +
-          '<div class="hfb-field"><label>Button Number</label><input id="insBtnNum" type="number" min="1" max="99" class="hfb-input" value="' + (cfg.buttonNumber || 1) + '"></div>' +
+          '<div class="hfb-field"><label>Button</label>' + renderButtonNumberSelectHtml('id="insBtnNum"', cfg.deviceIds, cfg.buttonNumber || 1, false) + '</div>' +
         '</div>';
-      } else if (node.type === 'captureDevices' || node.type === 'restoreDevices') {
+      } else if (curActType === 'captureDevices') {
         specificHtml += '<div class="hfb-field"><label>Snapshot Slot Name</label><input id="insSlot" type="text" class="hfb-input" value="' + esc(cfg.slot || 'default') + '"></div>';
-      } else if (node.type === 'repeatAction') {
+      } else if (curActType === 'restoreDevices') {
+        var capSlots = getFlowCaptureSlots();
+        var curSlot = cfg.slot || 'default';
+        var isCustomSlot = (capSlots.indexOf(curSlot) === -1);
+        specificHtml += '<div class="hfb-field"><label>Snapshot Slot</label><select id="insSlotPick" class="hfb-input">' +
+          capSlots.map(function(sl) { return '<option value="' + esc(sl) + '"' + (!isCustomSlot && curSlot === sl ? ' selected' : '') + '>' + esc(sl) + '</option>'; }).join('') +
+          '<option value="__custom__"' + (isCustomSlot ? ' selected' : '') + '>Custom slot name...</option>' +
+        '</select></div>' +
+        (isCustomSlot ? '<div class="hfb-field"><label>Custom Slot Name</label><input id="insSlot" type="text" class="hfb-input" value="' + esc(curSlot) + '"></div>' : '');
+      } else if (curActType === 'repeatAction') {
         cfg.stopWhen = cfg.stopWhen || { operator: 'all', conditions: [] };
         cfg.stopWhen.conditions = cfg.stopWhen.conditions || [];
         var hasLoopEdge = ((state.doc && state.doc.edges) || []).some(function(e) { return e.from === node.id && e.port === 'loop'; });
@@ -553,7 +847,7 @@ String getCanvasJsPart3() {
           cfg.action.config = cfg.action.config || {};
         }
         var innerTypes = sortByAlphaLabel(['adjustColorTemperature','adjustLevel','turnOn','turnOff','toggle','setCircadianCT','setLevel','sendNotification','speak'], actionTypeLabel);
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;">' +
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;">' +
           '<div class="hfb-field"><label>Minutes</label><input id="insMin" type="number" min="0" class="hfb-input" value="' + (cfg.minutes || 0) + '"></div>' +
           '<div class="hfb-field"><label>Seconds</label><input id="insSec" type="number" min="0" class="hfb-input" value="' + (cfg.seconds !== undefined ? cfg.seconds : 30) + '"></div>' +
           '<div class="hfb-field"><label>±Jitter (s)</label><input id="insJitterSec" type="number" min="0" class="hfb-input" value="' + (cfg.randomJitterSeconds || '') + '"></div>' +
@@ -564,20 +858,20 @@ String getCanvasJsPart3() {
           '<option value="loop"' + (isLoopMode ? ' selected' : '') + '>Multi-Step Subgraph (LOOP Branch Port)</option>' +
         '</select></div>' +
         (isLoopMode
-          ? '<div class="hfb-field"><div style="font-size:12px;color:var(--hfb-muted);">Connect repeated steps to this node&rsquo;s <strong>LOOP</strong> output port on the canvas; steps on <strong>Next</strong> run after the repeat completes.</div></div>'
+          ? '<div class="hfb-field"><div style="font-size:0.875rem;color:var(--hfb-muted);">Connect repeated steps to this node&rsquo;s <strong>LOOP</strong> output port on the canvas; steps on <strong>Next</strong> run after the repeat completes.</div></div>'
           : ('<div class="hfb-cond-card"><div class="font-bold">Repeated Action</div>' +
               '<select id="insRepActType" class="hfb-input">' +
                 innerTypes.map(function(it) { return '<option value="' + it + '"' + (((cfg.action && cfg.action.type) || 'toggle') === it ? ' selected' : '') + '>' + esc(actionTypeLabel(it)) + '</option>'; }).join('') +
               '</select>' +
-              renderDevicePickerHtml('rep_inner_devs', (cfg.action && cfg.action.config && cfg.action.config.deviceIds) || [], null) +
+              renderDevicePickerHtml('rep_inner_devs', (cfg.action && cfg.action.config && cfg.action.config.deviceIds) || [], capFilterForStep((cfg.action && cfg.action.type) || 'toggle')) +
               ((cfg.action && (cfg.action.type === 'sendNotification' || cfg.action.type === 'speak'))
                 ? '<input id="insRepMsg" type="text" class="hfb-input" placeholder="Message..." value="' + esc((cfg.action.config && cfg.action.config.message) || '') + '">'
                 : ((cfg.action && cfg.action.type === 'setLevel') ? '<input id="insRepLvl" type="number" min="0" max="100" class="hfb-input" placeholder="Level %" value="' + ((cfg.action.config && cfg.action.config.level !== undefined) ? cfg.action.config.level : 100) + '">' : '')) +
             '</div>')) +
         '<div class="hfb-field"><label>Stop Repeat When Conditions True</label><div id="insRepStopConds">' + renderConditionGroupEditorHtml(cfg.stopWhen, 'rep_stop') + '</div></div>';
 ''' + "\n" + '''
-      } else if (node.type === 'setVolume') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      } else if (curActType === 'setVolume') {
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Mute Option</label><select id="insMuteOp" class="hfb-input">' +
             '<option value=""' + (!cfg.mute ? ' selected' : '') + '>Set Volume Only</option>' +
             '<option value="mute"' + (cfg.mute === 'mute' ? ' selected' : '') + '>Mute Speaker</option>' +
@@ -585,52 +879,62 @@ String getCanvasJsPart3() {
           '</select></div>' +
           '<div class="hfb-field"><label>Speaker Volume (0..100%)</label><input id="insVol" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.volume !== undefined ? cfg.volume : 50) + '"></div></div>' +
           '<div class="hfb-field"><label>Or Volume From Number Variable</label>' + renderNumberVarRefSelectHtml('insVolVar', cfg.volumeVar) + '</div>';
-      } else if (node.type === 'setColor') {
+      } else if (curActType === 'setColor') {
         var curColMode = cfg.mode || 'custom';
+        var curH = Number(cfg.hue !== undefined ? cfg.hue : 11);
+        var curS = Number(cfg.saturation !== undefined ? cfg.saturation : 100);
+        var matchedPreset = NAMED_COLOR_PRESETS.find(function(p) { return p[2] === curH && p[3] === curS; });
+        var curPresetKey = matchedPreset ? matchedPreset[0] : 'custom';
         specificHtml += '<div class="hfb-field"><label>Color Mode</label><select id="insColorMode" class="hfb-input">' +
-          '<option value="custom"' + (curColMode === 'custom' ? ' selected' : '') + '>Custom Hue &amp; Saturation</option>' +
+          '<option value="custom"' + (curColMode === 'custom' ? ' selected' : '') + '>Custom / Named Color</option>' +
           '<option value="random"' + (curColMode === 'random' ? ' selected' : '') + '>Random Color</option>' +
           '<option value="stepHue"' + (curColMode === 'stepHue' || curColMode === 'stephue' ? ' selected' : '') + '>Step Hue (±Delta)</option>' +
           '<option value="toggle"' + (curColMode === 'toggle' ? ' selected' : '') + '>Toggle Color (Off if already matching)</option>' +
         '</select></div>' +
         ((curColMode === 'stepHue' || curColMode === 'stephue')
-          ? ('<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div class="hfb-field"><label>Hue Delta (-100..+100)</label><input id="insDeltaHue" type="number" min="-100" max="100" class="hfb-input" value="' + (cfg.deltaHue !== undefined ? cfg.deltaHue : 5) + '"></div><div class="hfb-field"><label>Saturation (0-100)</label><input id="insSat" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.saturation !== undefined ? cfg.saturation : 100) + '"></div></div>')
-          : ('<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
-              '<div class="hfb-field"><label>Hue (0-100)</label><input id="insHue" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.hue !== undefined ? cfg.hue : 11) + '"' + (curColMode === 'random' ? ' disabled' : '') + '></div>' +
-              '<div class="hfb-field"><label>Saturation (0-100)</label><input id="insSat" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.saturation !== undefined ? cfg.saturation : 100) + '"' + (curColMode === 'random' ? ' disabled' : '') + '></div>' +
+          ? ('<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div class="hfb-field"><label>Hue Delta (-100..+100)</label><input id="insDeltaHue" type="number" min="-100" max="100" class="hfb-input" value="' + (cfg.deltaHue !== undefined ? cfg.deltaHue : 5) + '"></div><div class="hfb-field"><label>Saturation (0-100)</label><input id="insSat" type="number" min="0" max="100" class="hfb-input" value="' + curS + '"></div></div>')
+          : ((curColMode !== 'random'
+              ? ('<div class="hfb-field"><label>Color Preset</label><select id="insColorPreset" class="hfb-input">' +
+                  '<option value="custom"' + (curPresetKey === 'custom' ? ' selected' : '') + '>Custom Hue &amp; Saturation</option>' +
+                  NAMED_COLOR_PRESETS.map(function(p) { return '<option value="' + p[0] + '"' + (curPresetKey === p[0] ? ' selected' : '') + '>' + esc(p[1] + ' (H:' + p[2] + ', S:' + p[3] + ')') + '</option>'; }).join('') +
+                '</select></div>')
+              : '') +
+            '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+              '<div class="hfb-field"><label>Hue (0-100)</label><input id="insHue" type="number" min="0" max="100" class="hfb-input" value="' + curH + '"' + (curColMode === 'random' ? ' disabled' : '') + '></div>' +
+              '<div class="hfb-field"><label>Saturation (0-100)</label><input id="insSat" type="number" min="0" max="100" class="hfb-input" value="' + curS + '"' + (curColMode === 'random' ? ' disabled' : '') + '></div>' +
               '<div class="hfb-field"><label>Level (0-100)</label><input id="insLevel" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.level !== undefined ? cfg.level : 40) + '"></div></div>' +
               '<div class="hfb-field"><label>Or Level From Number Variable</label>' + renderNumberVarRefSelectHtml('insLvlVar', cfg.levelVar) + '</div>'));
-      } else if (node.type === 'setColorTemperature') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Color Temperature (Kelvin)</label><input id="insCt" type="number" class="hfb-input" value="' + (cfg.colorTemperature || 2700) + '"></div>' +
+      } else if (curActType === 'setColorTemperature') {
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Color Temperature (Kelvin)</label><input id="insCt" type="number" class="hfb-input" value="' + (cfg.colorTemperature || 2700) + '"></div>' +
           '<div class="hfb-field"><label>Dimmer Level (Optional)</label><input id="insLevel" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.level !== undefined ? cfg.level : '') + '"></div></div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>CT From Variable</label>' + renderNumberVarRefSelectHtml('insCtVar', cfg.ctVar) + '</div>' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>CT From Variable</label>' + renderNumberVarRefSelectHtml('insCtVar', cfg.ctVar) + '</div>' +
           '<div class="hfb-field"><label>Level From Variable</label>' + renderNumberVarRefSelectHtml('insLvlVar', cfg.levelVar) + '</div></div>';
-      } else if (node.type === 'adjustColorTemperature') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+      } else if (curActType === 'adjustColorTemperature') {
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
           '<div class="hfb-field"><label>CT Delta (±Kelvin)</label><input id="insDelta" type="number" min="-5000" max="5000" step="50" class="hfb-input" value="' + (cfg.delta !== undefined ? cfg.delta : 200) + '"></div>' +
           '<div class="hfb-field"><label>Min CT (K)</label><input id="insMinCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.minCT || 1800) + '"></div>' +
           '<div class="hfb-field"><label>Max CT (K)</label><input id="insMaxCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.maxCT || 6500) + '"></div>' +
         '</div>' +
         '<div class="hfb-field"><label>Or Delta From Number Variable</label>' + renderNumberVarRefSelectHtml('insDeltaVar', cfg.deltaVar) + '</div>';
-      } else if (node.type === 'setCircadianCT') {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      } else if (curActType === 'setCircadianCT') {
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Night / Warm CT (K)</label><input id="insMinCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.minCT || 2700) + '"></div>' +
           '<div class="hfb-field"><label>Solar Noon / Cool CT (K)</label><input id="insMaxCt" type="number" min="1500" max="9000" class="hfb-input" value="' + (cfg.maxCT || 5500) + '"></div>' +
         '</div>' +
         '<div class="hfb-field"><label><input type="checkbox" id="insCircBri"' + (cfg.adjustBrightness ? ' checked' : '') + '> Also scale dimmer brightness along solar curve</label></div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+        '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Min Brightness (%)</label><input id="insMinLvl" type="number" min="1" max="100" class="hfb-input" value="' + (cfg.minLevel !== undefined ? cfg.minLevel : 30) + '"></div>' +
           '<div class="hfb-field"><label>Max Brightness (%)</label><input id="insMaxLvl" type="number" min="1" max="100" class="hfb-input" value="' + (cfg.maxLevel !== undefined ? cfg.maxLevel : 100) + '"></div>' +
         '</div>' +
         '<div class="hfb-field"><label><input type="checkbox" id="insCircOnlyOn"' + (cfg.onlyWhenOn !== false ? ' checked' : '') + '> Only update lights currently turned On</label></div>';
-      } else if (node.type === 'pingHost') {
+      } else if (curActType === 'pingHost') {
         var pingSc = (cfg.resultScope || 'local') === 'global' ? 'global' : 'local';
         var pingPool = pingSc === 'global' ? getSortedHubVars() : getDocLocalVars();
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 90px;gap:8px;">' +
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 90px;gap:8px;">' +
           '<div class="hfb-field"><label>Host or IP Address</label><input id="insPingHost" type="text" class="hfb-input" placeholder="e.g. 192.168.1.1" value="' + esc(cfg.host || '') + '"></div>' +
           '<div class="hfb-field"><label>Count (1..5)</label><input id="insPingCnt" type="number" min="1" max="5" class="hfb-input" value="' + (cfg.count || 3) + '"></div>' +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+        '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
           '<div class="hfb-field"><label>Store Metric</label><select id="insPingField" class="hfb-input">' +
             '<option value="packetLoss"' + (cfg.resultField !== 'rttAvg' ? ' selected' : '') + '>Packet Loss %</option>' +
             '<option value="rttAvg"' + (cfg.resultField === 'rttAvg' ? ' selected' : '') + '>Avg RTT (ms)</option>' +
@@ -643,70 +947,131 @@ String getCanvasJsPart3() {
             pingPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.resultVar === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
           '</select></div>' +
         '</div>';
-      } else if (node.type === 'setLightEffect') {
-        specificHtml += '<div class="hfb-field"><label>Light Effect ID</label><input id="insEffectId" type="number" min="1" max="999" class="hfb-input" value="' + (cfg.effectId || 1) + '"></div>';
-      } else if (node.type === 'controlPlayer') {
+      } else if (curActType === 'setLightEffect') {
+        var lightEffOpts = getDevicesJsonMapAttr(cfg.deviceIds, 'lightEffects');
+        if (lightEffOpts.length > 0) {
+          var curEffId = Number(cfg.effectId || lightEffOpts[0].id || 1);
+          specificHtml += '<div class="hfb-field"><label>Light Effect</label><select id="insEffectId" class="hfb-input">' +
+            lightEffOpts.map(function(e) { return '<option value="' + e.id + '"' + (curEffId === e.id ? ' selected' : '') + '>' + esc(e.label) + '</option>'; }).join('') +
+          '</select></div>';
+        } else {
+          specificHtml += '<div class="hfb-field"><label>Light Effect ID</label><input id="insEffectId" type="number" min="1" max="999" class="hfb-input" value="' + (cfg.effectId || 1) + '"></div>';
+        }
+      } else if (curActType === 'controlPlayer') {
         var pCmds = sortByAlphaLabel(['mute','nextTrack','pause','play','playTrack','previousTrack','setVolume','stop','toggleMuteUnmute','togglePlayPause','unmute','volumeDown','volumeUp'], humanizeCamel);
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Media Command</label><select id="insDevCmd" class="hfb-input">' +
             pCmds.map(function(c) { return '<option value="' + c + '"' + ((cfg.command || 'play') === c ? ' selected' : '') + '>' + esc(humanizeCamel(c)) + '</option>'; }).join('') +
           '</select></div>' +
           '<div class="hfb-field"><label>Volume (Optional 0..100%)</label><input id="insVol" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.volume !== undefined && cfg.volume !== null ? cfg.volume : '') + '"></div>' +
         '</div>' +
         '<div class="hfb-field"><label>Track URI / URL (For Play Track)</label><input id="insTrackUri" type="text" class="hfb-input" value="' + esc(cfg.trackUri || '') + '"></div>';
-      } else if (node.type === 'sendNotification' || node.type === 'speak') {
-        specificHtml += '<div class="hfb-field"><label>Message <span style="font-weight:400;color:var(--hfb-muted);font-size:11px;">(Supports %device%, %value%, %date%, %time%, %varName%)</span></label><textarea id="insMsg" rows="3" class="hfb-input">' + esc(cfg.message || '') + '</textarea></div>' +
+      } else if (curActType === 'sendNotification' || curActType === 'speak') {
+        specificHtml += '<div class="hfb-field"><label>Message <span style="font-weight:400;color:var(--hfb-muted);font-size:0.75rem;">(Supports %device%, %value%, %date%, %time%, %varName%)</span></label><textarea id="insMsg" rows="3" class="hfb-input">' + esc(cfg.message || '') + '</textarea></div>' +
           '<div class="hfb-field"><label><input type="checkbox" id="insRandomPick"' + (cfg.randomPick ? ' checked' : '') + '> Pick random message separated by &ldquo;;&rdquo;</label></div>';
-        if (node.type === 'speak') {
-          specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Speaker Volume (0..100%)</label><input id="insVol" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.volume !== undefined && cfg.volume !== null ? cfg.volume : '') + '"></div>' +
+        if (curActType === 'speak') {
+          specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div class="hfb-field"><label>Speaker Volume (0..100%)</label><input id="insVol" type="number" min="0" max="100" class="hfb-input" value="' + (cfg.volume !== undefined && cfg.volume !== null ? cfg.volume : '') + '"></div>' +
             '<div class="hfb-field"><label>Or Volume Variable</label>' + renderNumberVarRefSelectHtml('insVolVar', cfg.volumeVar) + '</div></div>';
         }
-      } else if (node.type === 'customCommand') {
-        var curParamsCsv = Array.isArray(cfg.parameters) ? cfg.parameters.map(function(p) { return (p && typeof p === 'object') ? String(p.value !== undefined ? p.value : '') : String(p !== undefined ? p : ''); }).join(', ') : '';
-        specificHtml += '<div class="hfb-field"><label>Device Command Name</label><input id="insDevCmd" type="text" class="hfb-input" placeholder="e.g. refresh, configure, setEffect" value="' + esc(cfg.command || '') + '"></div>' +
-          '<div class="hfb-field"><label>Parameters (Optional, comma-separated)</label><input id="insCustomParams" type="text" class="hfb-input" placeholder="Leave blank for no parameters" value="' + esc(curParamsCsv) + '"></div>';
-      } else if (node.type === 'httpRequest') {
-        specificHtml += '<div style="display:grid;grid-template-columns:120px 1fr;gap:8px;">' +
+      } else if (curActType === 'customCommand') {
+        var cmdSpecs = getDevicesCommandSpecs(cfg.deviceIds);
+        if (cmdSpecs.length > 0) {
+          var curCmdName = cfg.command || cmdSpecs[0].name;
+          var matchedSpec = cmdSpecs.find(function(cs) { return cs.name === curCmdName; });
+          var isCustomCmd = Boolean(curCmdName && !matchedSpec);
+          specificHtml += '<div class="hfb-field"><label>Device Command</label><select id="insDevCmdPick" class="hfb-input">' +
+            cmdSpecs.map(function(cs) {
+              var pSig = cs.params.length > 0 ? (' (' + cs.params.map(function(p) { return p.type || 'STRING'; }).join(', ') + ')') : '';
+              return '<option value="' + esc(cs.name) + '"' + (!isCustomCmd && curCmdName === cs.name ? ' selected' : '') + '>' + esc(cs.name + pSig) + '</option>';
+            }).join('') +
+            '<option value="__custom__"' + (isCustomCmd ? ' selected' : '') + '>Custom command name...</option>' +
+          '</select></div>';
+          if (isCustomCmd) {
+            var fbParamsCsv = Array.isArray(cfg.parameters) ? cfg.parameters.map(function(p) { return (p && typeof p === 'object') ? String(p.value !== undefined ? p.value : '') : String(p !== undefined ? p : ''); }).join(', ') : '';
+            specificHtml += '<div class="hfb-field"><label>Custom Command Name</label><input id="insDevCmd" type="text" class="hfb-input" value="' + esc(curCmdName) + '"></div>' +
+              '<div class="hfb-field"><label>Parameters (Optional, comma-separated)</label><input id="insCustomParams" type="text" class="hfb-input" value="' + esc(fbParamsCsv) + '"></div>';
+          } else {
+            if (!cfg.command) cfg.command = curCmdName;
+            var spParams = matchedSpec ? matchedSpec.params : [];
+            if (spParams.length === 0) {
+              specificHtml += '<div style="font-size:0.875rem;color:var(--hfb-muted);margin-bottom:6px;">No parameters required for <code>' + esc(curCmdName) + '()</code>.</div>';
+            } else {
+              var curPArr = Array.isArray(cfg.parameters) ? cfg.parameters : [];
+              spParams.forEach(function(ps, pIdx) {
+                var pType = String(ps.type || 'STRING').toUpperCase();
+                var pRaw = curPArr[pIdx];
+                var pVal = (pRaw && typeof pRaw === 'object') ? (pRaw.value !== undefined ? pRaw.value : '') : (pRaw !== undefined ? pRaw : '');
+                var pLbl = (ps.name || ('Parameter #' + (pIdx + 1))) + ' (' + pType + ')';
+                if (Array.isArray(ps.constraints) && ps.constraints.length > 0) {
+                  var cOpts = sortByAlphaLabel(ps.constraints.map(String), function(x) { return x; });
+                  specificHtml += '<div class="hfb-field"><label>' + esc(pLbl) + '</label><select class="hfb-input" data-cmd-pidx="' + pIdx + '" data-cmd-ptype="ENUM">' +
+                    cOpts.map(function(co) { return '<option value="' + esc(co) + '"' + (String(pVal) === co ? ' selected' : '') + '>' + esc(co) + '</option>'; }).join('') +
+                  '</select></div>';
+                } else if (pType === 'NUMBER') {
+                  specificHtml += '<div class="hfb-field"><label>' + esc(pLbl) + '</label><input type="number" step="any" class="hfb-input" data-cmd-pidx="' + pIdx + '" data-cmd-ptype="NUMBER" value="' + esc(pVal) + '"></div>';
+                } else {
+                  specificHtml += '<div class="hfb-field"><label>' + esc(pLbl) + '</label><input type="text" class="hfb-input" data-cmd-pidx="' + pIdx + '" data-cmd-ptype="' + esc(pType) + '" value="' + esc(pVal) + '"></div>';
+                }
+              });
+            }
+          }
+        } else {
+          var curParamsCsv = Array.isArray(cfg.parameters) ? cfg.parameters.map(function(p) { return (p && typeof p === 'object') ? String(p.value !== undefined ? p.value : '') : String(p !== undefined ? p : ''); }).join(', ') : '';
+          specificHtml += '<div class="hfb-field"><label>Device Command Name</label><input id="insDevCmd" type="text" class="hfb-input" placeholder="e.g. refresh, configure, setEffect" value="' + esc(cfg.command || '') + '"></div>' +
+            '<div class="hfb-field"><label>Parameters (Optional, comma-separated)</label><input id="insCustomParams" type="text" class="hfb-input" placeholder="Leave blank for no parameters" value="' + esc(curParamsCsv) + '"></div>';
+        }
+      } else if (curActType === 'httpRequest') {
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:120px 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Method</label><select id="insHttpMethod" class="hfb-input">' +
             ['GET','POST','PUT'].map(function(m) { return '<option value="' + m + '"' + (String(cfg.method || 'GET').toUpperCase() === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') +
           '</select></div>' +
           '<div class="hfb-field"><label>URL</label><input id="insHttpUrl" type="text" class="hfb-input" placeholder="http://..." value="' + esc(cfg.url || '') + '"></div>' +
         '</div>' +
-        '<div class="hfb-field"><label>Body (Optional, for POST / PUT)</label><textarea id="insHttpBody" rows="3" class="hfb-input">' + esc(cfg.body || '') + '</textarea></div>';
-      } else if (node.type === 'appendToFile') {
+        '<div class="hfb-field"><label>Body (Optional, for POST / PUT)</label><textarea id="insHttpBody" rows="3" class="hfb-input">' + esc(cfg.body || '') + '</textarea></div>' +
+        '<div class="hfb-field"><label><input type="checkbox" id="insHttpIgnoreSsl"' + (cfg.ignoreSSLIssues ? ' checked' : '') + '> Ignore Self-Signed TLS / SSL Certificate Issues (LAN HTTPS)</label></div>';
+      } else if (curActType === 'appendToFile') {
         specificHtml += '<div class="hfb-field"><label>Hubitat Local File Name</label><input id="insFileName" type="text" class="hfb-input" placeholder="e.g. alerts.txt" value="' + esc(cfg.fileName || 'alerts.txt') + '"></div>' +
-          '<div class="hfb-field"><label>Line Text <span style="font-weight:400;color:var(--hfb-muted);font-size:11px;">(Supports %date%, %time%, %device%, %value%, %lowBatterySummary%, %inactiveDevicesSummary%)</span></label><textarea id="insMsg" rows="3" class="hfb-input">' + esc(cfg.message || cfg.text || '%date% %time% - %device%: %value%') + '</textarea></div>';
-      } else if (node.type === 'mirrorDevices') {
+          '<div class="hfb-field"><label>Line Text <span style="font-weight:400;color:var(--hfb-muted);font-size:0.75rem;">(Supports %date%, %time%, %device%, %value%, %lowBatterySummary%, %inactiveDevicesSummary%)</span></label><textarea id="insMsg" rows="3" class="hfb-input">' + esc(cfg.message || cfg.text || '%date% %time% - %device%: %value%') + '</textarea></div>';
+      } else if (curActType === 'mirrorDevices') {
         var mSortedDevs = sortByAlphaLabel(state.devices || [], function(d) { return d.name; });
         specificHtml += '<div class="hfb-field"><label>Source Device</label><select id="insSrcDev" class="hfb-input">' +
           '<option value=""' + (!cfg.sourceDeviceId ? ' selected' : '') + '>Triggering Device (Bidirectional / Event Source)</option>' +
           mSortedDevs.map(function(d) { return '<option value="' + d.id + '"' + (Number(cfg.sourceDeviceId) === Number(d.id) ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
         '</select></div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px;">' +
-          '<label><input type="checkbox" id="insMirSw"' + (cfg.syncSwitch !== false ? ' checked' : '') + '> Sync Switch On/Off</label>' +
-          '<label><input type="checkbox" id="insMirOff"' + (cfg.forwardOff !== false ? ' checked' : '') + '> Forward Off</label>' +
-          '<label><input type="checkbox" id="insMirLvl"' + (cfg.syncLevel !== false ? ' checked' : '') + '> Sync Dimmer Level</label>' +
-          '<label><input type="checkbox" id="insMirCt"' + (cfg.syncColorTemperature ? ' checked' : '') + '> Sync Color Temp</label>' +
-          '<label><input type="checkbox" id="insMirCol"' + (cfg.syncColor ? ' checked' : '') + '> Sync RGB Color</label>' +
-          '<label><input type="checkbox" id="insMirLck"' + (cfg.syncLock ? ' checked' : '') + '> Sync Lock State</label>' +
+        '<div class="hfb-compact-checks" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.875rem;">' +
+          '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="insMirSw"' + (cfg.syncSwitch !== false ? ' checked' : '') + '> <span>Sync Switch On/Off</span></label>' +
+          '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="insMirOff"' + (cfg.forwardOff !== false ? ' checked' : '') + '> <span>Forward Off</span></label>' +
+          '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="insMirLvl"' + (cfg.syncLevel !== false ? ' checked' : '') + '> <span>Sync Dimmer Level</span></label>' +
+          '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="insMirCt"' + (cfg.syncColorTemperature ? ' checked' : '') + '> <span>Sync Color Temp</span></label>' +
+          '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="insMirCol"' + (cfg.syncColor ? ' checked' : '') + '> <span>Sync RGB Color</span></label>' +
+          '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="insMirLck"' + (cfg.syncLock ? ' checked' : '') + '> <span>Sync Lock State</span></label>' +
         '</div>';
-      } else if (node.type === 'syncThermostatSensors') {
+      } else if (curActType === 'syncThermostatSensors') {
         specificHtml += '<div class="hfb-field"><label>Remote Temperature Sensors (Averaged)</label>' + renderDevicePickerHtml('therm_sensor_devs', cfg.sensorDeviceIds || [], 'TemperatureMeasurement') + '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+        '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
           '<div class="hfb-field"><label>Target Heat°</label><input id="insTargetHeatSp" type="number" step="0.5" class="hfb-input" value="' + (cfg.targetHeatingSetpoint !== undefined && cfg.targetHeatingSetpoint !== null ? cfg.targetHeatingSetpoint : '') + '"></div>' +
           '<div class="hfb-field"><label>Target Cool°</label><input id="insTargetCoolSp" type="number" step="0.5" class="hfb-input" value="' + (cfg.targetCoolingSetpoint !== undefined && cfg.targetCoolingSetpoint !== null ? cfg.targetCoolingSetpoint : '') + '"></div>' +
           '<div class="hfb-field"><label>Sensor Offset°</label><input id="insSensorOffset" type="number" step="0.5" class="hfb-input" value="' + (cfg.sensorOffset !== undefined ? cfg.sensorOffset : 0) + '"></div>' +
         '</div>';
-      } else if (node.type === 'logMessage') {
+      } else if (curActType === 'logMessage') {
         specificHtml += '<div class="hfb-field"><label>Log Level</label><select id="insLogLevel" class="hfb-input">' +
           ['debug', 'error', 'info', 'warn'].map(function(lv) { return '<option value="' + lv + '"' + ((cfg.level || 'info') === lv ? ' selected' : '') + '>' + lv.toUpperCase() + '</option>'; }).join('') +
         '</select></div>' +
         '<div class="hfb-field"><label>Log Message</label><textarea id="insMsg" rows="2" class="hfb-input">' + esc(cfg.message || '') + '</textarea></div>';
       }
-      if (['turnOn','turnOff','toggle','setLevel','adjustLevel','adjustColorTemperature','setCircadianCT','startLevelChange','stopLevelChange','setColor','setColorTemperature','lock','unlock','openShade','closeShade','setShadePosition','mirrorDevices','customCommand'].indexOf(node.type) !== -1) {
-        specificHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+''' + "\n" + '''
+      if (['turnOn','turnOff','toggle','setLevel','setColor','setColorTemperature','setModeLighting'].indexOf(curActType) !== -1) {
+        var supportsAutoOff = (curActType !== 'turnOff');
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:' + (supportsAutoOff ? '1fr 1fr' : '1fr') + ';gap:8px;">' +
+          '<div class="hfb-field"><label>Delay Before Action (Sec, Opt)</label><input id="insActDelaySec" type="number" min="0" class="hfb-input" placeholder="0 (Immediate)" value="' + (cfg.delaySeconds ? cfg.delaySeconds : '') + '"></div>' +
+          (supportsAutoOff ? '<div class="hfb-field"><label>Auto-Off After (Sec, Opt)</label><input id="insActAutoOffSec" type="number" min="0" class="hfb-input" placeholder="0 (Disabled)" value="' + (cfg.autoOffSeconds ? cfg.autoOffSeconds : '') + '"></div>' : '') +
+        '</div>';
+      }
+      if (['turnOn','turnOff','toggle','setLevel','adjustLevel','adjustColorTemperature','setCircadianCT','startLevelChange','stopLevelChange','setColor','setColorTemperature','setModeLighting','lock','unlock','openShade','closeShade','setShadePosition','mirrorDevices','customCommand','restoreDevices'].indexOf(curActType) !== -1) {
+        var supportsRandPick = (curActType !== 'restoreDevices');
+        specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:' + (supportsRandPick ? '1fr 1fr' : '1fr') + ';gap:8px;">' +
           '<div class="hfb-field"><label>Metering (0..2000 ms, opt)</label><input id="insMeteringMs" type="number" min="0" max="2000" step="25" class="hfb-input" placeholder="0" value="' + (cfg.meteringMs !== undefined && cfg.meteringMs !== null && Number(cfg.meteringMs) > 0 ? cfg.meteringMs : '') + '"></div>' +
-          '<div class="hfb-field"><label>Random Subset (0=All, opt)</label><input id="insRandPickCnt" type="number" min="0" max="100" class="hfb-input" placeholder="All devices" value="' + (cfg.randomPickCount !== undefined && cfg.randomPickCount !== null && Number(cfg.randomPickCount) > 0 ? cfg.randomPickCount : '') + '"></div>' +
+          (supportsRandPick ? '<div class="hfb-field"><label>Random Subset (0=All, opt)</label><input id="insRandPickCnt" type="number" min="0" max="100" class="hfb-input" placeholder="All devices" value="' + (cfg.randomPickCount !== undefined && cfg.randomPickCount !== null && Number(cfg.randomPickCount) > 0 ? cfg.randomPickCount : '') + '"></div>' : '') +
         '</div>' +
         '<div class="hfb-field"><label><input type="checkbox" id="insSendTwice"' + (cfg.sendTwice ? ' checked' : '') + '> Send command twice (150 ms hardware retry)</label></div>';
       }
@@ -719,63 +1084,320 @@ String getCanvasJsPart3() {
     document.getElementById('insLabel').oninput = function(e) { node.label = e.target.value; setDirty(true); renderCanvas(); };
     syncStepActionsFooter(node.id, node);
 
+    bodyEl.querySelectorAll('[data-trig-sub-idx]').forEach(function(tabBtn) {
+      tabBtn.onclick = function() {
+        state.activeTriggerSubIdx = Number(tabBtn.getAttribute('data-trig-sub-idx') || 0);
+        openInspector(node.id);
+      };
+    });
+    var addOrTrigBtn = document.getElementById('insAddOrTrigBtn');
+    if (addOrTrigBtn) {
+      addOrTrigBtn.onclick = function() {
+        if (!Array.isArray(node.config.additionalTriggers)) node.config.additionalTriggers = [];
+        var defDevs = defaultDeviceIdsForCap('Switch');
+        node.config.additionalTriggers.push({
+          id: 'or_' + Date.now().toString(36) + '_' + (node.config.additionalTriggers.length + 1),
+          type: 'switch',
+          config: { deviceIds: defDevs, event: 'on', matchMode: 'any', staysSeconds: 0 }
+        });
+        state.activeTriggerSubIdx = node.config.additionalTriggers.length;
+        setDirty(true);
+        openInspector(node.id);
+        renderCanvas();
+      };
+    }
+    var remOrTrigBtn = document.getElementById('insRemOrTrigBtn');
+    if (remOrTrigBtn) {
+      remOrTrigBtn.onclick = function() {
+        if (!Array.isArray(node.config.additionalTriggers) || node.config.additionalTriggers.length === 0) return;
+        if (curTrigSubIdx === 0) {
+          var promoted = node.config.additionalTriggers.shift();
+          var rest = node.config.additionalTriggers;
+          node.type = (promoted && promoted.type) ? promoted.type : 'switch';
+          node.config = JSON.parse(JSON.stringify((promoted && promoted.config) ? promoted.config : {}));
+          delete node.config.additionalTriggers;
+          if (rest.length > 0) node.config.additionalTriggers = rest;
+        } else {
+          node.config.additionalTriggers.splice(curTrigSubIdx - 1, 1);
+          if (node.config.additionalTriggers.length === 0) delete node.config.additionalTriggers;
+          var maxSub = Array.isArray(node.config.additionalTriggers) ? node.config.additionalTriggers.length : 0;
+          if (state.activeTriggerSubIdx > maxSub) state.activeTriggerSubIdx = maxSub;
+        }
+        setDirty(true);
+        openInspector(node.id);
+        renderCanvas();
+      };
+    }
+
+    bodyEl.querySelectorAll('[data-act-sub-idx]').forEach(function(tabBtn) {
+      tabBtn.onclick = function() {
+        state.activeActionSubIdx = Number(tabBtn.getAttribute('data-act-sub-idx') || 0);
+        openInspector(node.id);
+      };
+    });
+    var addThenActBtn = document.getElementById('insAddThenActBtn');
+    if (addThenActBtn) {
+      addThenActBtn.onclick = function() {
+        if (!Array.isArray(node.config.additionalActions)) node.config.additionalActions = [];
+        node.config.additionalActions.push({
+          id: 'then_' + Date.now().toString(36) + '_' + (node.config.additionalActions.length + 1),
+          type: 'turnOn',
+          config: { deviceIds: defaultDeviceIdsForCap('Switch') }
+        });
+        state.activeActionSubIdx = node.config.additionalActions.length;
+        setDirty(true);
+        openInspector(node.id);
+        renderCanvas();
+      };
+    }
+    function extractAllActionSteps(actNode) {
+      var baseCopy = JSON.parse(JSON.stringify((actNode && actNode.config) ? actNode.config : {}));
+      var subsCopy = Array.isArray(baseCopy.additionalActions) ? baseCopy.additionalActions : [];
+      delete baseCopy.additionalActions;
+      var arr = [{ id: 'step_0', type: (actNode && actNode.type) ? actNode.type : 'turnOn', config: baseCopy }];
+      subsCopy.forEach(function(s, idx) {
+        if (s && typeof s === 'object') {
+          var sc = JSON.parse(JSON.stringify(s.config || {}));
+          delete sc.additionalActions;
+          arr.push({ id: s.id || ('then_' + Date.now().toString(36) + '_' + (idx + 1)), type: s.type || 'turnOn', config: sc });
+        }
+      });
+      return arr;
+    }
+    function applyActionStepsToNode(actNode, stepsArr) {
+      if (!actNode || !Array.isArray(stepsArr) || stepsArr.length === 0) return;
+      var first = stepsArr[0];
+      actNode.type = first.type || 'turnOn';
+      var nextCfg = JSON.parse(JSON.stringify(first.config || {}));
+      delete nextCfg.additionalActions;
+      if (stepsArr.length > 1) {
+        nextCfg.additionalActions = stepsArr.slice(1).map(function(s, i) {
+          var sc = JSON.parse(JSON.stringify(s.config || {}));
+          delete sc.additionalActions;
+          return { id: (s.id && s.id !== 'step_0') ? s.id : ('then_' + Date.now().toString(36) + '_' + (i + 1)), type: s.type || 'turnOn', config: sc };
+        });
+      }
+      actNode.config = nextCfg;
+    }
+    var mergeNextActBtn = document.getElementById('insMergeNextActBtn');
+    if (mergeNextActBtn) {
+      mergeNextActBtn.onclick = function() {
+        if (!state.doc || !Array.isArray(state.doc.edges) || !Array.isArray(state.doc.nodes)) return;
+        var outE = state.doc.edges.filter(function(e) { return e && e.from === node.id && (e.port || 'next') === 'next'; });
+        if (outE.length !== 1) return;
+        var nextId = outE[0].to;
+        var inCnt = state.doc.edges.filter(function(e) { return e && e.to === nextId; }).length;
+        var nextN = (nextId && nextId !== node.id && inCnt === 1) ? state.doc.nodes.find(function(x) { return x && x.id === nextId; }) : null;
+        if (!nextN || nextN.kind !== 'action' || nextN.type === 'repeatAction' || nextN.disabled) return;
+        var curSteps = extractAllActionSteps(node);
+        var nextSteps = extractAllActionSteps(nextN);
+        var focusIdx = curSteps.length;
+        applyActionStepsToNode(node, curSteps.concat(nextSteps));
+        state.doc.edges = state.doc.edges.filter(function(e) { return !(e && e.from === node.id && e.to === nextId); });
+        state.doc.edges.forEach(function(e) { if (e && e.from === nextId) e.from = node.id; });
+        state.doc.nodes = state.doc.nodes.filter(function(x) { return x && x.id !== nextId; });
+        state.activeActionSubIdx = focusIdx;
+        setDirty(true);
+        renderCanvas();
+        openInspector(node.id);
+      };
+    }
+    var moveActPrevBtn = document.getElementById('insMoveActPrevBtn');
+    if (moveActPrevBtn) {
+      moveActPrevBtn.onclick = function() {
+        var steps = extractAllActionSteps(node);
+        if (curActSubIdx <= 0 || curActSubIdx >= steps.length) return;
+        var tmp = steps[curActSubIdx - 1];
+        steps[curActSubIdx - 1] = steps[curActSubIdx];
+        steps[curActSubIdx] = tmp;
+        applyActionStepsToNode(node, steps);
+        state.activeActionSubIdx = curActSubIdx - 1;
+        setDirty(true);
+        renderCanvas();
+        openInspector(node.id);
+      };
+    }
+    var moveActNextBtn = document.getElementById('insMoveActNextBtn');
+    if (moveActNextBtn) {
+      moveActNextBtn.onclick = function() {
+        var steps = extractAllActionSteps(node);
+        if (curActSubIdx < 0 || curActSubIdx >= steps.length - 1) return;
+        var tmp = steps[curActSubIdx + 1];
+        steps[curActSubIdx + 1] = steps[curActSubIdx];
+        steps[curActSubIdx] = tmp;
+        applyActionStepsToNode(node, steps);
+        state.activeActionSubIdx = curActSubIdx + 1;
+        setDirty(true);
+        renderCanvas();
+        openInspector(node.id);
+      };
+    }
+    var splitThenActBtn = document.getElementById('insSplitThenActBtn');
+    if (splitThenActBtn) {
+      splitThenActBtn.onclick = function() {
+        if (!state.doc || !Array.isArray(state.doc.nodes) || !Array.isArray(state.doc.edges)) return;
+        var steps = extractAllActionSteps(node);
+        if (steps.length <= 1 || curActSubIdx < 0 || curActSubIdx >= steps.length) return;
+        var picked = steps[curActSubIdx];
+        var newId = genId('act');
+        var newCard = {
+          id: newId,
+          kind: 'action',
+          type: picked.type || 'turnOn',
+          label: actionTypeLabel(picked.type || 'turnOn'),
+          config: JSON.parse(JSON.stringify(picked.config || {}))
+        };
+        if (curActSubIdx === 0) {
+          applyActionStepsToNode(node, steps.slice(1));
+          state.doc.edges.forEach(function(e) { if (e && e.to === node.id) e.to = newId; });
+          state.doc.edges.push({ from: newId, port: 'next', to: node.id });
+          var nIdx0 = state.doc.nodes.indexOf(node);
+          state.doc.nodes.splice(nIdx0 >= 0 ? nIdx0 : state.doc.nodes.length, 0, newCard);
+        } else if (curActSubIdx === steps.length - 1) {
+          applyActionStepsToNode(node, steps.slice(0, steps.length - 1));
+          state.doc.edges.forEach(function(e) { if (e && e.from === node.id && (e.port || 'next') === 'next') e.from = newId; });
+          state.doc.edges.push({ from: node.id, port: 'next', to: newId });
+          var nIdxL = state.doc.nodes.indexOf(node);
+          state.doc.nodes.splice(nIdxL >= 0 ? (nIdxL + 1) : state.doc.nodes.length, 0, newCard);
+        } else {
+          var headSteps = steps.slice(0, curActSubIdx);
+          var tailSteps = steps.slice(curActSubIdx + 1);
+          applyActionStepsToNode(node, headSteps);
+          var tailId = genId('act');
+          var tailCard = { id: tailId, kind: 'action', type: tailSteps[0].type || 'turnOn', label: actionTypeLabel(tailSteps[0].type || 'turnOn'), config: {} };
+          applyActionStepsToNode(tailCard, tailSteps);
+          state.doc.edges.forEach(function(e) { if (e && e.from === node.id && (e.port || 'next') === 'next') e.from = tailId; });
+          state.doc.edges.push({ from: node.id, port: 'next', to: newId });
+          state.doc.edges.push({ from: newId, port: 'next', to: tailId });
+          var nIdxM = state.doc.nodes.indexOf(node);
+          state.doc.nodes.splice(nIdxM >= 0 ? (nIdxM + 1) : state.doc.nodes.length, 0, newCard, tailCard);
+        }
+        state.selectedNodeId = newId;
+        state.activeActionSubIdx = 0;
+        setDirty(true);
+        renderCanvas();
+        openInspector(newId);
+      };
+    }
+    var remThenActBtn = document.getElementById('insRemThenActBtn');
+    if (remThenActBtn) {
+      remThenActBtn.onclick = function() {
+        if (!Array.isArray(node.config.additionalActions) || node.config.additionalActions.length === 0) return;
+        if (curActSubIdx === 0) {
+          var promotedAct = node.config.additionalActions.shift();
+          var restActs = node.config.additionalActions;
+          node.type = (promotedAct && promotedAct.type) ? promotedAct.type : 'turnOn';
+          node.config = JSON.parse(JSON.stringify((promotedAct && promotedAct.config) ? promotedAct.config : {}));
+          delete node.config.additionalActions;
+          if (restActs.length > 0) node.config.additionalActions = restActs;
+        } else {
+          node.config.additionalActions.splice(curActSubIdx - 1, 1);
+          if (node.config.additionalActions.length === 0) delete node.config.additionalActions;
+          var maxActSub = Array.isArray(node.config.additionalActions) ? node.config.additionalActions.length : 0;
+          if (state.activeActionSubIdx > maxActSub) state.activeActionSubIdx = maxActSub;
+        }
+        setDirty(true);
+        openInspector(node.id);
+        renderCanvas();
+      };
+    }
+    bodyEl.querySelectorAll('[data-picker-toggle]').forEach(function(tBtn) {
+      tBtn.onclick = function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var pk = tBtn.getAttribute('data-picker-toggle');
+        if (!state.devPickerShowAll) state.devPickerShowAll = {};
+        state.devPickerShowAll[pk] = !state.devPickerShowAll[pk];
+        openInspector(node.id);
+      };
+    });
+
     var typeEl = document.getElementById('insType');
     if (typeEl) {
       typeEl.onchange = function(e) {
-        node.type = e.target.value;
         if (node.kind === 'trigger') {
+          activeTrigSpec.type = e.target.value;
           var defTrigEvts = {
             acceleration: 'active', carbonMonoxide: 'detected', contact: 'open', door: 'open',
             lock: 'locked', motion: 'active', presence: 'present', shock: 'detected',
             smoke: 'detected', sound: 'detected', switch: 'on', thermostatMode: 'heat',
             thermostatOperatingState: 'heating', valve: 'open', water: 'wet', windowShade: 'open', button: 'pushed'
           };
-          if (defTrigEvts[node.type]) cfg.event = defTrigEvts[node.type];
-          if (node.type === 'hsmStatus' && (!Array.isArray(cfg.statuses) || !cfg.statuses.length)) cfg.statuses = ['armedAway'];
-          if (node.type === 'hsmAlert' && (!Array.isArray(cfg.alerts) || !cfg.alerts.length)) cfg.alerts = ['any'];
-          if (node.type === 'periodic') {
+          if (defTrigEvts[activeTrigSpec.type]) cfg.event = defTrigEvts[activeTrigSpec.type];
+          if (activeTrigSpec.type === 'hsmStatus' && (!Array.isArray(cfg.statuses) || !cfg.statuses.length)) cfg.statuses = ['armedAway'];
+          if (activeTrigSpec.type === 'hsmAlert' && (!Array.isArray(cfg.alerts) || !cfg.alerts.length)) cfg.alerts = ['any'];
+          if (activeTrigSpec.type === 'periodic') {
             if (!cfg.everyValue) cfg.everyValue = 5;
             if (!cfg.everyUnit) cfg.everyUnit = 'minutes';
           }
-          if (node.type === 'variable') {
+          if (activeTrigSpec.type === 'variable') {
             var defHv = getSortedHubVars()[0];
             if (!cfg.varName && defHv) cfg.varName = defHv.name;
             if (!cfg.operator) cfg.operator = 'changes';
           }
-        } else if (node.kind === 'action') {
-          if (node.type === 'setHsm' && !cfg.operation) cfg.operation = 'armAway';
-          if (node.type === 'startLevelChange' && !cfg.direction) cfg.direction = 'up';
-          if ((node.type === 'controlGarageDoor' || node.type === 'controlValve') && !cfg.command) cfg.command = 'open';
-          if (node.type === 'controlSiren' && !cfg.command) cfg.command = 'both';
-          if (node.type === 'playChime' && !cfg.soundNumber) cfg.soundNumber = 1;
-          if (node.type === 'adjustLevel' && cfg.delta === undefined) cfg.delta = 10;
-          if (node.type === 'adjustColorTemperature') {
+          if (activeTrigSpec.type === 'customAttribute') {
+            if (!Array.isArray(cfg.deviceIds) || cfg.deviceIds.length === 0) cfg.deviceIds = defaultDeviceIdsForCap('Actuator');
+            var caAttrsInit = getDevicesUnionAttributes(cfg.deviceIds);
+            if (!cfg.attribute) cfg.attribute = caAttrsInit[0] || 'switch';
+            if (!cfg.operator) cfg.operator = 'eq';
+          }
+          if (activeTrigSpec.type === 'deviceHealth') {
+            if (!Array.isArray(cfg.deviceIds) || cfg.deviceIds.length === 0) cfg.deviceIds = defaultDeviceIdsForCap(null);
+            if (cfg.checkOffline === undefined) cfg.checkOffline = true;
+            if (cfg.inactiveHours === undefined) cfg.inactiveHours = 24;
+          }
+        } else if (node.kind === 'wait') {
+          node.type = e.target.value;
+          if (node.type === 'waitForEvent') {
+            if (!cfg.eventType) cfg.eventType = 'switch';
+            if (!Array.isArray(cfg.deviceIds) || cfg.deviceIds.length === 0) cfg.deviceIds = defaultDeviceIdsForCap('Switch');
+            if (!cfg.event) cfg.event = 'off';
+          }
+        } else {
+          if (node.kind === 'action' && node.type !== 'repeatAction') activeActSpec.type = e.target.value;
+          else node.type = e.target.value;
+          var nextAType = (node.kind === 'action' && node.type !== 'repeatAction') ? activeActSpec.type : node.type;
+          if (node.kind === 'action') {
+          if (nextAType === 'setHsm' && !cfg.operation) cfg.operation = 'armAway';
+          if (nextAType === 'startLevelChange' && !cfg.direction) cfg.direction = 'up';
+          if ((nextAType === 'controlGarageDoor' || nextAType === 'controlValve') && !cfg.command) cfg.command = 'open';
+          if (nextAType === 'controlSiren' && !cfg.command) cfg.command = 'both';
+          if (nextAType === 'playChime' && !cfg.soundNumber) cfg.soundNumber = 1;
+          if (nextAType === 'adjustLevel' && cfg.delta === undefined) cfg.delta = 10;
+          if (nextAType === 'adjustColorTemperature') {
             if (cfg.delta === undefined) cfg.delta = 200;
             if (!cfg.minCT) cfg.minCT = 1800;
             if (!cfg.maxCT) cfg.maxCT = 6500;
           }
-          if (node.type === 'setCircadianCT') {
+          if (nextAType === 'setCircadianCT') {
             if (!cfg.minCT) cfg.minCT = 2700;
             if (!cfg.maxCT) cfg.maxCT = 5500;
             if (cfg.onlyWhenOn === undefined) cfg.onlyWhenOn = true;
           }
-          if (node.type === 'pingHost') {
+          if (nextAType === 'pingHost') {
             if (!cfg.host) cfg.host = '192.168.1.1';
             if (!cfg.count) cfg.count = 3;
           }
-          if (node.type === 'appendToFile') {
+          if (nextAType === 'appendToFile') {
             if (!cfg.fileName) cfg.fileName = 'alerts.txt';
             if (!cfg.message) cfg.message = '%date% %time% - %device%: %value%';
           }
-          if (node.type === 'mirrorDevices') {
+          if (nextAType === 'mirrorDevices') {
             if (cfg.syncSwitch === undefined) cfg.syncSwitch = true;
             if (cfg.syncLevel === undefined) cfg.syncLevel = true;
             if (cfg.forwardOff === undefined) cfg.forwardOff = true;
           }
-          if (node.type === 'syncThermostatSensors') {
+          if (nextAType === 'syncThermostatSensors') {
             if (!Array.isArray(cfg.sensorDeviceIds)) cfg.sensorDeviceIds = defaultDeviceIdsForCap('TemperatureMeasurement');
           }
-          if (node.type === 'setVariable' && !cfg.operation) cfg.operation = 'set';
+          if (nextAType === 'setModeLighting') {
+            if (!cfg.presets || typeof cfg.presets !== 'object') {
+              cfg.presets = {};
+              sortedModes.forEach(function(m, mi) { cfg.presets[String(m.id)] = (mi === 0) ? { action: 'on', level: 80 } : { action: 'skip' }; });
+            }
+          }
+          if (nextAType === 'setVariable' && !cfg.operation) cfg.operation = 'set';
+          }
         }
         setDirty(true);
         openInspector(node.id);
@@ -789,7 +1411,23 @@ String getCanvasJsPart3() {
         var ids = [];
         devBox.querySelectorAll('input[type="checkbox"]:checked').forEach(function(cb) { ids.push(Number(cb.value)); });
         cfg.deviceIds = ids;
+        var effActT = (node.kind === 'action') ? (activeActSpec.type || node.type) : '';
+        var isBtnTrig = (node.kind === 'trigger' && activeTrigSpec.type === 'button') || (node.kind === 'wait' && node.type === 'waitForEvent' && cfg.eventType === 'button');
+        var isBtnAct = (node.kind === 'action' && effActT === 'pushButton');
+        var needsMetaRefresh = isBtnTrig || isBtnAct ||
+          (node.kind === 'trigger' && activeTrigSpec.type === 'customAttribute') ||
+          (node.kind === 'wait' && node.type === 'waitForEvent' && cfg.eventType === 'customAttribute') ||
+          (node.kind === 'action' && ['customCommand','setFanSpeed','controlThermostat','setLightEffect','playChime'].indexOf(effActT) !== -1);
+        if (isBtnTrig || isBtnAct) {
+          var detBtns = resolveDeviceButtonCount(ids);
+          if (detBtns > 0 && Number(cfg.buttonNumber || 0) > detBtns) {
+            cfg.buttonNumber = isBtnTrig ? 0 : 1;
+          }
+        }
         setDirty(true);
+        if (needsMetaRefresh) {
+          openInspector(node.id);
+        }
         renderCanvas();
       };
     }
@@ -860,23 +1498,28 @@ String getCanvasJsPart3() {
       };
     };
     bindVal('insTime', 'time', false);
-    bindVal('insAnchor', 'anchor', false);
-    bindVal('insOffset', 'offsetMinutes', true);
+    bindVal('insAnchor', 'anchor', false, true);
+    bindVal('insOffset', 'offsetMinutes', true, true);
     bindVal('insOp', 'operator', false);
     bindVal('insVal', 'value', true);
     bindVal('insValTxt', 'value', false);
     bindVal('insVarScope', 'scope', false, true);
-    bindVal('insVarName', 'varName', false);
+    bindVal('insVarName', 'varName', false, true);
     bindVal('insVarOp', 'operation', false, true);
     bindVal('insCmpSrc', 'compareSource', false, true);
     bindVal('insCmpScope', 'compareScope', false, true);
     bindVal('insCmpVar', 'compareVarName', false);
-    bindVal('insCmpDev', 'compareDeviceId', true);
+    bindVal('insCmpDev', 'compareDeviceId', true, true);
     bindVal('insCmpAttr', 'compareAttribute', false);
     bindVal('insSrcScope', 'sourceScope', false, true);
     bindVal('insSrcVar', 'sourceVarName', false);
-    bindVal('insSrcDev', 'sourceDeviceId', true);
+    bindVal('insSrcDev', 'sourceDeviceId', true, true);
     bindVal('insSrcAttr', 'sourceAttribute', false);
+    bindVal('insCustomAttr', 'attribute', false, true);
+    bindVal('insInactHours', 'inactiveHours', true);
+    bindVal('insInactMins', 'inactiveMinutes', true);
+    bindVal('insActDelaySec', 'delaySeconds', true);
+    bindVal('insActAutoOffSec', 'autoOffSeconds', true);
     bindVal('insFlowTargetType', 'targetType', false, true);
     bindVal('insFlowOp', 'operation', false, true);
     bindVal('insColorMode', 'mode', false, true);
@@ -898,7 +1541,7 @@ String getCanvasJsPart3() {
     bindVal('insBtnNum', 'buttonNumber', true);
     bindVal('insBtnAct', 'action', false);
     bindVal('insStays', 'staysSeconds', true);
-    bindVal('insTimeout', 'timeoutSeconds', true);
+    bindVal('insTimeout', 'timeoutSeconds', true, true);
     bindVal('insWaitOp', 'operator', false);
     bindVal('insTimeType', 'timeType', false, true);
     bindVal('insMin', 'minutes', true);
@@ -944,9 +1587,109 @@ String getCanvasJsPart3() {
     bindVal('insPingField', 'resultField', false);
     bindVal('insPingScope', 'resultScope', false, true);
     bindVal('insPingVar', 'resultVar', false);
-    [['insSendTwice','sendTwice'],['insRandomUpTo','randomUpTo'],['insCircBri','adjustBrightness'],['insCircOnlyOn','onlyWhenOn']].forEach(function(pair) {
+    [['insSendTwice','sendTwice'],['insRandomUpTo','randomUpTo'],['insCircBri','adjustBrightness'],['insCircOnlyOn','onlyWhenOn'],['insCheckOffline','checkOffline'],['insHttpIgnoreSsl','ignoreSSLIssues']].forEach(function(pair) {
       var cbOpt = document.getElementById(pair[0]);
       if (cbOpt) cbOpt.onchange = function(e) { cfg[pair[1]] = e.target.checked; setDirty(true); renderCanvas(); };
+    });
+    var waitEvTypeEl = document.getElementById('insWaitEvType');
+    if (waitEvTypeEl) {
+      waitEvTypeEl.onchange = function(e) {
+        var nextEvT = e.target.value;
+        cfg.eventType = nextEvT;
+        var defEvCaps = capFilterForStep(nextEvT);
+        if (!Array.isArray(cfg.deviceIds) || cfg.deviceIds.length === 0) {
+          cfg.deviceIds = defaultDeviceIdsForCap(Array.isArray(defEvCaps) ? defEvCaps[0] : null);
+        }
+        setDirty(true);
+        openInspector(node.id);
+        renderCanvas();
+      };
+    }
+    var slotPickEl = document.getElementById('insSlotPick');
+    if (slotPickEl) {
+      slotPickEl.onchange = function(e) {
+        if (e.target.value === '__custom__') {
+          cfg.slot = 'custom_slot';
+          setDirty(true);
+          openInspector(node.id);
+          renderCanvas();
+        } else {
+          cfg.slot = e.target.value;
+          setDirty(true);
+          openInspector(node.id);
+          renderCanvas();
+        }
+      };
+    }
+    var colPresetEl = document.getElementById('insColorPreset');
+    if (colPresetEl) {
+      colPresetEl.onchange = function(e) {
+        var hit = NAMED_COLOR_PRESETS.find(function(p) { return p[0] === e.target.value; });
+        if (hit) {
+          cfg.hue = hit[2];
+          cfg.saturation = hit[3];
+          setDirty(true);
+          openInspector(node.id);
+          renderCanvas();
+        }
+      };
+    }
+    var cmdPickEl = document.getElementById('insDevCmdPick');
+    if (cmdPickEl) {
+      cmdPickEl.onchange = function(e) {
+        if (e.target.value === '__custom__') {
+          cfg.command = 'customCommand';
+          cfg.parameters = [];
+        } else {
+          cfg.command = e.target.value;
+          var spHit = getDevicesCommandSpecs(cfg.deviceIds).find(function(cs) { return cs.name === cfg.command; });
+          cfg.parameters = (spHit && Array.isArray(spHit.params)) ? spHit.params.map(function(ps) {
+            var pt = String(ps.type || 'STRING').toUpperCase();
+            if (Array.isArray(ps.constraints) && ps.constraints.length > 0) return { type: 'ENUM', value: String(ps.constraints[0]) };
+            if (pt === 'NUMBER') return { type: 'NUMBER', value: 0 };
+            return { type: pt, value: '' };
+          }) : [];
+        }
+        setDirty(true);
+        openInspector(node.id);
+        renderCanvas();
+      };
+    }
+    bodyEl.querySelectorAll('[data-cmd-pidx]').forEach(function(pInp) {
+      pInp.onchange = function() {
+        var pIdx = Number(pInp.getAttribute('data-cmd-pidx'));
+        var pType = pInp.getAttribute('data-cmd-ptype') || 'STRING';
+        if (!Array.isArray(cfg.parameters)) cfg.parameters = [];
+        cfg.parameters[pIdx] = {
+          type: pType,
+          value: (pType === 'NUMBER') ? (pInp.value === '' ? 0 : Number(pInp.value)) : pInp.value
+        };
+        setDirty(true);
+        renderCanvas();
+      };
+    });
+    bodyEl.querySelectorAll('[data-ml-mode]').forEach(function(mlInp) {
+      mlInp.onchange = function() {
+        var mk = mlInp.getAttribute('data-ml-mode');
+        var mf = mlInp.getAttribute('data-ml-field');
+        if (!cfg.presets || typeof cfg.presets !== 'object') cfg.presets = {};
+        cfg.presets[mk] = cfg.presets[mk] || { action: 'skip', level: 80 };
+        if (mf === 'action') {
+          cfg.presets[mk].action = mlInp.value;
+          if (mlInp.value === 'on' && cfg.presets[mk].level === undefined) cfg.presets[mk].level = 80;
+          setDirty(true);
+          openInspector(node.id);
+          renderCanvas();
+          return;
+        }
+        if (mf === 'level') cfg.presets[mk].level = (mlInp.value === '' ? 80 : Number(mlInp.value));
+        else if (mf === 'colorTemperature') {
+          if (mlInp.value === '') delete cfg.presets[mk].colorTemperature;
+          else cfg.presets[mk].colorTemperature = Number(mlInp.value);
+        }
+        setDirty(true);
+        renderCanvas();
+      };
     });
     var thermSensBox = bodyEl.querySelector('[data-dev-picker="therm_sensor_devs"]');
     if (thermSensBox) {
@@ -1081,10 +1824,27 @@ String getCanvasJsPart3() {
         var bEl = document.getElementById('insDecBranch_' + bIdx);
         if (bEl) bindConditionGroupEditorEvents(bEl, b, function() { openInspector(node.id); });
       });
+      bodyEl.querySelectorAll('[data-del-dec-br]').forEach(function(delBtn) {
+        delBtn.onclick = function() {
+          var bIdx = Number(delBtn.getAttribute('data-del-dec-br'));
+          if (bIdx <= 0 || !cfg.branches[bIdx]) return;
+          var removed = cfg.branches.splice(bIdx, 1)[0];
+          var remPort = removed && removed.port ? removed.port : ('b' + bIdx);
+          if (state.doc && Array.isArray(state.doc.edges)) {
+            state.doc.edges = state.doc.edges.filter(function(e) { return !(e.from === node.id && e.port === remPort); });
+          }
+          setDirty(true);
+          openInspector(node.id);
+          renderCanvas();
+        };
+      });
       var addBrBtn = document.getElementById('addElseIfBtn');
       if (addBrBtn) {
         addBrBtn.onclick = function() {
+          var usedP = {};
+          cfg.branches.forEach(function(b) { if (b && b.port) usedP[String(b.port)] = true; });
           var nextIdx = cfg.branches.length;
+          while (usedP['b' + nextIdx]) nextIdx++;
           cfg.branches.push({ port: 'b' + nextIdx, label: 'ELSE-IF #' + nextIdx, operator: 'all', conditions: [] });
           setDirty(true);
           openInspector(node.id);
@@ -1093,12 +1853,14 @@ String getCanvasJsPart3() {
       }
     }
     initCanvasPrimeDropdowns(bodyEl);
+    initCanvasPrimeSwitches(bodyEl);
   }
 
   function openModal(title, bodyHtml, footerHtml) {
     cleanupCanvasPrimeDropdowns(document.getElementById('modalBody'));
     document.getElementById('modalTitle').textContent = title;
     document.getElementById('modalBody').innerHTML = bodyHtml;
+    initCanvasPrimeSwitches(document.getElementById('modalBody'));
     document.getElementById('modalFooter').innerHTML = footerHtml || '<button class="hfb-btn" onclick="document.getElementById(\\'modalBackdrop\\').style.display=\\'none\\'">Close</button>';
     var mb = document.getElementById('modalBackdrop');
     mb.onclick = function(e) { if (e && e.target === mb) closeModal(); };
@@ -1113,11 +1875,64 @@ String getCanvasJsPart3() {
     document.getElementById('confirmBackdrop').style.display = 'none';
   }
 
+  function reloadActiveFlowFromExternalUpdate() {
+    if (!state.activeFlowId) return;
+    var fid = state.activeFlowId;
+    Promise.all([
+      apiGet('/api/flows/get', { flowId: fid }),
+      apiGet('/api/flows/list')
+    ]).then(function(pair) {
+      var flowRes = pair[0];
+      var listRes = pair[1];
+      if (listRes && Array.isArray(listRes.flows)) {
+        state.flows = listRes.flows;
+        if (!CFG.embed) renderFlowSidebar();
+      }
+      if (flowRes && flowRes.success) {
+        applyLoadedFlow(flowRes);
+        if (!CFG.embed) {
+          closeModal();
+          var inspEl = document.getElementById('inspectorDrawer');
+          if (inspEl && state.selectedNodeId) {
+            var stillExists = (state.doc && state.doc.nodes || []).some(function(n) { return n.id === state.selectedNodeId; }) || state.selectedNodeId === '__req__';
+            if (stillExists && inspEl.style.display !== 'none') openInspector(state.selectedNodeId);
+            else { state.selectedNodeId = null; inspEl.style.display = 'none'; }
+          }
+        }
+      }
+    });
+  }
+
+  function openExternalFlowUpdatedPrompt(actorStr, modKey) {
+    state.promptedExternalModKey = modKey;
+    var isMcp = String(actorStr || '').toUpperCase().indexOf('MCP') !== -1;
+    var srcLabel = isMcp ? 'MCP' : (actorStr && actorStr !== 'UI' ? actorStr : 'another session');
+    document.getElementById('confirmModalTitle').textContent = isMcp ? 'Flow Updated by MCP' : 'Flow Updated';
+    document.getElementById('confirmModalBody').innerHTML =
+      '<i class="fa-regular fa-arrows-rotate" style="font-size:1.5rem;color:var(--hfb-accent);margin-top:2px;flex-shrink:0;"></i>' +
+      '<div style="flex:1;min-width:0;"><strong>' + esc(state.activeFlowName || 'This Flow') + '</strong> has been updated by <strong>' + esc(srcLabel) + '</strong> and will now be reloaded.</div>';
+    document.getElementById('confirmModalFooter').innerHTML =
+      '<div style="display:flex;align-items:center;gap:8px;">' +
+        '<button id="confirmModalYesBtn" type="button" class="hfb-btn hfb-btn-primary"><i class="fa-regular fa-arrows-rotate"></i> Reload Flow</button>' +
+      '</div>';
+    var doReloadNow = function() {
+      closeConfirmModal();
+      reloadActiveFlowFromExternalUpdate();
+    };
+    document.getElementById('confirmModalCloseBtn').onclick = doReloadNow;
+    document.getElementById('confirmModalYesBtn').onclick = doReloadNow;
+    var cb = document.getElementById('confirmBackdrop');
+    cb.onclick = function(e) { if (e && e.target === cb) doReloadNow(); };
+    cb.style.display = 'flex';
+    try { document.getElementById('confirmModalYesBtn').focus(); } catch (eF) {}
+  }
+
   function openConfirmModal(title, htmlMsg, confirmLabel, isDanger, onConfirm) {
     document.getElementById('confirmModalTitle').textContent = title || 'Confirmation';
     document.getElementById('confirmModalBody').innerHTML =
-      '<i class="fa-regular fa-triangle-exclamation" style="font-size:20px;color:' + (isDanger ? 'var(--hfb-err)' : 'var(--hfb-warn)') + ';margin-top:2px;flex-shrink:0;"></i>' +
+      '<i class="fa-regular fa-triangle-exclamation" style="font-size:1.5rem;color:' + (isDanger ? 'var(--hfb-err)' : 'var(--hfb-warn)') + ';margin-top:2px;flex-shrink:0;"></i>' +
       '<div style="flex:1;min-width:0;">' + htmlMsg + '</div>';
+    initCanvasPrimeSwitches(document.getElementById('confirmModalBody'));
     document.getElementById('confirmModalFooter').innerHTML =
       '<div style="display:flex;align-items:center;gap:8px;">' +
         '<button id="confirmModalNoBtn" type="button" class="hfb-btn">Cancel</button>' +
@@ -1156,7 +1971,7 @@ String getCanvasJsPart3() {
       var submitCreate = function() {
         var rName = inp ? inp.value.trim() : '';
         btn.disabled = true;
-        btn.textContent = 'Creating...';
+        btn.innerHTML = '<i class="fa-regular fa-spinner fa-spin"></i> Creating...';
         apiPost('/api/flows/create', { name: rName, paused: false }).then(function(res) {
           closeConfirmModal();
           if (!res || !res.success) {
@@ -1187,6 +2002,94 @@ String getCanvasJsPart3() {
     createAndLoad();
   }
 
+  function openDuplicateFlowModal(preselectedFlowId) {
+    closeActionsMenu();
+    var sortedFlows = sortByAlphaLabel(state.flows || [], function(f) { return f.name || ''; });
+    if (sortedFlows.length === 0) {
+      showBanner('No existing flows available to duplicate', 'warn', 3000);
+      return;
+    }
+    var launchDupDialog = function() {
+      var initSrcId = preselectedFlowId || state.activeFlowId || sortedFlows[0].id;
+      var initSrcObj = sortedFlows.find(function(f) { return Number(f.id) === Number(initSrcId); }) || sortedFlows[0];
+      var defaultCopyName = function(fObj) { return ((fObj && fObj.name) ? fObj.name : 'Flow') + ' (Copy)'; };
+      openModal('Duplicate Flow',
+        '<div style="display:flex;flex-direction:column;gap:12px;">' +
+          '<div class="hfb-field" style="margin:0;">' +
+            '<label for="dupSourceFlowSelect">Flow to Duplicate</label>' +
+            '<select id="dupSourceFlowSelect" class="hfb-input">' +
+              sortedFlows.map(function(f) {
+                return '<option value="' + f.id + '"' + (Number(f.id) === Number(initSrcObj.id) ? ' selected' : '') + '>' + esc(f.name || ('Flow #' + f.id)) + '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div class="hfb-field" style="margin:0;">' +
+            '<label for="dupNewFlowNameInput">New Flow Name</label>' +
+            '<input id="dupNewFlowNameInput" type="text" class="hfb-input" placeholder="Enter new Flow name..." value="' + esc(defaultCopyName(initSrcObj)) + '">' +
+          '</div>' +
+        '</div>',
+        '<button id="dupCancelModalBtn" type="button" class="hfb-btn">Cancel</button>' +
+        '<button id="dupConfirmSaveBtn" type="button" class="hfb-btn hfb-btn-primary"><i class="fa-regular fa-copy"></i> Duplicate &amp; Save</button>');
+      initCanvasPrimeDropdowns(document.getElementById('modalBody'));
+      var selEl = document.getElementById('dupSourceFlowSelect');
+      var nameEl = document.getElementById('dupNewFlowNameInput');
+      var cancelEl = document.getElementById('dupCancelModalBtn');
+      var saveEl = document.getElementById('dupConfirmSaveBtn');
+      var lastAutoName = defaultCopyName(initSrcObj);
+      var manualEdited = false;
+      if (cancelEl) cancelEl.onclick = closeModal;
+      if (nameEl) {
+        nameEl.oninput = function() {
+          manualEdited = (nameEl.value.trim() !== '' && nameEl.value !== lastAutoName);
+        };
+      }
+      if (selEl) {
+        selEl.onchange = function() {
+          var chosen = sortedFlows.find(function(f) { return Number(f.id) === Number(selEl.value); });
+          var nextAuto = defaultCopyName(chosen);
+          if (nameEl && (!manualEdited || !nameEl.value.trim() || nameEl.value === lastAutoName)) {
+            nameEl.value = nextAuto;
+            manualEdited = false;
+          }
+          lastAutoName = nextAuto;
+        };
+      }
+      var submitDuplicate = function() {
+        var srcId = selEl ? Number(selEl.value) : Number(initSrcObj.id);
+        var newNm = nameEl ? nameEl.value.trim() : '';
+        if (!srcId) return;
+        if (saveEl) { saveEl.disabled = true; saveEl.innerHTML = '<i class="fa-regular fa-spinner fa-spin"></i> Duplicating...'; }
+        apiPost('/api/flows/duplicate', { sourceFlowId: srcId, name: newNm }).then(function(res) {
+          closeModal();
+          if (!res || !res.success) {
+            showBanner((res && (res.validationErrors ? res.validationErrors.join('; ') : res.error)) || 'Duplicate failed', 'err');
+            return;
+          }
+          if (res.summary && Array.isArray(res.summary.flows)) {
+            state.flows = res.summary.flows;
+          }
+          apiGet('/api/flows/get', { flowId: res.flowId }).then(function(rFull) {
+            if (rFull && rFull.success) applyLoadedFlow(rFull);
+            showBanner('Duplicated Flow as "' + ((rFull && rFull.name) || res.name || newNm) + '"', 'ok', 3500);
+          });
+        }).catch(function() { closeModal(); });
+      };
+      if (saveEl) saveEl.onclick = submitDuplicate;
+      if (nameEl) {
+        nameEl.onkeydown = function(ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); submitDuplicate(); }
+          else if (ev.key === 'Escape') { closeModal(); }
+        };
+        setTimeout(function() { try { nameEl.focus(); nameEl.select(); } catch (eF) {} }, 25);
+      }
+    };
+    if (state.dirty) {
+      openConfirmModal('Discard Unsaved Changes', 'Duplicate a Flow and discard unsaved changes to <strong>' + esc(state.activeFlowName) + '</strong>?', 'Discard Changes', true, launchDupDialog);
+      return;
+    }
+    launchDupDialog();
+  }
+
   document.getElementById('modalCloseBtn').onclick = closeModal;
   document.getElementById('closeInspectorBtn').onclick = function() {
     deselectInspectorNode();
@@ -1204,7 +2107,7 @@ String getCanvasJsPart3() {
     localStorage.setItem('hfb_layout_dir', state.layoutDir);
     syncToolbar();
     renderCanvas();
-    centerFlowInViewport(true);
+    centerFlowInViewport(false);
   };
 
   document.getElementById('flowSearchInput').oninput = function(e) {
@@ -1228,9 +2131,14 @@ String getCanvasJsPart3() {
     setDirty(true);
   };
 
+''' + "\n" + '''
   document.getElementById('newFlowBtn').onclick = function() {
     openNewFlowModal();
   };
+  ['dupFlowSideBtn', 'dupFlowMenuBtn'].forEach(function(dId) {
+    var dBtn = document.getElementById(dId);
+    if (dBtn) dBtn.onclick = function() { openDuplicateFlowModal(state.activeFlowId); };
+  });
 
   document.getElementById('saveFlowBtn').onclick = function() {
     if (!state.activeFlowId || !state.doc) return;
@@ -1271,7 +2179,6 @@ String getCanvasJsPart3() {
           renderFlowAttributesPanel();
           broadcastFlowPauseSync({ flowId: state.activeFlowId, paused: state.paused });
           pollLiveFlowStatus(true);
-          showBanner(state.paused ? 'Flow paused' : 'Flow resumed', 'info', 2500);
         } else {
           tbPauseBtnEl.disabled = false;
         }
@@ -1284,19 +2191,42 @@ String getCanvasJsPart3() {
   document.getElementById('simulateBtn').onclick = function() {
     closeActionsMenu();
     if (!state.activeFlowId) return;
-    apiPost('/api/flows/simulate', { flowId: state.activeFlowId }).then(function(res) {
-      if (!res || !res.success) return showBanner((res && res.error) || 'Simulation failed', 'err');
-      state.simulatedIds = {};
-      (res.simulatedPath || []).forEach(function(s) { state.simulatedIds[s.nodeId] = true; });
-      renderCanvas();
-      var lines = (res.simulatedPath || []).map(function(s, i) {
-        return (i + 1) + '. [' + s.kind.toUpperCase() + '] ' + (s.summary || (s.label + ' -> ' + s.selectedPort));
-      }).join('\\n');
-      openModal('Dry-Run Simulation — ' + state.activeFlowName,
-        '<div style="margin-bottom:10px;">Would trigger right now: <strong>' + (res.wouldExecuteOnTrigger ? 'YES' : 'NO (Paused or Required Expression FALSE)') + '</strong></div>' +
-        '<pre style="background:var(--hfb-bg);padding:12px;border-radius:var(--border-radius,0.5rem);border:1px solid var(--hfb-border);overflow:auto;font-size:12.5px;">' + esc(lines || '(No downstream steps)') + '</pre>', '');
-    });
+    if (state.simSession && state.simSession.active && document.getElementById('simulatorDrawer').style.display !== 'none') {
+      closeInteractiveSimulator(false);
+    } else {
+      openInteractiveSimulator();
+    }
   };
+
+  function triggerResetActiveFlowModal() {
+    closeActionsMenu();
+    if (!state.activeFlowId) return;
+    window._hfbResetVarsChk = false;
+    var msgHtml = '<div>Clear all in-flight <strong>Pending Waits</strong>, <strong>Active Repeats</strong>, <strong>Trigger Stays Timers</strong>, and <strong>Captured Device Snapshots</strong> on <strong>' + esc(state.activeFlowName) + '</strong>?' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-size:1rem;">' +
+      '<input type="checkbox" onchange="window._hfbResetVarsChk=this.checked;">' +
+      '<span>Also reset Local Variables to initial values</span></label></div>';
+    openConfirmModal('Reset Flow State', msgHtml, 'Reset State', false, function() {
+      var doVars = Boolean(window._hfbResetVarsChk);
+      apiPost('/api/flows/reset', { flowId: state.activeFlowId, resetLocalVars: doVars }).then(function(res) {
+        if (res && res.success) {
+          if (res.summary && Array.isArray(res.summary.flows)) {
+            state.flows = res.summary.flows;
+            renderFlowSidebar();
+          }
+          pollLiveFlowStatus();
+          showBanner('Reset flow state (' + (res.clearedWaits || 0) + ' wait, ' + (res.clearedRepeats || 0) + ' repeat, ' + (res.clearedStays || 0) + ' timer cleared)', 'ok', 2800);
+        } else {
+          showBanner((res && res.error) || 'Failed to reset flow state', 'err');
+        }
+      });
+    });
+  }
+
+  var rstFlowBtnEl = document.getElementById('resetFlowStateBtn');
+  if (rstFlowBtnEl) {
+    rstFlowBtnEl.onclick = triggerResetActiveFlowModal;
+  }
 
   document.getElementById('runNowBtn').onclick = function() {
     closeActionsMenu();
@@ -1346,9 +2276,9 @@ String getCanvasJsPart3() {
 
     var localRowsHtml = '';
     if (!hasRule) {
-      localRowsHtml = '<div style="padding:12px;color:var(--hfb-muted);font-size:12.5px;">Select or create a Flow first to manage flow-scoped Local Variables.</div>';
+      localRowsHtml = '<div style="padding:12px;color:var(--hfb-muted);font-size:0.875rem;">Select or create a Flow first to manage flow-scoped Local Variables.</div>';
     } else if (lVars.length === 0) {
-      localRowsHtml = '<div style="padding:12px;color:var(--hfb-muted);font-size:12.5px;border:1px dashed var(--hfb-border);border-radius:var(--border-radius,0.5rem);text-align:center;">No Local Variables defined on this flow yet. Add one above.</div>';
+      localRowsHtml = '<div style="padding:12px;color:var(--hfb-muted);font-size:0.875rem;border:1px dashed var(--hfb-border);border-radius:var(--border-radius,0.5rem);text-align:center;">No Local Variables defined on this flow yet. Add one above.</div>';
     } else {
       localRowsHtml = lVars.map(function(v, idx) {
         var vTp = (v.type || 'string').toLowerCase();
@@ -1357,60 +2287,60 @@ String getCanvasJsPart3() {
         var liveValRaw = (state.localVariableValues && state.localVariableValues[v.name] !== undefined) ? state.localVariableValues[v.name] : initVal;
         var liveValStr = (liveValRaw !== undefined && liveValRaw !== null) ? String(liveValRaw) : '';
         var initCtrl = (vTp === 'boolean')
-          ? ('<select class="hfb-input" data-lv-init="' + esc(v.name) + '" style="width:96px;padding:4px 8px;font-size:12px;"><option value="false"' + (initVal !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (initVal === 'true' ? ' selected' : '') + '>true</option></select>')
-          : ('<input type="' + (vTp === 'number' ? 'number' : 'text') + '" step="any" class="hfb-input" data-lv-init="' + esc(v.name) + '" value="' + esc(initVal) + '" style="width:105px;padding:4px 8px;font-size:12px;">');
+          ? ('<select class="hfb-input hfb-input-cell rc-pv-select" data-lv-init="' + esc(v.name) + '" style="width:108px;padding:4px 8px;font-size:0.875rem;"><option value="false"' + (initVal !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (initVal === 'true' ? ' selected' : '') + '>true</option></select>')
+          : ('<input type="' + (vTp === 'number' ? 'number' : 'text') + '" step="any" class="hfb-input hfb-input-cell" data-lv-init="' + esc(v.name) + '" value="' + esc(initVal) + '" style="width:110px;padding:4px 8px;font-size:0.875rem;">');
         var liveCtrl = '';
         if (isSavedOnHub) {
           var liveInput = (vTp === 'boolean')
-            ? ('<select class="hfb-input" id="lvLiveIn_' + idx + '" style="width:96px;padding:4px 8px;font-size:12px;"><option value="false"' + (liveValStr !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (liveValStr === 'true' ? ' selected' : '') + '>true</option></select>')
-            : ('<input type="' + (vTp === 'number' ? 'number' : 'text') + '" step="any" class="hfb-input" id="lvLiveIn_' + idx + '" value="' + esc(liveValStr) + '" style="width:105px;padding:4px 8px;font-size:12px;">');
-          liveCtrl = '<div style="display:inline-flex;align-items:center;gap:4px;">' + liveInput + '<button type="button" class="hfb-btn" data-lv-set="' + esc(v.name) + '" data-lv-idx="' + idx + '" style="padding:4px 8px;font-size:11.5px;">Set Live</button></div>';
+            ? ('<select class="hfb-input hfb-input-cell rc-pv-select" id="lvLiveIn_' + idx + '" style="width:108px;padding:4px 8px;font-size:0.875rem;"><option value="false"' + (liveValStr !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (liveValStr === 'true' ? ' selected' : '') + '>true</option></select>')
+            : ('<input type="' + (vTp === 'number' ? 'number' : 'text') + '" step="any" class="hfb-input hfb-input-cell" id="lvLiveIn_' + idx + '" value="' + esc(liveValStr) + '" style="width:110px;padding:4px 8px;font-size:0.875rem;">');
+          liveCtrl = '<div style="display:inline-flex;align-items:center;gap:4px;">' + liveInput + '<button type="button" class="hfb-btn hfb-btn-sm" data-lv-set="' + esc(v.name) + '" data-lv-idx="' + idx + '" style="padding:4px 8px;font-size:0.875rem;">Set Live</button></div>';
         } else {
           liveCtrl = '<span class="hfb-pill hfb-pill-warn" title="Save the flow to initialize this variable on the hub">Unsaved (Save flow)</span>';
         }
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--hfb-border);border-radius:var(--border-radius,0.5rem);background:var(--hfb-bg);">' +
           '<div style="display:flex;align-items:center;gap:8px;min-width:160px;">' +
-            '<strong style="font-size:13px;">' + esc(v.name) + '</strong>' +
+            '<strong style="font-size:1rem;">' + esc(v.name) + '</strong>' +
             '<span class="hfb-pill hfb-pill-muted">' + esc(vTp) + '</span>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
-            '<div style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--hfb-muted);"><span>Initial:</span>' + initCtrl + '</div>' +
-            '<div style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--hfb-muted);"><span>Live:</span>' + liveCtrl + '</div>' +
-            '<button type="button" class="hfb-btn hfb-btn-danger-ghost" data-lv-del="' + esc(v.name) + '" title="Delete Local Variable" style="padding:4px 8px;font-size:11.5px;"><i class="fa-regular fa-trash-can"></i></button>' +
+            '<div class="hfb-var-cell" style="display:inline-flex;align-items:center;gap:5px;font-size:0.875rem;color:var(--hfb-muted);"><span>Initial:</span>' + initCtrl + '</div>' +
+            '<div class="hfb-var-cell" style="display:inline-flex;align-items:center;gap:5px;font-size:0.875rem;color:var(--hfb-muted);"><span>Live:</span>' + liveCtrl + '</div>' +
+            '<button type="button" class="hfb-btn hfb-btn-sm hfb-btn-danger-ghost" data-lv-del="' + esc(v.name) + '" title="Delete Local Variable" style="padding:4px 8px;font-size:0.875rem;"><i class="fa-regular fa-trash-can"></i></button>' +
           '</div>' +
         '</div>';
       }).join('');
     }
 ''' + "\n" + '''
     var addLocalFormHtml = !hasRule ? '' : (
-      '<div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px;border:1px solid var(--hfb-border);border-radius:var(--border-radius,0.5rem);background:var(--hfb-bg);">' +
+      '<div class="hfb-compact-grid" style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:10px;border:1px solid var(--hfb-border);border-radius:var(--border-radius,0.5rem);background:var(--hfb-bg);">' +
         '<div class="hfb-field" style="margin:0;flex:1;min-width:140px;"><label>Variable Name</label><input id="newLvNameIn" type="text" class="hfb-input" placeholder="e.g. retryCount"></div>' +
-        '<div class="hfb-field" style="margin:0;width:130px;"><label>Type</label><select id="newLvTypeSel" class="hfb-input"><option value="boolean">Boolean</option><option value="number">Number</option><option value="string" selected>String</option></select></div>' +
-        '<div class="hfb-field" style="margin:0;width:140px;"><label>Initial Value</label><div id="newLvInitWrap"><input id="newLvInitIn" type="text" class="hfb-input" placeholder="Initial value"></div></div>' +
-        '<button id="addNewLvBtn" type="button" class="hfb-btn hfb-btn-primary"><i class="fa-regular fa-plus"></i> Add Local</button>' +
+        '<div class="hfb-field" style="margin:0;width:136px;"><label>Type</label><select id="newLvTypeSel" class="hfb-input rc-pv-select"><option value="boolean">Boolean</option><option value="number">Number</option><option value="string" selected>String</option></select></div>' +
+        '<div class="hfb-field" style="margin:0;width:144px;"><label>Initial Value</label><div id="newLvInitWrap"><input id="newLvInitIn" type="text" class="hfb-input" placeholder="Initial value"></div></div>' +
+        '<button id="addNewLvBtn" type="button" class="hfb-btn hfb-btn-primary hfb-btn-sm"><i class="fa-regular fa-plus"></i> Add Local</button>' +
       '</div>' +
-      '<div id="lvModalErr" style="display:none;margin-bottom:8px;padding:7px 10px;border-radius:var(--border-radius,0.375rem);background:var(--hfb-err-soft);border:1px solid var(--hfb-err);color:var(--hfb-err);font-size:12px;"></div>'
+      '<div id="lvModalErr" style="display:none;margin-bottom:8px;padding:7px 10px;border-radius:var(--border-radius,0.375rem);background:var(--hfb-err-soft);border:1px solid var(--hfb-err);color:var(--hfb-err);font-size:0.875rem;"></div>'
     );
 
     var hubRowsHtml = '';
     if (hVars.length === 0) {
-      hubRowsHtml = '<div style="padding:12px;color:var(--hfb-muted);font-size:12.5px;border:1px dashed var(--hfb-border);border-radius:var(--border-radius,0.5rem);text-align:center;">No Hubitat Global Variables found. Create shared variables in <strong>Hubitat Settings &rarr; Hub Variables</strong>.</div>';
+      hubRowsHtml = '<div style="padding:12px;color:var(--hfb-muted);font-size:0.875rem;border:1px dashed var(--hfb-border);border-radius:var(--border-radius,0.5rem);text-align:center;">No Hubitat Global Variables found. Create shared variables in <strong>Hubitat Settings &rarr; Hub Variables</strong>.</div>';
     } else {
       hubRowsHtml = hVars.map(function(hv, hIdx) {
         var hTp = (hv.type || 'string').toLowerCase();
         var rawTp = hv.rawType || hTp;
         var curValStr = (hv.value !== undefined && hv.value !== null) ? String(hv.value) : '';
         var hvInput = (hTp === 'boolean')
-          ? ('<select class="hfb-input" id="hvLiveIn_' + hIdx + '" style="width:105px;padding:4px 8px;font-size:12px;"><option value="false"' + (curValStr !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (curValStr === 'true' ? ' selected' : '') + '>true</option></select>')
-          : ('<input type="' + (hTp === 'number' ? 'number' : 'text') + '" step="any" class="hfb-input" id="hvLiveIn_' + hIdx + '" value="' + esc(curValStr) + '" style="width:130px;padding:4px 8px;font-size:12px;">');
+          ? ('<select class="hfb-input hfb-input-cell rc-pv-select" id="hvLiveIn_' + hIdx + '" style="width:110px;padding:4px 8px;font-size:0.875rem;"><option value="false"' + (curValStr !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (curValStr === 'true' ? ' selected' : '') + '>true</option></select>')
+          : ('<input type="' + (hTp === 'number' ? 'number' : 'text') + '" step="any" class="hfb-input hfb-input-cell" id="hvLiveIn_' + hIdx + '" value="' + esc(curValStr) + '" style="width:130px;padding:4px 8px;font-size:0.875rem;">');
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--hfb-border);border-radius:var(--border-radius,0.5rem);background:var(--hfb-bg);">' +
           '<div style="display:flex;align-items:center;gap:8px;min-width:160px;">' +
-            '<strong style="font-size:13px;">' + esc(hv.name) + '</strong>' +
+            '<strong style="font-size:1rem;">' + esc(hv.name) + '</strong>' +
             '<span class="hfb-pill hfb-pill-info">' + esc(rawTp) + '</span>' +
           '</div>' +
-          '<div style="display:inline-flex;align-items:center;gap:6px;">' +
+          '<div class="hfb-var-cell" style="display:inline-flex;align-items:center;gap:6px;">' +
             hvInput +
-            '<button type="button" class="hfb-btn" data-hv-set="' + esc(hv.name) + '" data-hv-idx="' + hIdx + '" style="padding:4px 10px;font-size:11.5px;">Set Global Value</button>' +
+            '<button type="button" class="hfb-btn hfb-btn-sm" data-hv-set="' + esc(hv.name) + '" data-hv-idx="' + hIdx + '" style="padding:4px 10px;font-size:0.875rem;">Set Global Value</button>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -1420,20 +2350,20 @@ String getCanvasJsPart3() {
       '<div style="display:flex;flex-direction:column;gap:16px;">' +
         '<div>' +
           '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-            '<div style="font-weight:700;font-size:13.5px;">Flow Local Variables ' + (hasRule ? ('<span class="hfb-pill hfb-pill-muted">' + lVars.length + '</span>') : '') + '</div>' +
-            '<span style="font-size:11.5px;color:var(--hfb-muted);">Scoped privately to this Flow</span>' +
+            '<div style="font-weight:700;font-size:1rem;">Flow Local Variables ' + (hasRule ? ('<span class="hfb-pill hfb-pill-muted">' + lVars.length + '</span>') : '') + '</div>' +
+            '<span style="font-size:0.875rem;color:var(--hfb-muted);">Scoped privately to this Flow</span>' +
           '</div>' +
           addLocalFormHtml +
           '<div style="display:flex;flex-direction:column;gap:6px;max-height:230px;overflow:auto;">' + localRowsHtml + '</div>' +
         '</div>' +
         '<div style="border-top:1px solid var(--hfb-border);padding-top:14px;">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
-            '<div style="font-weight:700;font-size:13.5px;">Hubitat Global Variables <span class="hfb-pill hfb-pill-info">' + hVars.length + '</span></div>' +
-            '<span style="font-size:11.5px;color:var(--hfb-muted);">Manage definitions in Hubitat Settings &rarr; Hub Variables</span>' +
+            '<div style="font-weight:700;font-size:1rem;">Hubitat Global Variables <span class="hfb-pill hfb-pill-info">' + hVars.length + '</span></div>' +
+            '<span style="font-size:0.875rem;color:var(--hfb-muted);">Manage definitions in Hubitat Settings &rarr; Hub Variables</span>' +
           '</div>' +
           '<div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;">' + hubRowsHtml + '</div>' +
         '</div>' +
-        '<div style="font-size:11.5px;color:var(--hfb-muted);padding:8px 10px;border-radius:var(--border-radius,0.375rem);background:var(--hfb-bg);">' +
+        '<div style="font-size:0.875rem;color:var(--hfb-muted);padding:8px 10px;border-radius:var(--border-radius,0.375rem);background:var(--hfb-bg);">' +
           '<strong>Interpolation Tip:</strong> Reference variables in Notifications, Speak (TTS), or String Set Variable actions with <code>%varName%</code>, <code>%local.varName%</code>, or <code>%global.varName%</code>.' +
         '</div>' +
       '</div>';
@@ -1443,18 +2373,21 @@ String getCanvasJsPart3() {
     if (doneBtn) doneBtn.onclick = closeModal;
 ''' + "\n" + '''
     var mBody = document.getElementById('modalBody');
+    initCanvasPrimeDropdowns(mBody);
     var tpSel = document.getElementById('newLvTypeSel');
     var initWrap = document.getElementById('newLvInitWrap');
     if (tpSel && initWrap) {
       tpSel.onchange = function() {
         var t = tpSel.value;
+        cleanupCanvasPrimeDropdowns(initWrap);
         if (t === 'boolean') {
-          initWrap.innerHTML = '<select id="newLvInitIn" class="hfb-input"><option value="false">false</option><option value="true">true</option></select>';
+          initWrap.innerHTML = '<select id="newLvInitIn" class="hfb-input rc-pv-select"><option value="false">false</option><option value="true">true</option></select>';
         } else if (t === 'number') {
           initWrap.innerHTML = '<input id="newLvInitIn" type="number" step="any" class="hfb-input" value="0">';
         } else {
           initWrap.innerHTML = '<input id="newLvInitIn" type="text" class="hfb-input" placeholder="Initial value">';
         }
+        initCanvasPrimeDropdowns(initWrap);
       };
     }
 
@@ -1465,7 +2398,7 @@ String getCanvasJsPart3() {
         var showErr = function(msg) { if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; } };
         var nmIn = document.getElementById('newLvNameIn');
         var rawNm = nmIn ? nmIn.value.trim() : '';
-        if (!rawNm || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(rawNm)) {
+        if (!rawNm || !/^[A-Za-z_\u00C0-\u024F][A-Za-z0-9_\u00C0-\u024F]*$/.test(rawNm)) {
           showErr('Variable name must start with a letter or underscore and contain only letters, digits, or underscores.');
           return;
         }
@@ -1560,6 +2493,45 @@ String getCanvasJsPart3() {
     }
   }
 
+  function setSidebarCollapsed(collapsed, recenterFlow) {
+    state.sidebarCollapsed = Boolean(collapsed);
+    var appShellEl = document.getElementById('hfbApp');
+    if (appShellEl) appShellEl.classList.toggle('is-sidebar-collapsed', state.sidebarCollapsed);
+    var colBtn = document.getElementById('collapseSidebarBtn');
+    if (colBtn) colBtn.setAttribute('aria-expanded', state.sidebarCollapsed ? 'false' : 'true');
+    var existingExpBtn = document.getElementById('expandSidebarBtn');
+    if (state.sidebarCollapsed && !CFG.embed) {
+      if (!existingExpBtn) {
+        var tbLeft = document.querySelector('.hfb-toolbar-left');
+        if (tbLeft) {
+          var newExpBtn = document.createElement('button');
+          newExpBtn.id = 'expandSidebarBtn';
+          newExpBtn.type = 'button';
+          newExpBtn.className = 'hfb-icon-btn hfb-expand-sidebar-btn';
+          newExpBtn.title = 'Show Left Pane';
+          newExpBtn.setAttribute('aria-label', 'Show Left Pane');
+          newExpBtn.setAttribute('aria-expanded', 'false');
+          newExpBtn.innerHTML = '<i class="fa-regular fa-chevron-right"></i>';
+          newExpBtn.onclick = function() { setSidebarCollapsed(false, true); };
+          tbLeft.insertBefore(newExpBtn, tbLeft.firstChild);
+        }
+      }
+    } else if (existingExpBtn && existingExpBtn.parentNode) {
+      existingExpBtn.parentNode.removeChild(existingExpBtn);
+    }
+    if (!CFG.embed) {
+      try { localStorage.setItem('hfb_sidebar_collapsed', state.sidebarCollapsed ? '1' : '0'); } catch (eSb) {}
+    }
+    if (recenterFlow && state.lastBounds && typeof centerFlowInViewport === 'function') {
+      centerFlowInViewport(false);
+    }
+  }
+  setSidebarCollapsed(state.sidebarCollapsed, false);
+  var collapseSidebarBtnEl = document.getElementById('collapseSidebarBtn');
+  if (collapseSidebarBtnEl) {
+    collapseSidebarBtnEl.onclick = function() { setSidebarCollapsed(true, true); };
+  }
+
   var attrToggleBtnEl = document.getElementById('attrPanelToggleBtn');
   if (attrToggleBtnEl) {
     attrToggleBtnEl.onclick = function() {
@@ -1579,34 +2551,51 @@ String getCanvasJsPart3() {
       actionsBtnEl.setAttribute('aria-expanded', openNow ? 'true' : 'false');
     };
   }
-  document.addEventListener('click', function(e) {
-    if (actionsMenuEl && actionsWrapEl && actionsMenuEl.style.display === 'flex' && !actionsWrapEl.contains(e.target)) {
-      closeActionsMenu();
-    }
-  });
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-      if (document.querySelector('.p-dropdown.hfb-pv-dropdown.p-overlay-open')) return;
-      var anyMenuOpen = Boolean(actionsMenuEl && actionsMenuEl.style.display === 'flex');
-      closeActionsMenu();
-      var confirmOpen = (document.getElementById('confirmBackdrop').style.display === 'flex');
-      var modalOpen = (document.getElementById('modalBackdrop').style.display === 'flex');
-      if (confirmOpen) {
-        closeConfirmModal();
-      } else if (modalOpen) {
-        closeModal();
-      } else if (!anyMenuOpen && state.selectedNodeId !== null) {
-        deselectInspectorNode();
+  if (!window._hfbCanvasGlobalsBound) {
+    window._hfbCanvasGlobalsBound = true;
+    document.addEventListener('click', function(e) {
+      if (actionsMenuEl && actionsWrapEl && actionsMenuEl.style.display === 'flex' && !actionsWrapEl.contains(e.target)) {
+        closeActionsMenu();
       }
-    }
-  });
-
+      var zMenuOut = document.getElementById('zoomPresetMenu');
+      var zWrapOut = document.getElementById('zoomComboWrap');
+      if (zMenuOut && zWrapOut && zMenuOut.classList.contains('is-open') && !zWrapOut.contains(e.target)) {
+        zMenuOut.classList.remove('is-open');
+        var zBtnOut = document.getElementById('zoomPresetBtn');
+        if (zBtnOut) zBtnOut.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        if (document.querySelector('.p-dropdown.hfb-pv-dropdown.p-overlay-open')) return;
+        var zMenuEsc = document.getElementById('zoomPresetMenu');
+        if (zMenuEsc && zMenuEsc.classList.contains('is-open')) {
+          zMenuEsc.classList.remove('is-open');
+          var zBtnEsc = document.getElementById('zoomPresetBtn');
+          if (zBtnEsc) zBtnEsc.setAttribute('aria-expanded', 'false');
+          return;
+        }
+        var anyMenuOpen = Boolean(actionsMenuEl && actionsMenuEl.style.display === 'flex');
+        closeActionsMenu();
+        var confirmOpen = (document.getElementById('confirmBackdrop').style.display === 'flex');
+        var modalOpen = (document.getElementById('modalBackdrop').style.display === 'flex');
+        if (confirmOpen) {
+          closeConfirmModal();
+        } else if (modalOpen) {
+          closeModal();
+        } else if (!anyMenuOpen && state.selectedNodeId !== null) {
+          deselectInspectorNode();
+        }
+      }
+    });
+  }
+''' + "\n" + '''
   document.getElementById('jsonEditorBtn').onclick = function() {
     closeActionsMenu();
     if (!state.doc) return;
     openModal('Flow Schema v1 JSON — ' + state.activeFlowName,
-      '<div id="rawJsonErrorBox" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:var(--border-radius,0.5rem);background:var(--hfb-err-soft);border:1px solid var(--hfb-err);color:var(--hfb-err);font-size:12.5px;line-height:1.45;white-space:pre-wrap;"></div>' +
-      '<textarea id="rawJsonTextarea" class="hfb-input" style="height:400px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;">' + esc(JSON.stringify(state.doc, null, 2)) + '</textarea>',
+      '<div id="rawJsonErrorBox" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:var(--border-radius,0.5rem);background:var(--hfb-err-soft);border:1px solid var(--hfb-err);color:var(--hfb-err);font-size:0.875rem;line-height:1.45;white-space:pre-wrap;"></div>' +
+      '<textarea id="rawJsonTextarea" class="hfb-input" style="height:400px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.875rem;">' + esc(JSON.stringify(state.doc, null, 2)) + '</textarea>',
       '<button id="applyJsonModalBtn" class="hfb-btn hfb-btn-primary">Validate &amp; Apply to Canvas</button>');
     var showJsonErr = function(msg) {
       var box = document.getElementById('rawJsonErrorBox');
@@ -1643,11 +2632,11 @@ String getCanvasJsPart3() {
     apiGet('/api/flows/get', { flowId: state.activeFlowId }).then(function(res) {
       var tr = (res && res.recentTrace) ? res.recentTrace : state.recentTrace;
       var txt = tr.map(function(t) {
-        var d = new Date(t.ts).toLocaleString();
+        var d = formatDateTimeForHub(t.ts);
         return '[' + d + '] (' + t.category + ') ' + t.message;
       }).join('\\n');
       openModal('Execution Trace (Last ' + tr.length + ' events) — ' + state.activeFlowName,
-        '<pre style="background:var(--hfb-bg);padding:12px;border-radius:var(--border-radius,0.5rem);border:1px solid var(--hfb-border);max-height:420px;overflow:auto;font-size:12px;">' + esc(txt || 'No execution events recorded yet.') + '</pre>', '');
+        '<pre style="background:var(--hfb-bg);padding:12px;border-radius:var(--border-radius,0.5rem);border:1px solid var(--hfb-border);max-height:420px;overflow:auto;font-size:0.875rem;">' + esc(txt || 'No execution events recorded yet.') + '</pre>', '');
     });
   };
 
@@ -1672,15 +2661,21 @@ String getCanvasJsPart3() {
     if (!f) return;
     if (f.size > 5 * 1024 * 1024) {
       e.target.value = '';
-      openModal('Import File Too Large', '<div style="font-size:13px;color:var(--text);">Selected JSON bundle exceeds the <strong>5 MB</strong> import size limit.</div>');
+      openModal('Import File Too Large', '<div style="font-size:1rem;color:var(--text-primary);">Selected JSON bundle exceeds the <strong>5 MB</strong> import size limit.</div>');
       return;
     }
     var reader = new FileReader();
     reader.onload = function() {
       e.target.value = '';
       try {
-        var bundle = JSON.parse(String(reader.result));
+        var rawTxt = String(reader.result || '');
+        if (rawTxt.charCodeAt(0) === 0xFEFF) rawTxt = rawTxt.slice(1);
+        var bundle = JSON.parse(rawTxt);
+        state.localSaveInFlight = true;
+        state.localSaveEpoch = (state.localSaveEpoch || 0) + 1;
         apiPost('/api/backup/import', bundle).then(function(res) {
+          state.localSaveInFlight = false;
+          state.localSaveEpoch = (state.localSaveEpoch || 0) + 1;
           if (!res.success && res.error && !res.importedCnt) {
             showBanner('Import failed: ' + res.error, 'err', 5000);
             return;
@@ -1692,7 +2687,7 @@ String getCanvasJsPart3() {
         showBanner('Invalid JSON bundle: ' + err.message, 'err');
       }
     };
-    reader.readAsText(f);
+    reader.readAsText(f, 'UTF-8');
   };
 
   var vp = document.getElementById('canvasViewport');
@@ -1729,27 +2724,248 @@ String getCanvasJsPart3() {
       deselectInspectorNode();
     }
   });
-  vp.addEventListener('wheel', function(e) {
-    if (CFG.embed && !e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    var factor = e.deltaY < 0 ? 1.08 : 0.92;
-    state.zoom = Math.min(Math.max(state.zoom * factor, 0.35), 2.0);
+  function setCanvasZoomPct(rawPct, focalX, focalY) {
+    var minPct = CFG.embed ? 35 : 50;
+    var parsed = Number(rawPct);
+    if (!isFinite(parsed)) parsed = Math.round((state.zoom || 1) * 100);
+    var pct = Math.min(Math.max(Math.round(parsed), minPct), 200);
+    var prevZ = state.zoom || 1;
+    var nextZ = pct / 100;
+    if (Math.abs(nextZ - prevZ) > 0.0001) {
+      var fx = (typeof focalX === 'number') ? focalX : ((vp.clientWidth || 900) / 2);
+      var fy = (typeof focalY === 'number') ? focalY : ((vp.clientHeight || 700) / 2);
+      var worldX = (fx - state.panX) / prevZ;
+      var worldY = (fy - state.panY) / prevZ;
+      state.zoom = nextZ;
+      state.panX = Math.round(fx - worldX * nextZ);
+      state.panY = Math.round(fy - worldY * nextZ);
+    }
     applyTransform();
+    persistGlobalZoomPct(pct);
+    var zInSync = document.getElementById('zoomPctInput');
+    if (zInSync && document.activeElement !== zInSync) {
+      zInSync.value = pct + '%';
+    }
+    return pct;
+  }
+
+  vp.addEventListener('wheel', function(e) {
+    if (!e.deltaY) return;
+    e.preventDefault();
+    var curPct = Math.round(state.zoom * 100);
+    var nextPct = curPct + (e.deltaY < 0 ? 5 : -5);
+    var rect = vp.getBoundingClientRect();
+    setCanvasZoomPct(nextPct, e.clientX - rect.left, e.clientY - rect.top);
   }, { passive: false });
 
-  window.addEventListener('resize', function() {
-    if (CFG.embed && state.doc) centerFlowInViewport(true);
-  });
+  document.getElementById('zoomInBtn').onclick = function() {
+    setCanvasZoomPct(Math.round(state.zoom * 100) + 5);
+  };
+  document.getElementById('zoomOutBtn').onclick = function() {
+    setCanvasZoomPct(Math.round(state.zoom * 100) - 5);
+  };
+  document.getElementById('zoomFitBtn').onclick = function() {
+    centerFlowInViewport(true);
+    persistGlobalZoomPct(Math.round(state.zoom * 100));
+  };
 
-  document.getElementById('zoomInBtn').onclick = function() { state.zoom = Math.min(state.zoom + 0.15, 2.0); applyTransform(); };
-  document.getElementById('zoomOutBtn').onclick = function() { state.zoom = Math.max(state.zoom - 0.15, 0.35); applyTransform(); };
-  document.getElementById('zoomFitBtn').onclick = function() { centerFlowInViewport(true); };
+  var zoomPctInputEl = document.getElementById('zoomPctInput');
+  var zoomPresetBtnEl = document.getElementById('zoomPresetBtn');
+  var zoomPresetMenuEl = document.getElementById('zoomPresetMenu');
 
+  function closeZoomPresetMenu() {
+    if (zoomPresetMenuEl) zoomPresetMenuEl.classList.remove('is-open');
+    if (zoomPresetBtnEl) zoomPresetBtnEl.setAttribute('aria-expanded', 'false');
+  }
+
+  function commitZoomInputField() {
+    if (!zoomPctInputEl) return;
+    var cleaned = String(zoomPctInputEl.value || '').replace(/[^0-9.-]/g, '');
+    if (!cleaned) {
+      zoomPctInputEl.value = Math.round(state.zoom * 100) + '%';
+      return;
+    }
+    var applied = setCanvasZoomPct(parseFloat(cleaned));
+    zoomPctInputEl.value = applied + '%';
+  }
+
+  if (zoomPctInputEl) {
+    zoomPctInputEl.addEventListener('focus', function() {
+      closeZoomPresetMenu();
+      setTimeout(function() { try { zoomPctInputEl.select(); } catch (e) {} }, 0);
+    });
+    zoomPctInputEl.addEventListener('blur', function() {
+      commitZoomInputField();
+    });
+    zoomPctInputEl.addEventListener('keydown', function(ev) {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        commitZoomInputField();
+        zoomPctInputEl.blur();
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        zoomPctInputEl.value = Math.round(state.zoom * 100) + '%';
+        zoomPctInputEl.blur();
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        var upPct = setCanvasZoomPct(Math.round(state.zoom * 100) + 1);
+        zoomPctInputEl.value = upPct + '%';
+      } else if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        var dnPct = setCanvasZoomPct(Math.round(state.zoom * 100) - 1);
+        zoomPctInputEl.value = dnPct + '%';
+      }
+    });
+  }
+
+  if (zoomPresetBtnEl && zoomPresetMenuEl) {
+    zoomPresetBtnEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var willOpen = !zoomPresetMenuEl.classList.contains('is-open');
+      zoomPresetMenuEl.classList.toggle('is-open', willOpen);
+      zoomPresetBtnEl.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    zoomPresetMenuEl.querySelectorAll('.hfb-zoom-opt').forEach(function(optBtn) {
+      optBtn.addEventListener('click', function(ev) {
+        ev.stopPropagation();
+        var targetZ = Number(optBtn.getAttribute('data-zpct') || 100);
+        closeZoomPresetMenu();
+        setCanvasZoomPct(targetZ);
+      });
+    });
+  }
+''' + "\n" + '''
+  var liveExecAnimTimer = null;
+  var MIN_EXEC_STEP_GLOW_MS = 650;
+
+  function resetLiveExecGlowTimer() {
+    if (liveExecAnimTimer) {
+      clearTimeout(liveExecAnimTimer);
+      liveExecAnimTimer = null;
+    }
+    state.liveExecQueue = [];
+    state.liveExecAnimNodeId = null;
+    state.liveExecAnimPort = null;
+  }
+
+  function pumpLiveExecGlowQueue() {
+    if (liveExecAnimTimer) return;
+    if (state.paused || (state.simSession && state.simSession.active)) {
+      resetLiveExecGlowTimer();
+      syncLiveGlowClassesInDom();
+      return;
+    }
+    if (!state.liveExecQueue || state.liveExecQueue.length === 0) {
+      if (state.liveExecAnimNodeId !== null) {
+        state.liveExecAnimNodeId = null;
+        state.liveExecAnimPort = null;
+        syncLiveGlowClassesInDom();
+        if (!CFG.embed) renderFlowSidebar();
+      }
+      return;
+    }
+    var wasIdleBefore = (state.liveExecAnimNodeId === null);
+    var nextItem = state.liveExecQueue.shift();
+    state.liveExecAnimNodeId = (typeof nextItem === 'object' && nextItem) ? nextItem.nodeId : nextItem;
+    state.liveExecAnimPort = (typeof nextItem === 'object' && nextItem && nextItem.selectedPort) ? nextItem.selectedPort : null;
+    if (wasIdleBefore && !CFG.embed) renderFlowSidebar();
+    if (state.liveExecAnimNodeId && state.liveExecAnimPort) {
+      var decEl = document.querySelector('.hfb-node[data-nid="' + state.liveExecAnimNodeId + '"] .hfb-exec-dec-pill');
+      var decNode = findNodeInDoc(state.liveExecAnimNodeId);
+      if (decEl && decNode) {
+        decEl.innerHTML = '&rarr; ' + esc(portDisplayLabel(decNode, state.liveExecAnimPort));
+      }
+    }
+    syncLiveGlowClassesInDom();
+    liveExecAnimTimer = setTimeout(function() {
+      liveExecAnimTimer = null;
+      pumpLiveExecGlowQueue();
+    }, MIN_EXEC_STEP_GLOW_MS);
+  }
+
+  function ingestLiveExecutedSteps(stepsArr, latestSeq) {
+    if (state.paused || (state.simSession && state.simSession.active)) {
+      if (latestSeq !== undefined && latestSeq !== null) {
+        var sq = Number(latestSeq || 0);
+        if (sq > (state.lastSeenExecSeq || 0)) state.lastSeenExecSeq = sq;
+      }
+      resetLiveExecGlowTimer();
+      return;
+    }
+    if (!Array.isArray(stepsArr) || stepsArr.length === 0) return;
+    var baseSeq = Number(state.lastSeenExecSeq || 0);
+    var cutoffTs = Date.now() - 15000;
+    var maxSeq = baseSeq;
+    var added = false;
+    stepsArr.forEach(function(item) {
+      if (!item || !item.nodeId) return;
+      var s = Number(item.seq || 0);
+      var t = Number(item.ts || 0);
+      if (s > baseSeq) {
+        if (s > maxSeq) maxSeq = s;
+        if (!t || t >= cutoffTs) {
+          if (!Array.isArray(state.liveExecQueue)) state.liveExecQueue = [];
+          var lastQueued = state.liveExecQueue.length > 0 ? state.liveExecQueue[state.liveExecQueue.length - 1] : null;
+          var lastQId = (typeof lastQueued === 'object' && lastQueued) ? lastQueued.nodeId : lastQueued;
+          if (lastQId !== item.nodeId) {
+            state.liveExecQueue.push({ nodeId: item.nodeId, selectedPort: item.selectedPort || null });
+            added = true;
+          }
+        }
+      }
+    });
+    state.lastSeenExecSeq = maxSeq;
+    if (added) pumpLiveExecGlowQueue();
+  }
+
+  var liveFullPollInFlight = false;
   function pollLiveFlowStatus(forcePoll) {
     if (!state.activeFlowId || (!forcePoll && document.hidden)) return;
+    if (liveFullPollInFlight && !forcePoll) return;
+    liveFullPollInFlight = true;
+    var pollEpochAtStart = Number(state.localSaveEpoch || 0);
     apiGet('/api/flows/status', { flowId: state.activeFlowId }).then(function(res) {
+      liveFullPollInFlight = false;
       if (!res || !res.success || Number(res.id) !== Number(state.activeFlowId)) return;
+      if (res.rev) state.lastLiteStatusRev = String(res.rev);
+      if (!state.localSaveInFlight && pollEpochAtStart === Number(state.localSaveEpoch || 0)) {
+        var srvVerChk = (res.flowVersion !== undefined && res.flowVersion !== null) ? Number(res.flowVersion) : Number(state.activeFlowVersion || 1);
+        var srvModChk = (res.lastModifiedAt !== undefined && res.lastModifiedAt !== null) ? Number(res.lastModifiedAt) : 0;
+        var curModChk = Number(state.activeFlowLastModifiedAt || 0);
+        var verDiff = (srvVerChk >= 1 && Number(state.activeFlowVersion || 0) >= 1 && srvVerChk !== Number(state.activeFlowVersion));
+        var modDiff = (srvModChk > 0 && curModChk > 0 && srvModChk !== curModChk);
+        if (verDiff || modDiff) {
+          var extKey = String(srvModChk || 0) + '_' + String(srvVerChk || 1);
+          if (CFG.embed) {
+            if (state.promptedExternalModKey !== extKey) {
+              state.promptedExternalModKey = extKey;
+              reloadActiveFlowFromExternalUpdate();
+            }
+            return;
+          }
+          if (String(res.lastModifiedActor || '').toUpperCase().indexOf('MCP') !== -1 || verDiff || modDiff) {
+            if (state.promptedExternalModKey !== extKey) {
+              openExternalFlowUpdatedPrompt(res.lastModifiedActor || 'MCP', extKey);
+            }
+            return;
+          }
+        }
+      }
       state.recentTrace = res.recentTrace || [];
+      var nowPaused = Boolean(res.paused);
+      if (nowPaused && !state.paused) {
+        resetLiveExecGlowTimer();
+      }
+      if (!state.dirty) {
+        state.paused = nowPaused;
+        if (res.liveStatus) state.liveStatus = res.liveStatus;
+      }
+      if (!nowPaused) {
+        ingestLiveExecutedSteps(res.recentExecutedSteps, res.lastExecSeq);
+      } else if (res.lastExecSeq !== undefined && res.lastExecSeq !== null) {
+        state.lastSeenExecSeq = Number(res.lastExecSeq || 0);
+      }
       if (res.allFlowsPaused && typeof res.allFlowsPaused === 'object') {
         var sidebarDirty = false;
         (state.flows || []).forEach(function(f) {
@@ -1761,6 +2977,30 @@ String getCanvasJsPart3() {
         });
         if (sidebarDirty && !CFG.embed) renderFlowSidebar();
       }
+      if (res.verboseStatusLabels !== undefined && Boolean(state.verboseStatusLabels) !== Boolean(res.verboseStatusLabels)) {
+        state.verboseStatusLabels = Boolean(res.verboseStatusLabels);
+        if (!CFG.embed) renderFlowSidebar();
+      }
+      if (res.flowHistoryEnabled !== undefined && Boolean(state.flowHistoryEnabled) !== Boolean(res.flowHistoryEnabled)) {
+        state.flowHistoryEnabled = Boolean(res.flowHistoryEnabled);
+        if (!CFG.embed) {
+          syncToolbar();
+          renderFlowAttributesPanel();
+        }
+      }
+      if (res.singleLaneCanvasMode !== undefined && Boolean(state.singleLaneCanvasMode) !== Boolean(res.singleLaneCanvasMode)) {
+        state.singleLaneCanvasMode = Boolean(res.singleLaneCanvasMode);
+        if (!CFG.embed) renderCanvas();
+      }
+      if (res.liveStatus && res.liveStatus.executionState && !CFG.embed) {
+        var selfItem = (state.flows || []).find(function(f) { return Number(f.id) === Number(state.activeFlowId); });
+        if (selfItem) {
+          var prevCode = selfItem.executionState ? selfItem.executionState.code : '';
+          var prevLbl = selfItem.executionState ? selfItem.executionState.label : '';
+          selfItem.executionState = res.liveStatus.executionState;
+          if (prevCode !== res.liveStatus.executionState.code || prevLbl !== res.liveStatus.executionState.label) renderFlowSidebar();
+        }
+      }
       if (state.dirty) {
         if (Boolean(state.paused) !== Boolean(res.paused)) {
           state.paused = Boolean(res.paused);
@@ -1769,6 +3009,7 @@ String getCanvasJsPart3() {
         }
         return;
       }
+''' + "\n" + '''
       if (res.flowVersion !== undefined && res.flowVersion !== null && Number(res.flowVersion) >= 1) {
         state.activeFlowVersion = Number(res.flowVersion);
       }
@@ -1780,7 +3021,14 @@ String getCanvasJsPart3() {
       if (Array.isArray(res.configuredSchedules)) state.activeFlowConfiguredSchedules = res.configuredSchedules;
       if (res.curMode !== undefined) state.curMode = res.curMode || '';
       if (res.hsmStatus !== undefined) state.hsmStatus = res.hsmStatus || 'disarmed';
+      if (res.hubTimeFormat) state.hubTimeFormat = String(res.hubTimeFormat);
+      if (res.hubTimeZone) state.hubTimeZone = String(res.hubTimeZone);
+      if (res.sunriseHHmm) state.sunriseHHmm = String(res.sunriseHHmm);
+      if (res.sunsetHHmm) state.sunsetHHmm = String(res.sunsetHHmm);
       if (res.showLiveValues !== undefined) state.showLiveValues = Boolean(res.showLiveValues);
+      if (res.verboseStatusLabels !== undefined) state.verboseStatusLabels = Boolean(res.verboseStatusLabels);
+      if (res.singleLaneCanvasMode !== undefined) state.singleLaneCanvasMode = Boolean(res.singleLaneCanvasMode);
+      if (res.flowHistoryEnabled !== undefined) state.flowHistoryEnabled = Boolean(res.flowHistoryEnabled);
       if (res.localVariableValues && typeof res.localVariableValues === 'object') {
         state.localVariableValues = res.localVariableValues;
       }
@@ -1802,6 +3050,9 @@ String getCanvasJsPart3() {
         rc: state.activeFlowRunCount,
         nse: state.activeFlowNextScheduleEpoch,
         slv: state.showLiveValues,
+        vsl: state.verboseStatusLabels,
+        slm: state.singleLaneCanvasMode,
+        fhe: state.flowHistoryEnabled,
         cm: state.curMode,
         ds: state.showLiveValues ? (res.deviceStates || null) : null,
         lv: state.showLiveValues ? (res.localVariableValues || null) : null,
@@ -1813,685 +3064,137 @@ String getCanvasJsPart3() {
         state.liveStatus = res.liveStatus;
         syncToolbar();
         renderCanvas();
+      } else {
+        syncLiveGlowClassesInDom();
       }
-    }).catch(function() {});
+    }).catch(function(err) {
+      console.warn('[Hub Flow Builder] pollLiveFlowStatus note:', err && err.message ? err.message : err);
+      liveFullPollInFlight = false;
+    });
   }
-  setInterval(pollLiveFlowStatus, CFG.embed ? 10000 : 4000);
-  document.addEventListener('visibilitychange', function() {
-    if (!document.hidden) pollLiveFlowStatus();
-  });
+  var liveLiteCheckInFlight = false;
+  var lastFullFallbackPollMs = Date.now();
+  var lastLitePollMs = 0;
+  var lastCountdownZeroPollMs = 0;
+  var lastCanvasUserActiveMs = Date.now();
+  function markCanvasUserActive(triggerWakePoll) {
+    var nowAct = Date.now();
+    var wasIdle = (nowAct - lastCanvasUserActiveMs) >= 120000;
+    lastCanvasUserActiveMs = nowAct;
+    if (triggerWakePoll && wasIdle && !document.hidden && state.activeFlowId) {
+      lastLitePollMs = nowAct;
+      lastFullFallbackPollMs = nowAct;
+      pollLiveFlowStatus(false);
+    }
+  }
+  if (!window._hfbCanvasActivityListenersBound) {
+    window._hfbCanvasActivityListenersBound = true;
+    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(evName) {
+      window.addEventListener(evName, function() { markCanvasUserActive(true); }, { passive: true });
+    });
+    window.addEventListener('mousemove', function() {
+      if ((Date.now() - lastCanvasUserActiveMs) >= 5000) markCanvasUserActive(true);
+    }, { passive: true });
+    window.addEventListener('focus', function() {
+      lastCanvasUserActiveMs = Date.now();
+      if (!document.hidden && state.activeFlowId) {
+        lastLitePollMs = Date.now();
+        lastFullFallbackPollMs = Date.now();
+        pollLiveFlowStatus(false);
+      }
+    });
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) {
+        lastCanvasUserActiveMs = Date.now();
+        pollLiveFlowStatus();
+      }
+    });
+  }
+  if (window._hfbCanvasPollTimer) {
+    clearInterval(window._hfbCanvasPollTimer);
+    window._hfbCanvasPollTimer = null;
+  }
+  window._hfbCanvasPollTimer = setInterval(function() {
+    if (!document.getElementById('hfbApp')) {
+      if (window._hfbCanvasPollTimer) {
+        clearInterval(window._hfbCanvasPollTimer);
+        window._hfbCanvasPollTimer = null;
+      }
+      return;
+    }
+    if (document.hidden || !state.activeFlowId) return;
+    var nowMs = Date.now();
+    var els = document.querySelectorAll('[data-hfb-due]');
+    var reachedZero = false;
+    if (els && els.length > 0) {
+      els.forEach(function(el) {
+        var ep = Number(el.getAttribute('data-hfb-due') || 0);
+        if (!ep) return;
+        var rem = Math.max(Math.ceil((ep - nowMs) / 1000), 0);
+        var mode = el.getAttribute('data-hfb-mode') || 'wait';
+        if (mode === 'label-due') {
+          var pfx = el.getAttribute('data-hfb-prefix') || '';
+          el.textContent = (pfx ? (pfx + ' \u00b7 ') : '') + rem + 's';
+        } else if (mode === 'timeout') {
+          el.innerHTML = '<i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> TIMEOUT &middot; ' + rem + 's';
+        } else if (mode === 'repeat') {
+          var iter = el.getAttribute('data-hfb-iter') || '1';
+          el.innerHTML = '<i class="fa-regular fa-arrows-repeat" aria-hidden="true"></i> REPEAT #' + esc(iter) + ' &middot; ' + rem + 's';
+        } else if (mode === 'paren') {
+          el.textContent = '(' + rem + 's)';
+        } else {
+          el.innerHTML = '<i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> WAITING &middot; ' + rem + 's';
+        }
+        if (rem <= 0) reachedZero = true;
+      });
+    }
+    if (reachedZero && (nowMs - lastCountdownZeroPollMs) > 1500) {
+      lastCountdownZeroPollMs = nowMs;
+      lastFullFallbackPollMs = nowMs;
+      lastLitePollMs = nowMs;
+      pollLiveFlowStatus(true);
+      return;
+    }
+    var idleMs = nowMs - lastCanvasUserActiveMs;
+    var hasWinFocus = (typeof document.hasFocus === 'function') ? document.hasFocus() : true;
+    var liteIntervalMs = (!hasWinFocus || idleMs >= 900000) ? 15000 : (idleMs >= 120000 ? 5000 : 1500);
+    var fullIntervalMs = (!hasWinFocus || idleMs >= 900000) ? 60000 : (idleMs >= 120000 ? 30000 : (CFG.embed ? 10000 : 8000));
+    if ((nowMs - lastFullFallbackPollMs) >= fullIntervalMs) {
+      lastFullFallbackPollMs = nowMs;
+      lastLitePollMs = nowMs;
+      pollLiveFlowStatus(false);
+      return;
+    }
+    if ((nowMs - lastLitePollMs) < liteIntervalMs) return;
+    if (!liveLiteCheckInFlight && !liveFullPollInFlight) {
+      liveLiteCheckInFlight = true;
+      lastLitePollMs = nowMs;
+      apiGet('/api/flows/status', {
+        flowId: state.activeFlowId,
+        lite: '1',
+        rev: state.lastLiteStatusRev || ''
+      }).then(function(lRes) {
+        liveLiteCheckInFlight = false;
+        if (!lRes || !lRes.success) return;
+        if (lRes.unchanged === true) return;
+        if (lRes.rev) state.lastLiteStatusRev = String(lRes.rev);
+        lastFullFallbackPollMs = Date.now();
+        pollLiveFlowStatus(true);
+      }).catch(function(err) {
+        console.warn('[Hub Flow Builder] lite status poll note:', err && err.message ? err.message : err);
+        liveLiteCheckInFlight = false;
+      });
+    }
+  }, 1000);
 
   loadBootstrap();
   if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
     document.fonts.ready.then(function() {
       if (state.doc) {
         renderCanvas();
-        if (CFG.embed) centerFlowInViewport(true);
+        if (CFG.embed) centerFlowInViewport(false);
       }
     });
   }
-'''
-}
-
-String getCanvasJsPart4() {
-    return '''
-  function canonicalClone(val) {
-    if (val === null || val === undefined || typeof val !== 'object') return val;
-    if (Array.isArray(val)) return val.map(canonicalClone);
-    var out = {};
-    Object.keys(val).sort().forEach(function(k) {
-      if (val[k] !== undefined) out[k] = canonicalClone(val[k]);
-    });
-    return out;
-  }
-''' + "\n" + '''
-  function canonicalStr(val) {
-    return JSON.stringify(canonicalClone(val));
-  }
-
-  function computeFlowDiffBetween(oldDocArg, newDocArg, oldNameArg, newNameArg, allowNameDiff) {
-    var oldDoc = oldDocArg || {};
-    var newDoc = newDocArg || {};
-    var oldName = String(oldNameArg || '').trim();
-    var newName = String(newNameArg || '').trim();
-    var nameChanged = Boolean(allowNameDiff && oldName !== newName);
-
-    var oldSettings = {
-      retriggerMode: oldDoc.retriggerMode || 'restart',
-      logging: Array.isArray(oldDoc.logging) ? oldDoc.logging.slice().sort() : ['actions','triggers'],
-      requiredExpression: oldDoc.requiredExpression || { enabled: false, operator: 'all', cancelPendingOnFalse: false, conditions: [] }
-    };
-    var newSettings = {
-      retriggerMode: newDoc.retriggerMode || 'restart',
-      logging: Array.isArray(newDoc.logging) ? newDoc.logging.slice().sort() : ['actions','triggers'],
-      requiredExpression: newDoc.requiredExpression || { enabled: false, operator: 'all', cancelPendingOnFalse: false, conditions: [] }
-    };
-    var settingsChanged = canonicalStr(oldSettings) !== canonicalStr(newSettings);
-    var normVars = function(arr) {
-      return sortByAlphaLabel(Array.isArray(arr) ? arr : [], function(v) { return v && v.name ? v.name : ''; }).map(function(v) {
-        return { name: String(v.name || ''), type: String(v.type || 'string'), initialValue: v.initialValue };
-      });
-    };
-    var oldVars = normVars(oldDoc.localVariables);
-    var newVars = normVars(newDoc.localVariables);
-    var varsChanged = canonicalStr(oldVars) !== canonicalStr(newVars);
-
-    var oldNodeMap = {};
-    var newNodeMap = {};
-    (oldDoc.nodes || []).forEach(function(n) { oldNodeMap[n.id] = n; });
-    (newDoc.nodes || []).forEach(function(n) { newNodeMap[n.id] = n; });
-
-    var addedNodes = [];
-    var modifiedNodes = [];
-    var removedNodes = [];
-    var nodeDiffStatus = {};
-    if (settingsChanged) nodeDiffStatus['__req__'] = 'modified';
-
-    (newDoc.nodes || []).forEach(function(nn) {
-      var on = oldNodeMap[nn.id];
-      if (!on) {
-        addedNodes.push(nn);
-        nodeDiffStatus[nn.id] = 'added';
-      } else if (canonicalStr(on) !== canonicalStr(nn)) {
-        modifiedNodes.push({ oldNode: on, newNode: nn });
-        nodeDiffStatus[nn.id] = 'modified';
-      }
-    });
-    (oldDoc.nodes || []).forEach(function(on) {
-      if (!newNodeMap[on.id]) removedNodes.push(on);
-    });
-
-    var edgeKey = function(e) { return (e.from || '') + '|' + (e.port || 'next') + '|' + (e.to || ''); };
-    var oldEdgeSet = {};
-    var newEdgeSet = {};
-    (oldDoc.edges || []).forEach(function(e) { oldEdgeSet[edgeKey(e)] = e; });
-    (newDoc.edges || []).forEach(function(e) { newEdgeSet[edgeKey(e)] = e; });
-
-    var addedEdges = [];
-    var removedEdges = [];
-    (newDoc.edges || []).forEach(function(e) { if (!oldEdgeSet[edgeKey(e)]) addedEdges.push(e); });
-    (oldDoc.edges || []).forEach(function(e) { if (!newEdgeSet[edgeKey(e)]) removedEdges.push(e); });
-
-    var standaloneEdgeOps = addedEdges.concat(removedEdges).filter(function(e) {
-      return Boolean(oldNodeMap[e.from] && newNodeMap[e.from] && oldNodeMap[e.to] && newNodeMap[e.to]);
-    }).length;
-
-    var hasAnyChange = nameChanged || (canonicalStr(oldDoc) !== canonicalStr(newDoc));
-    var totalChanges = (nameChanged ? 1 : 0) + (settingsChanged ? 1 : 0) + (varsChanged ? 1 : 0) + addedNodes.length + modifiedNodes.length + removedNodes.length + standaloneEdgeOps;
-    if (hasAnyChange && totalChanges === 0) totalChanges = 1;
-
-    return {
-      hasAnyChange: hasAnyChange,
-      totalChanges: totalChanges,
-      nameChanged: nameChanged,
-      oldName: oldName,
-      newName: newName,
-      settingsChanged: settingsChanged,
-      varsChanged: varsChanged,
-      oldVars: oldVars,
-      newVars: newVars,
-      oldDoc: oldDoc,
-      newDoc: newDoc,
-      oldNodeMap: oldNodeMap,
-      newNodeMap: newNodeMap,
-      addedNodes: addedNodes,
-      modifiedNodes: modifiedNodes,
-      removedNodes: removedNodes,
-      addedEdges: addedEdges,
-      removedEdges: removedEdges,
-      nodeDiffStatus: nodeDiffStatus
-    };
-  }
-
-  function computeFlowDiff() {
-    return computeFlowDiffBetween(state.savedDoc || {}, state.doc || {}, state.savedName || '', state.activeFlowName || '', Boolean(state.savedDoc));
-  }
-
-  function describeEdgeEndpoint(nodeId, diff) {
-    var n = diff.newNodeMap[nodeId] || diff.oldNodeMap[nodeId];
-    if (!n) return nodeId;
-    return (n.label || nodeTypeLabel(n.kind, n.type)) + ' [' + kindLabel(n.kind) + ']';
-  }
-
-  function describeEdgeVerbose(e, diff) {
-    var srcNode = diff.newNodeMap[e.from] || diff.oldNodeMap[e.from];
-    var p = (e.port && e.port !== 'next') ? (' (' + portDisplayLabel(srcNode, e.port) + ') ') : ' ';
-    return describeEdgeEndpoint(e.from, diff) + p + '-> ' + describeEdgeEndpoint(e.to, diff);
-  }
-
-  function computeUnifiedJsonDiffHtml(oldObj, newObj) {
-    var a = JSON.stringify(oldObj || {}, null, 2).split('\\n');
-    var b = JSON.stringify(newObj || {}, null, 2).split('\\n');
-    var n = a.length, m = b.length;
-    var ops = [];
-    if (n * m <= 220000) {
-      var dp = new Array(n + 1);
-      for (var i = 0; i <= n; i++) dp[i] = new Int16Array(m + 1);
-      for (var i2 = n - 1; i2 >= 0; i2--) {
-        for (var j2 = m - 1; j2 >= 0; j2--) {
-          dp[i2][j2] = (a[i2] === b[j2]) ? (dp[i2 + 1][j2 + 1] + 1) : Math.max(dp[i2 + 1][j2], dp[i2][j2 + 1]);
-        }
-      }
-      var x = 0, y = 0;
-      while (x < n && y < m) {
-        if (a[x] === b[y]) { ops.push({ t: 'ctx', s: a[x] }); x++; y++; }
-        else if (dp[x + 1][y] >= dp[x][y + 1]) { ops.push({ t: 'del', s: a[x] }); x++; }
-        else { ops.push({ t: 'add', s: b[y] }); y++; }
-      }
-      while (x < n) { ops.push({ t: 'del', s: a[x++] }); }
-      while (y < m) { ops.push({ t: 'add', s: b[y++] }); }
-    } else {
-      a.forEach(function(l) { ops.push({ t: 'del', s: l }); });
-      b.forEach(function(l) { ops.push({ t: 'add', s: l }); });
-    }
-
-    var nearChange = new Array(ops.length);
-    for (var k = 0; k < ops.length; k++) {
-      if (ops[k].t !== 'ctx') {
-        for (var w = Math.max(0, k - 3); w <= Math.min(ops.length - 1, k + 3); w++) nearChange[w] = true;
-      }
-    }
-    var out = [];
-    var skipped = 0;
-    for (var idx = 0; idx < ops.length; idx++) {
-      if (!nearChange[idx]) {
-        skipped++;
-        continue;
-      }
-      if (skipped > 0) {
-        out.push('<div class="hfb-jline j-skip">... ' + skipped + ' unchanged line' + (skipped === 1 ? '' : 's') + ' ...</div>');
-        skipped = 0;
-      }
-      var op = ops[idx];
-      var pfx = op.t === 'add' ? '+ ' : (op.t === 'del' ? '- ' : '  ');
-      out.push('<div class="hfb-jline j-' + op.t + '">' + esc(pfx + op.s) + '</div>');
-    }
-    if (skipped > 0) {
-      out.push('<div class="hfb-jline j-skip">... ' + skipped + ' unchanged line' + (skipped === 1 ? '' : 's') + ' ...</div>');
-    }
-    return '<div class="hfb-jdiff">' + (out.join('') || '<div class="hfb-jline j-ctx">(No JSON document changes)</div>') + '</div>';
-  }
-
-  function renderSettingsSummaryHtml(doc) {
-    state.suppressLiveInDiff = true;
-    try {
-      var req = (doc && doc.requiredExpression) ? doc.requiredExpression : { enabled: false, operator: 'all', cancelPendingOnFalse: false, conditions: [] };
-      var retrig = RETRIGGER_LABELS[doc.retriggerMode || 'restart'] || humanizeCamel(doc.retriggerMode || 'restart');
-      var gateState = req.enabled ? ('Enabled (' + (GROUP_OP_LABELS[req.operator || 'all'] || 'All True') + ')') : 'Disabled';
-      var logsArr = Array.isArray(doc.logging) ? doc.logging : ['triggers', 'actions'];
-      var logsLbl = logsArr.length > 0 ? logsArr.map(humanizeCamel).join(', ') : 'None';
-      var topMeta = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span><strong>Re-Trigger:</strong> ' + esc(retrig) + '</span></div>' +
-        '<div class="hfb-sub-line"><span><strong>Logging:</strong> ' + esc(logsLbl) + '</span></div>' +
-        '<div class="hfb-sub-line"><span><strong>Gate:</strong> ' + esc(gateState) + '</span></div></div>';
-      return '<div class="hfb-node-sub">' + topMeta + (req.enabled ? renderReqCardBodyHtml(doc) : '') + '</div>';
-    } finally {
-      state.suppressLiveInDiff = false;
-    }
-  }
-
-  function renderNodeSnapshotHtml(n) {
-    state.suppressLiveInDiff = true;
-    try {
-      return '<div style="font-weight:700;font-size:12.5px;margin-bottom:2px;">' + esc(n.label || nodeTypeLabel(n.kind, n.type)) + ' <span style="font-weight:600;color:var(--hfb-muted);">(' + esc(nodeTypeLabel(n.kind, n.type)) + ')</span></div>' +
-        '<div class="hfb-node-sub">' + renderNodeBodyHtml(n) + '</div>';
-    } finally {
-      state.suppressLiveInDiff = false;
-    }
-  }
-
-  function buildDiffViewHtml(diff, beforeColLbl, afterColLbl, summaryPrefix) {
-    var cards = [];
-    if (diff.nameChanged) {
-      cards.push(
-        '<div class="hfb-diff-card is-mod">' +
-          '<div class="hfb-diff-hdr"><span class="font-bold">Flow Name</span><span class="hfb-pill hfb-pill-warn">Renamed</span></div>' +
-          '<div class="hfb-diff-cols">' +
-            '<div class="hfb-diff-col col-before"><div class="hfb-diff-col-lbl">' + esc(beforeColLbl) + '</div><div>' + esc(diff.oldName) + '</div></div>' +
-            '<div class="hfb-diff-col col-after"><div class="hfb-diff-col-lbl">' + esc(afterColLbl) + '</div><div class="font-bold">' + esc(diff.newName) + '</div></div>' +
-          '</div>' +
-        '</div>'
-      );
-    }
-
-    if (diff.settingsChanged) {
-      cards.push(
-        '<div class="hfb-diff-card is-mod">' +
-          '<div class="hfb-diff-hdr"><span class="font-bold hfb-title-with-icon"><i class="fa-regular fa-shield-halved"></i> <span>Gate &amp; Flow Settings</span></span><span class="hfb-pill hfb-pill-warn">Modified</span></div>' +
-          '<div class="hfb-diff-cols">' +
-            '<div class="hfb-diff-col col-before"><div class="hfb-diff-col-lbl">' + esc(beforeColLbl) + '</div>' + renderSettingsSummaryHtml(diff.oldDoc) + '</div>' +
-            '<div class="hfb-diff-col col-after"><div class="hfb-diff-col-lbl">' + esc(afterColLbl) + '</div>' + renderSettingsSummaryHtml(diff.newDoc) + '</div>' +
-          '</div>' +
-        '</div>'
-      );
-    }
-
-    if (diff.varsChanged) {
-      var renderVarsList = function(list) {
-        if (!list || list.length === 0) return '<div class="hfb-node-sub"><div class="hfb-sub-line" style="opacity:0.65;">(No Local Variables)</div></div>';
-        return '<div class="hfb-node-sub">' + list.map(function(v) {
-          return '<div class="hfb-sub-line"><span><strong>' + esc(v.name) + '</strong> (' + esc(v.type) + ') = ' + esc(v.initialValue !== undefined && v.initialValue !== null ? String(v.initialValue) : '') + '</span></div>';
-        }).join('') + '</div>';
-      };
-      cards.push(
-        '<div class="hfb-diff-card is-mod">' +
-          '<div class="hfb-diff-hdr"><span class="font-bold">Flow Local Variables</span><span class="hfb-pill hfb-pill-info">Updated</span></div>' +
-          '<div class="hfb-diff-cols">' +
-            '<div class="hfb-diff-col col-before"><div class="hfb-diff-col-lbl">' + esc(beforeColLbl) + '</div>' + renderVarsList(diff.oldVars) + '</div>' +
-            '<div class="hfb-diff-col col-after"><div class="hfb-diff-col-lbl">' + esc(afterColLbl) + '</div>' + renderVarsList(diff.newVars) + '</div>' +
-          '</div>' +
-        '</div>'
-      );
-    }
-
-    diff.addedNodes.forEach(function(nn) {
-      cards.push(
-        '<div class="hfb-diff-card is-add">' +
-          '<div class="hfb-diff-hdr"><span class="font-bold hfb-title-with-icon"><i class="' + kindIconClass(nn.kind) + '"></i> <span>' + esc(kindLabel(nn.kind) + ' · ' + nodeTypeLabel(nn.kind, nn.type)) + '</span></span><span class="hfb-pill hfb-pill-ok">+ Added Step</span></div>' +
-          '<div class="hfb-diff-col col-after"><div class="hfb-diff-col-lbl">' + esc(afterColLbl) + '</div>' + renderNodeSnapshotHtml(nn) + '</div>' +
-        '</div>'
-      );
-    });
-
-    diff.modifiedNodes.forEach(function(pair) {
-      cards.push(
-        '<div class="hfb-diff-card is-mod">' +
-          '<div class="hfb-diff-hdr"><span class="font-bold hfb-title-with-icon"><i class="' + kindIconClass(pair.newNode.kind) + '"></i> <span>' + esc(kindLabel(pair.newNode.kind) + ' · ' + (pair.newNode.label || nodeTypeLabel(pair.newNode.kind, pair.newNode.type))) + '</span></span><span class="hfb-pill hfb-pill-warn">~ Modified Step</span></div>' +
-          '<div class="hfb-diff-cols">' +
-            '<div class="hfb-diff-col col-before"><div class="hfb-diff-col-lbl">' + esc(beforeColLbl) + '</div>' + renderNodeSnapshotHtml(pair.oldNode) + '</div>' +
-            '<div class="hfb-diff-col col-after"><div class="hfb-diff-col-lbl">' + esc(afterColLbl) + '</div>' + renderNodeSnapshotHtml(pair.newNode) + '</div>' +
-          '</div>' +
-        '</div>'
-      );
-    });
-
-    diff.removedNodes.forEach(function(on) {
-      cards.push(
-        '<div class="hfb-diff-card is-del">' +
-          '<div class="hfb-diff-hdr"><span class="font-bold hfb-title-with-icon"><i class="' + kindIconClass(on.kind) + '"></i> <span>' + esc(kindLabel(on.kind) + ' · ' + nodeTypeLabel(on.kind, on.type)) + '</span></span><span class="hfb-pill hfb-pill-err">&minus; Removed Step</span></div>' +
-          '<div class="hfb-diff-col col-before"><div class="hfb-diff-col-lbl">' + esc(beforeColLbl) + '</div>' + renderNodeSnapshotHtml(on) + '</div>' +
-        '</div>'
-      );
-    });
-
-    if (diff.addedEdges.length > 0 || diff.removedEdges.length > 0) {
-      var edgeLines = [];
-      diff.removedEdges.forEach(function(e) {
-        edgeLines.push('<div class="hfb-sub-line" style="color:var(--hfb-err);"><strong>&minus;</strong> <span>' + esc(describeEdgeVerbose(e, diff)) + '</span></div>');
-      });
-      diff.addedEdges.forEach(function(e) {
-        edgeLines.push('<div class="hfb-sub-line" style="color:var(--hfb-ok);"><strong>+</strong> <span>' + esc(describeEdgeVerbose(e, diff)) + '</span></div>');
-      });
-      cards.push(
-        '<div class="hfb-diff-card is-mod">' +
-          '<div class="hfb-diff-hdr"><span class="font-bold">Flow Connections</span><span class="hfb-pill hfb-pill-info">+' + diff.addedEdges.length + ' / &minus;' + diff.removedEdges.length + '</span></div>' +
-          '<div class="hfb-node-sub">' + edgeLines.join('') + '</div>' +
-        '</div>'
-      );
-    }
-
-    if (cards.length === 0) {
-      cards.push(
-        '<div class="hfb-diff-card">' +
-          '<div style="color:var(--hfb-muted);font-size:13px;">' + (diff.hasAnyChange ? 'Canvas node positions adjusted (identical automation logic).' : 'No differences between these two versions.') + '</div>' +
-        '</div>'
-      );
-    }
-
-    var pills = [];
-    if (diff.nameChanged) pills.push('<span class="hfb-pill hfb-pill-warn">Renamed</span>');
-    if (diff.settingsChanged) pills.push('<span class="hfb-pill hfb-pill-warn">Gate / Settings</span>');
-    if (diff.varsChanged) pills.push('<span class="hfb-pill hfb-pill-info">Local Variables</span>');
-    if (diff.addedNodes.length) pills.push('<span class="hfb-pill hfb-pill-ok">+' + diff.addedNodes.length + ' Added</span>');
-    if (diff.modifiedNodes.length) pills.push('<span class="hfb-pill hfb-pill-warn">~' + diff.modifiedNodes.length + ' Modified</span>');
-    if (diff.removedNodes.length) pills.push('<span class="hfb-pill hfb-pill-err">&minus;' + diff.removedNodes.length + ' Removed</span>');
-    if (pills.length === 0) pills.push('<span class="hfb-pill hfb-pill-muted">' + (diff.hasAnyChange ? 'Layout only' : 'Identical') + '</span>');
-
-    return (
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
-        '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-          '<span style="font-size:12.5px;color:var(--hfb-muted);">' + esc(summaryPrefix) + '</span>' +
-          pills.join('') +
-        '</div>' +
-        '<div style="display:inline-flex;gap:6px;">' +
-          '<button id="diffTabVisualBtn" type="button" class="hfb-btn hfb-btn-primary hfb-btn-sm">Visual Summary</button>' +
-          '<button id="diffTabJsonBtn" type="button" class="hfb-btn hfb-btn-sm">JSON Diff</button>' +
-        '</div>' +
-      '</div>' +
-      '<div id="diffVisualPane" class="hfb-diff-list">' + cards.join('') + '</div>' +
-      '<div id="diffJsonPane" style="display:none;"></div>'
-    );
-  }
-
-  function bindDiffViewTabs(diff) {
-    var visBtn = document.getElementById('diffTabVisualBtn');
-    var jsnBtn = document.getElementById('diffTabJsonBtn');
-    var visPane = document.getElementById('diffVisualPane');
-    var jsnPane = document.getElementById('diffJsonPane');
-    if (!visBtn || !jsnBtn || !visPane || !jsnPane) return;
-    visBtn.onclick = function() {
-      visBtn.classList.add('hfb-btn-primary');
-      jsnBtn.classList.remove('hfb-btn-primary');
-      visPane.style.display = 'flex';
-      jsnPane.style.display = 'none';
-    };
-    jsnBtn.onclick = function() {
-      jsnBtn.classList.add('hfb-btn-primary');
-      visBtn.classList.remove('hfb-btn-primary');
-      if (!jsnPane.innerHTML) jsnPane.innerHTML = computeUnifiedJsonDiffHtml(diff.oldDoc, diff.newDoc);
-      visPane.style.display = 'none';
-      jsnPane.style.display = 'block';
-    };
-  }
-
-  function openSaveDiffModal() {
-    var diff = computeFlowDiff();
-    if (!diff.hasAnyChange) {
-      setDirty(false);
-      renderCanvas();
-      showBanner('No unsaved changes to save', 'info', 2500);
-      return;
-    }
-
-    var curVer = Number(state.activeFlowVersion || 1);
-    var bodyHtml = buildDiffViewHtml(diff, 'Saved (v' + curVer + ')', 'Pending (v' + (curVer + 1) + ')', 'Pending changes');
-
-    var footerHtml =
-      '<button id="revertAllChangesBtn" type="button" class="hfb-btn hfb-btn-danger-ghost"><i class="fa-regular fa-rotate-left"></i> Discard Changes</button>' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +
-        '<button id="keepEditingDiffBtn" type="button" class="hfb-btn">Keep Editing</button>' +
-        '<button id="confirmSaveFlowBtn" type="button" class="hfb-btn hfb-btn-primary"><i class="fa-regular fa-floppy-disk"></i> Confirm &amp; Save (v' + (curVer + 1) + ')</button>' +
-      '</div>';
-
-    openModal('Review Changes Before Saving — ' + state.activeFlowName, bodyHtml, footerHtml);
-    bindDiffViewTabs(diff);
-
-    document.getElementById('keepEditingDiffBtn').onclick = closeModal;
-    document.getElementById('revertAllChangesBtn').onclick = function() {
-      openConfirmModal('Discard Unsaved Changes', 'Discard all unsaved edits and revert <strong>' + esc(state.activeFlowName) + '</strong> to its last saved state (v' + curVer + ')?', 'Discard Changes', true, function() {
-        state.activeFlowName = state.savedName;
-        state.doc = JSON.parse(JSON.stringify(state.savedDoc));
-        state.selectedNodeId = null;
-        document.getElementById('inspectorDrawer').style.display = 'none';
-        setDirty(false);
-        syncToolbar();
-        closeModal();
-        renderCanvas();
-        showBanner('Discarded unsaved changes', 'info', 3000);
-      });
-    };
-    document.getElementById('confirmSaveFlowBtn').onclick = function() {
-      executeSaveFlow(document.getElementById('confirmSaveFlowBtn'));
-    };
-  }
-
-  function executeSaveFlow(btnEl) {
-    if (!state.activeFlowId || !state.doc) return;
-    if (btnEl) {
-      btnEl.disabled = true;
-      btnEl.textContent = 'Saving...';
-    }
-    apiPost('/api/flows/save', {
-      flowId: state.activeFlowId,
-      name: state.activeFlowName,
-      document: state.doc
-    }).then(function(res) {
-      if (!res || !res.success) {
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.innerHTML = '<i class="fa-regular fa-floppy-disk"></i> Confirm &amp; Save';
-        }
-        var msg = (res && res.validationErrors && res.validationErrors.length) ? res.validationErrors.join(' | ') : ((res && res.error) || 'Save rejected');
-        closeModal();
-        showBanner(msg, 'err');
-        return;
-      }
-      state.savedName = state.activeFlowName;
-      state.savedDoc = JSON.parse(JSON.stringify(state.doc));
-      if (res.flowVersion !== undefined && res.flowVersion !== null) {
-        state.activeFlowVersion = Number(res.flowVersion);
-      }
-      state.activeFlowLastModifiedAt = res.lastModifiedAt || Date.now();
-      if (res.nextScheduleEpoch !== undefined) state.activeFlowNextScheduleEpoch = res.nextScheduleEpoch;
-      if (res.nextScheduleLabel !== undefined) state.activeFlowNextScheduleLabel = res.nextScheduleLabel;
-      state.lastStatusSig = '';
-      if (res.summary && res.summary.flows) state.flows = res.summary.flows;
-      setDirty(false);
-      closeModal();
-      syncToolbar();
-      renderFlowSidebar();
-      renderCanvas();
-      pollLiveFlowStatus();
-      showBanner('Saved Flow v' + state.activeFlowVersion + ' (backup scheduled)', 'ok', 3500);
-    });
-  }
-''' + "\n" + '''
-  function applyHistoryEntryToCanvas(entry) {
-    if (!entry || !entry.document) return;
-    var applyNow = function() {
-      var cloned = JSON.parse(JSON.stringify(entry.document));
-      if (!Array.isArray(cloned.localVariables)) cloned.localVariables = [];
-      if (!cloned.origin && state.activeFlowOrigin) cloned.origin = state.activeFlowOrigin;
-      if (!cloned.createdAt && state.activeFlowCreatedAt) cloned.createdAt = state.activeFlowCreatedAt;
-      state.activeFlowName = entry.name || state.activeFlowName;
-      state.doc = cloned;
-      state.selectedNodeId = null;
-      var drw = document.getElementById('inspectorDrawer');
-      if (drw) drw.style.display = 'none';
-      setDirty(true);
-      syncToolbar();
-      closeModal();
-      renderCanvas();
-      var nextVerNum = Number(state.activeFlowVersion || 1) + 1;
-      if (state.dirty) {
-        showBanner('Loaded v' + entry.flowVersion + ' into Canvas — review changes or click Save to create v' + nextVerNum, 'info', 5000);
-      } else {
-        showBanner('v' + entry.flowVersion + ' matches the current saved Flow', 'info', 3500);
-      }
-    };
-    if (state.dirty) {
-      openConfirmModal(
-        'Replace Unsaved Edits',
-        'Load historical version <strong>v' + esc(entry.flowVersion) + '</strong> into the Canvas and replace your current unsaved edits?',
-        'Load v' + entry.flowVersion,
-        false,
-        applyNow
-      );
-      return;
-    }
-    applyNow();
-  }
-
-  function confirmAndRevertToHistoryEntry(entry, curVerNum) {
-    if (!entry || !state.activeFlowId) return;
-    var targetVer = Number(entry.flowVersion);
-    var nextVer = Math.max(Number(curVerNum || state.activeFlowVersion || 1), targetVer) + 1;
-    var extraWarn = state.dirty
-      ? '<br><br><span style="color:var(--hfb-warn);font-size:12.5px;">Note: Your current unsaved Canvas edits will be discarded.</span>'
-      : '';
-    openConfirmModal(
-      'Revert Flow to v' + targetVer,
-      'Restore <strong>' + esc(entry.name || state.activeFlowName) + ' (v' + targetVer + ')</strong> immediately on the hub and save it as <strong>v' + nextVer + '</strong>?<br><span style="font-size:12.5px;color:var(--hfb-muted);">All intermediate versions remain in History so you can undo this revert at any time.</span>' + extraWarn,
-      'Revert & Save',
-      false,
-      function() {
-        apiPost('/api/flows/revert', {
-          flowId: state.activeFlowId,
-          targetVersion: targetVer
-        }).then(function(res) {
-          if (!res || !res.success) {
-            var errMsg = (res && res.validationErrors && res.validationErrors.length)
-              ? res.validationErrors.join(' | ')
-              : ((res && res.error) || ('Failed reverting to v' + targetVer));
-            showBanner(errMsg, 'err');
-            return;
-          }
-          if (res.summary && Array.isArray(res.summary.flows)) {
-            state.flows = res.summary.flows;
-          }
-          closeModal();
-          if (res.flow && res.flow.success) {
-            applyLoadedFlow(res.flow);
-          } else {
-            state.activeFlowVersion = Number(res.flowVersion || nextVer);
-            syncToolbar();
-            renderFlowSidebar();
-            renderCanvas();
-          }
-          showBanner('Reverted to v' + targetVer + ' (saved as v' + (res.flowVersion || nextVer) + ')', 'ok', 4500);
-        });
-      }
-    );
-  }
-
-  function openHistoryCompareModal(entry, histRes) {
-    if (!entry || !entry.document) return;
-    var curVer = Number((histRes && histRes.currentVersion) || state.activeFlowVersion || 1);
-    var compareTargetDoc = state.doc || state.savedDoc || {};
-    var compareTargetName = state.activeFlowName || state.savedName || '';
-    var rightLbl = state.dirty ? ('Canvas (unsaved, from v' + curVer + ')') : ('Current (v' + curVer + ')');
-    var diff = computeFlowDiffBetween(entry.document, compareTargetDoc, entry.name || '', compareTargetName, true);
-    var bodyHtml = buildDiffViewHtml(diff, 'Historical (v' + entry.flowVersion + ')', rightLbl, 'Changes from v' + entry.flowVersion + ' -> ' + rightLbl);
-
-    var footerHtml =
-      '<button id="histDiffBackBtn" type="button" class="hfb-btn"><i class="fa-regular fa-arrow-left"></i> Back to History</button>' +
-      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
-        '<button id="histDiffLoadBtn" type="button" class="hfb-btn"><i class="fa-regular fa-diagram-project"></i> Load v' + esc(entry.flowVersion) + ' in Canvas</button>' +
-        '<button id="histDiffRevertBtn" type="button" class="hfb-btn hfb-btn-primary"><i class="fa-regular fa-rotate-left"></i> Revert &amp; Save</button>' +
-      '</div>';
-
-    openModal('Compare v' + entry.flowVersion + ' vs ' + rightLbl + ' — ' + state.activeFlowName, bodyHtml, footerHtml);
-    bindDiffViewTabs(diff);
-
-    var backBtn = document.getElementById('histDiffBackBtn');
-    if (backBtn) backBtn.onclick = function() { renderHistoryModalFromPayload(histRes); };
-    var loadBtn = document.getElementById('histDiffLoadBtn');
-    if (loadBtn) loadBtn.onclick = function() { applyHistoryEntryToCanvas(entry); };
-    var revBtn = document.getElementById('histDiffRevertBtn');
-    if (revBtn) revBtn.onclick = function() { confirmAndRevertToHistoryEntry(entry, curVer); };
-  }
-
-  function renderHistoryModalFromPayload(res) {
-    var curVer = Number((res && res.currentVersion) || state.activeFlowVersion || 1);
-    var entries = (res && Array.isArray(res.entries)) ? res.entries : [];
-    var maxRet = Number((res && res.maxRetained) || 30);
-
-    var dirtyNotice = state.dirty
-      ? '<div style="margin-bottom:10px;padding:9px 12px;border-radius:var(--border-radius,0.5rem);border:1px solid var(--hfb-warn);background:var(--hfb-warn-soft);color:var(--hfb-warn);font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
-          '<span><i class="fa-regular fa-circle-exclamation"></i> You currently have unsaved edits in the Canvas that are not yet saved as a version.</span>' +
-          '<button id="histReviewDirtyBtn" type="button" class="hfb-btn hfb-btn-sm">Review &amp; Save</button>' +
-        '</div>'
-      : '';
-
-    var rowsHtml = entries.length === 0
-      ? '<div style="color:var(--hfb-muted);font-size:13px;padding:12px 0;">No version history recorded yet for this Flow.</div>'
-      : entries.map(function(ent, idx) {
-          var vNum = Number(ent.flowVersion || 1);
-          var isCur = (vNum === curVer);
-          var tsStr = ent.savedAt ? new Date(Number(ent.savedAt)).toLocaleString() : '--';
-          var actorStr = ent.actor || 'UI';
-          var stepCnt = (ent.document && Array.isArray(ent.document.nodes)) ? ent.document.nodes.length : 0;
-          var sumStr = ent.changeSummary || (vNum <= 1 ? 'Initial version' : 'Updated flow');
-          var nameNote = (ent.name && ent.name !== state.activeFlowName)
-            ? ('<span>Name: <strong>' + esc(ent.name) + '</strong></span> &middot; ')
-            : '';
-          var actionsHtml = '';
-          if (!isCur) {
-            actionsHtml =
-              '<button type="button" class="hfb-btn hfb-btn-sm" data-hist-compare="' + idx + '" title="Compare v' + vNum + ' against current Flow"><i class="fa-regular fa-code-compare"></i> <span>Compare</span></button>' +
-              '<button type="button" class="hfb-btn hfb-btn-sm" data-hist-load="' + idx + '" title="Load v' + vNum + ' into Canvas as unsaved changes"><i class="fa-regular fa-diagram-project"></i> <span>Load in Canvas</span></button>' +
-              '<button type="button" class="hfb-btn hfb-btn-primary hfb-btn-sm" data-hist-revert="' + idx + '" title="Immediately revert Flow to v' + vNum + ' and save as v' + (curVer + 1) + '"><i class="fa-regular fa-rotate-left"></i> <span>Revert &amp; Save</span></button>';
-          } else if (state.dirty) {
-            actionsHtml =
-              '<button type="button" class="hfb-btn hfb-btn-sm" data-hist-compare="' + idx + '" title="Compare saved v' + vNum + ' against unsaved Canvas"><i class="fa-regular fa-code-compare"></i> <span>Compare Unsaved</span></button>';
-          } else {
-            actionsHtml = '<span class="hfb-pill hfb-pill-muted">Active head</span>';
-          }
-          return (
-            '<div class="hfb-hist-card' + (isCur ? ' is-current' : '') + '">' +
-              '<div class="hfb-hist-meta">' +
-                '<div class="hfb-hist-top">' +
-                  '<span class="hfb-pill hfb-pill-info">v' + vNum + '</span>' +
-                  (isCur ? '<span class="hfb-pill hfb-pill-ok">Current</span>' : '') +
-                  '<span class="hfb-hist-summary">' + esc(sumStr) + '</span>' +
-                '</div>' +
-                '<div class="hfb-hist-sub">' +
-                  nameNote +
-                  '<span><i class="fa-regular fa-clock"></i> ' + esc(tsStr) + '</span>' +
-                  '<span>&middot;</span>' +
-                  '<span>via ' + esc(actorStr) + '</span>' +
-                  '<span>&middot;</span>' +
-                  '<span>' + stepCnt + ' step' + (stepCnt === 1 ? '' : 's') + '</span>' +
-                '</div>' +
-              '</div>' +
-              '<div class="hfb-hist-actions">' + actionsHtml + '</div>' +
-            '</div>'
-          );
-        }).join('');
-
-    var bodyHtml =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px;color:var(--hfb-muted);">' +
-        '<span>Showing <strong>' + entries.length + '</strong> saved version' + (entries.length === 1 ? '' : 's') + ' (newest first &middot; retains last ' + maxRet + ' in File Manager GZIP).</span>' +
-        '<span class="hfb-pill hfb-pill-info">Head: v' + curVer + '</span>' +
-      '</div>' +
-      dirtyNotice +
-      '<div id="histTimelineList" class="hfb-hist-list">' + rowsHtml + '</div>';
-
-    openModal('Version History — ' + state.activeFlowName, bodyHtml, '<button id="histCloseFooterBtn" type="button" class="hfb-btn">Close</button>');
-
-    var clsBtn = document.getElementById('histCloseFooterBtn');
-    if (clsBtn) clsBtn.onclick = closeModal;
-    var revDirtyBtn = document.getElementById('histReviewDirtyBtn');
-    if (revDirtyBtn) revDirtyBtn.onclick = openSaveDiffModal;
-
-    var listBox = document.getElementById('histTimelineList');
-    if (listBox) {
-      listBox.querySelectorAll('[data-hist-compare]').forEach(function(b) {
-        b.onclick = function() {
-          var ent = entries[Number(b.getAttribute('data-hist-compare'))];
-          if (ent) openHistoryCompareModal(ent, res);
-        };
-      });
-      listBox.querySelectorAll('[data-hist-load]').forEach(function(b) {
-        b.onclick = function() {
-          var ent = entries[Number(b.getAttribute('data-hist-load'))];
-          if (ent) applyHistoryEntryToCanvas(ent);
-        };
-      });
-      listBox.querySelectorAll('[data-hist-revert]').forEach(function(b) {
-        b.onclick = function() {
-          var ent = entries[Number(b.getAttribute('data-hist-revert'))];
-          if (ent) confirmAndRevertToHistoryEntry(ent, curVer);
-        };
-      });
-    }
-  }
-
-  function openHistoryModal() {
-    if (!state.activeFlowId) return;
-    openModal(
-      'Version History — ' + state.activeFlowName,
-      '<div style="padding:18px 4px;color:var(--hfb-muted);font-size:13px;"><i class="fa-regular fa-rotate-left"></i> Loading version history...</div>',
-      '<button id="histLoadingCloseBtn" type="button" class="hfb-btn">Close</button>'
-    );
-    var cBtn = document.getElementById('histLoadingCloseBtn');
-    if (cBtn) cBtn.onclick = closeModal;
-    apiGet('/api/flows/history', { flowId: state.activeFlowId }).then(function(res) {
-      if (!res || !res.success) {
-        showBanner((res && res.error) || 'Failed to load version history', 'err');
-        closeModal();
-        return;
-      }
-      if (res.currentVersion !== undefined && res.currentVersion !== null) {
-        state.activeFlowVersion = Number(res.currentVersion);
-        syncToolbar();
-        renderFlowAttributesPanel();
-      }
-      renderHistoryModalFromPayload(res);
-    }).catch(function(err) {
-      closeModal();
-      showBanner('Failed loading version history: ' + (err && err.message ? err.message : 'network error'), 'err');
-    });
-  }
-})();
 '''
 }

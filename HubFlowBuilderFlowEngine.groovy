@@ -92,13 +92,57 @@ void initializeFlowRuntime() {
     logDebug("Initialized runtime: ${subMap.size()} device(s), ${attrSubCount} attr subscription(s), modeSub=${modeUsed}, hsmSub=${hsmStatusUsed || hsmAlertUsed}, timeSolarSub=${timeSolarUsed}, reqExpr=${reqNow}")
 }
 
+String resolveEffectiveRebootPolicy(Map doc = null) {
+    Map d = doc ?: getFlowDocument()
+    String perFlow = (d?.rebootPolicy ?: "default").toString().trim()
+    if (perFlow in ["resume", "resetWaits", "resetAll"]) {
+        return perFlow
+    }
+    String globalPol = (parent?.getGlobalRebootStatePolicy() ?: "resume").toString().trim()
+    return (globalPol in ["resume", "resetWaits", "resetAll"]) ? globalPol : "resume"
+}
+
 void handleSystemStart(evt) {
+    Map doc = getFlowDocument()
+    String policy = resolveEffectiveRebootPolicy(doc)
+    int waitCnt = (state.pendingWaits instanceof List) ? ((List) state.pendingWaits).size() : 0
+    int repCnt = (state.activeRepeats instanceof Map) ? ((Map) state.activeRepeats).size() : 0
+    int staysCnt = (state.triggerStaysTimers instanceof Map) ? ((Map) state.triggerStaysTimers).size() : 0
+    int totalInFlight = waitCnt + repCnt + staysCnt
+
+    if (policy == "resetWaits" || policy == "resetAll") {
+        state.pendingWaits = []
+        state.activeRepeats = [:]
+        state.triggerStaysTimers = [:]
+        state.crossingState = [:]
+        if (policy == "resetAll") {
+            state.capturedStates = [:]
+            Map<String, Object> initVars = new LinkedHashMap<String, Object>()
+            getLocalVarDefs(doc).each { Map vd ->
+                initVars[vd.name as String] = vd.initialValue
+            }
+            state.localVars = initVars
+            String msgAll = "Hub restarted — cleared in-flight state (${waitCnt} wait, ${repCnt} repeat, ${staysCnt} stays) & reset local variables"
+            logFlow(doc, "events", msgAll)
+            recordTrace("system", msgAll)
+        } else if (totalInFlight > 0) {
+            String msgW = "Hub restarted — cleared in-flight state (${waitCnt} wait, ${repCnt} repeat, ${staysCnt} stays)"
+            logFlow(doc, "events", msgW)
+            recordTrace("system", msgW)
+        }
+    } else if (totalInFlight > 0 && !isFlowPaused()) {
+        String msgRes = "Hub restarted — resuming saved state (${waitCnt} wait, ${repCnt} repeat, ${staysCnt} stays)"
+        logFlow(doc, "events", msgRes)
+        recordTrace("system", msgRes)
+    }
+
     initializeFlowRuntime()
     if (checkInactiveAndLog("systemStart")) return
-    Map doc = getFlowDocument()
     List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
-    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.type == "systemStart" && it.disabled != true }.each { Map trig ->
-        fireTriggerNode(doc, trig, "Hub System Startup", false, [device: "Hub", value: "systemStart"])
+    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.disabled != true }.each { Map trig ->
+        if (expandTriggerSpecs(trig).any { it.type == "systemStart" }) {
+            fireTriggerNode(doc, trig, "Hub System Startup", false, [device: "Hub", value: "systemStart"])
+        }
     }
 }
 
@@ -106,18 +150,34 @@ void schedulePeriodicTriggers(Map doc) {
     if (doc == null || isFlowPaused()) return
     List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
     int pIdx = 0
+    boolean hasDeviceHealth = false
     nodes.each { def nObj ->
         if (!(nObj instanceof Map)) return
         Map n = (Map) nObj
-        if (n.kind != "trigger" || n.type != "periodic" || n.disabled == true) return
-        Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
-        String cronExpr = buildPeriodicCronExpression(cfg, pIdx++)
-        if (cronExpr) {
-            try {
-                schedule(cronExpr, "handlePeriodicTrigger", [data: [nodeId: n.id.toString()], overwrite: false])
-            } catch (Exception e) {
-                log.warn "[Hub Flow Builder Flow #${app.id}] Invalid periodic cron '${cronExpr}' on '${n.id}': ${e.message}"
+        if (n.kind != "trigger" || n.disabled == true) return
+        expandTriggerSpecs(n).each { Map sp ->
+            if (sp.type == "deviceHealth") {
+                hasDeviceHealth = true
+                return
             }
+            if (sp.type != "periodic") return
+            Map cfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+            String cronExpr = buildPeriodicCronExpression(cfg, pIdx++)
+            if (cronExpr) {
+                try {
+                    schedule(cronExpr, "handlePeriodicTrigger", [data: [nodeId: n.id.toString()], overwrite: false])
+                } catch (Exception e) {
+                    warnLog("Invalid periodic cron '${cronExpr}' on '${n.id}': ${e.message}")
+                }
+            }
+        }
+    }
+    if (hasDeviceHealth) {
+        int hSec = (((app.id ?: 7L) as int) * 3) % 55
+        try {
+            schedule("${hSec} 2/15 * * * ?", "handleDeviceHealthCheck", [overwrite: true])
+        } catch (Exception e) {
+            warnLog("Failed to schedule device health check: ${e.message}")
         }
     }
 }
@@ -152,7 +212,7 @@ synchronized void handlePeriodicTrigger(data = null) {
     String trigId = (data instanceof Map && data.nodeId != null) ? data.nodeId.toString() : ""
     if (!trigId) {
         List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
-        Map firstP = (Map) nodes.find { it instanceof Map && it.kind == "trigger" && it.type == "periodic" && it.disabled != true }
+        Map firstP = (Map) nodes.find { it instanceof Map && it.kind == "trigger" && it.disabled != true && expandTriggerSpecs((Map) it).any { sp -> sp.type == "periodic" } }
         trigId = firstP?.id?.toString() ?: ""
     }
     if (!trigId) return
@@ -160,6 +220,64 @@ synchronized void handlePeriodicTrigger(data = null) {
     if (trigNode != null && trigNode.disabled != true) {
         fireTriggerNode(doc, trigNode, "Periodic schedule '${trigNode.label ?: trigId}'", false, [device: "Schedule", value: "periodic"])
     }
+}
+
+synchronized void handleDeviceHealthCheck() {
+    if (checkInactiveAndLog("device health check")) return
+    Map doc = getFlowDocument()
+    Boolean reqAllowed = syncRequiredExpressionState(doc, "deviceHealthCheck")
+    long nowMs = now()
+    Map alerted = (state.healthAlertedDevs instanceof Map) ? new LinkedHashMap((Map) state.healthAlertedDevs) : [:]
+    boolean alertedDirty = false
+
+    List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
+    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.disabled != true }.each { Map trig ->
+        expandTriggerSpecs(trig).findAll { it.type == "deviceHealth" }.each { Map sp ->
+            Map cfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+            boolean checkOff = (cfg.checkOffline != false)
+            long staleSec = Math.max((((cfg.inactiveHours ?: 0) as long) * 3600L) + (((cfg.inactiveMinutes ?: 0) as long) * 60L), 0L)
+            extractDeviceIds(cfg).each { Long dId ->
+                def dev = resolveDevice(dId)
+                if (dev == null) return
+                String dName = (dev.displayName ?: dev.label ?: dev.name ?: "Device #${dId}").toString()
+                boolean isOff = checkOff && (dev.currentValue("healthStatus")?.toString()?.equalsIgnoreCase("offline") == true)
+                boolean isStale = false
+                if (staleSec > 0L) {
+                    Date la = null
+                    try { la = dev.getLastActivity() } catch (Exception ignored) {}
+                    isStale = (la == null) || ((nowMs - la.time) >= (staleSec * 1000L))
+                }
+                String aKey = "${sp.id}:${dId}"
+                if (isOff || isStale) {
+                    if (!alerted.containsKey(aKey)) {
+                        alerted[aKey] = nowMs
+                        alertedDirty = true
+                        if (reqAllowed) {
+                            String dLog = formatDeviceLogRef(dev, dId, dName)
+                            String why = isOff
+                                ? "${dLog} healthStatus is offline"
+                                : "${dLog} inactive for >= ${formatDurationSeconds((int) Math.min(staleSec, 2147483647L))}"
+                            fireTriggerNode(doc, trig, why, false, [device: dName, deviceId: dId, name: (isOff ? "healthStatus" : "activity"), value: (isOff ? "offline" : "stale")])
+                        }
+                    }
+                } else if (alerted.containsKey(aKey)) {
+                    alerted.remove(aKey)
+                    alertedDirty = true
+                }
+            }
+        }
+    }
+
+    if (alerted.size() > 200) {
+        List<String> dropKeys = new ArrayList<String>(alerted.keySet()).subList(0, alerted.size() - 200)
+        dropKeys.each { alerted.remove(it) }
+        alertedDirty = true
+    }
+    if (alertedDirty) {
+        state.healthAlertedDevs = alerted
+    }
+    refreshAppLabelBadge(doc)
+    rescheduleNextWakeup()
 }
 
 void walkConditionGroupItems(Map grp, Closure onCond, int depth = 0) {
@@ -180,8 +298,18 @@ String resolveHubVarClockHHmm(String varName, String fallback = "00:00") {
     String vn = (varName ?: "").toString().trim()
     if (!vn) return fallback
     try {
-        def rec = getGlobalVar(vn)
-        String raw = (rec?.value != null) ? rec.value.toString().trim() : ""
+        String raw = ""
+        if (simSandboxCtx != null && simSandboxCtx.globalVars instanceof Map) {
+            Map gMap = (Map) simSandboxCtx.globalVars
+            def simEntry = gMap.entrySet().find { it.key?.toString()?.equalsIgnoreCase(vn) }
+            if (simEntry != null && simEntry.value != null) {
+                raw = simEntry.value.toString().trim()
+            }
+        }
+        if (!raw) {
+            def rec = getGlobalVar(vn)
+            raw = (rec?.value != null) ? rec.value.toString().trim() : ""
+        }
         if (!raw) return fallback
         def mIso = ISO_TIME_PATTERN.matcher(raw)
         if (mIso.find()) {
@@ -247,15 +375,31 @@ Map<Long, Set<String>> collectSubscriptionMap(Map doc) {
         String type = (n.type ?: "").toString()
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
         if (kind == "trigger") {
-            if (type == "button") {
-                String btnEvt = (cfg.event ?: "pushed").toString()
-                addSub(cfg.deviceIds, btnEvt)
-            } else {
-                String attr = attributeForType(type, cfg)
-                if (attr) addSub(cfg.deviceIds, attr)
+            expandTriggerSpecs((Map) n).each { Map sp ->
+                String spType = (sp.type ?: "").toString()
+                Map spCfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+                if (spType == "button") {
+                    String btnEvt = (spCfg.event ?: "pushed").toString()
+                    addSub(spCfg.deviceIds, btnEvt)
+                } else {
+                    String attr = attributeForType(spType, spCfg)
+                    if (attr) addSub(spCfg.deviceIds, attr)
+                }
             }
         } else if (kind == "wait" && type == "waitForConditions") {
             walkConditionGroupItems(cfg, inspectCondition)
+        } else if (kind == "wait" && type == "waitForEvent") {
+            String evType = (cfg.eventType ?: "switch").toString()
+            if (evType == "button") {
+                addSub(cfg.deviceIds, (cfg.event ?: "pushed").toString())
+            } else if (evType == "variable") {
+                if (cfg.compareSource == "device" && cfg.compareDeviceId != null && cfg.compareAttribute) {
+                    addSub([cfg.compareDeviceId], cfg.compareAttribute.toString())
+                }
+            } else {
+                String attr = attributeForType(evType, cfg)
+                if (attr) addSub(cfg.deviceIds, attr)
+            }
         } else if (kind == "action" && type == "repeatAction") {
             if (cfg.stopWhen instanceof Map) {
                 walkConditionGroupItems((Map) cfg.stopWhen, inspectCondition)
@@ -295,6 +439,10 @@ String attributeForType(String type, Map cfg = null) {
         case "valve": return "valve"
         case "water": return "water"
         case "windowShade": return "windowShade"
+        case "customAttribute":
+            String ca = (cfg?.attribute ?: "").toString().trim()
+            return (ca && !(ca in ["lockCodes", "codeChanged", "maxCodes"])) ? ca : null
+        case "deviceHealth": return "healthStatus"
         default: return null
     }
 }
@@ -316,6 +464,7 @@ Boolean usesTimeOrSolar(Map doc) {
     return nodes.any { n ->
         if (!(n instanceof Map) || n.disabled == true) return false
         if (n.type in ["timeOfDay", "sunriseSunset", "waitUntilTime"]) return true
+        if (n.kind == "trigger" && expandTriggerSpecs((Map) n).any { it.type in ["timeOfDay", "sunriseSunset"] }) return true
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
         if (groupHasCondType(cfg, "timeBetween")) return true
         if (cfg.branches instanceof List && ((List) cfg.branches).any { b -> b instanceof Map && groupHasCondType((Map) b, "timeBetween") }) return true
@@ -332,7 +481,9 @@ Boolean usesModeEvents(Map doc) {
     return nodes.any { n ->
         if (!(n instanceof Map) || n.disabled == true) return false
         if (n.type == "systemMode") return true
+        if (n.kind == "trigger" && expandTriggerSpecs((Map) n).any { it.type == "systemMode" }) return true
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
+        if (n.kind == "wait" && n.type == "waitForEvent" && cfg.eventType?.toString() == "systemMode") return true
         if (groupHasCondType(cfg, "systemMode")) return true
         if (cfg.branches instanceof List && ((List) cfg.branches).any { b -> b instanceof Map && groupHasCondType((Map) b, "systemMode") }) return true
         if (cfg.stopWhen instanceof Map && groupHasCondType((Map) cfg.stopWhen, "systemMode")) return true
@@ -348,7 +499,9 @@ Boolean usesHsmStatusEvents(Map doc) {
     return nodes.any { n ->
         if (!(n instanceof Map) || n.disabled == true) return false
         if (n.type == "hsmStatus") return true
+        if (n.kind == "trigger" && expandTriggerSpecs((Map) n).any { it.type == "hsmStatus" }) return true
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
+        if (n.kind == "wait" && n.type == "waitForEvent" && cfg.eventType?.toString() == "hsmStatus") return true
         if (groupHasCondType(cfg, "hsmStatus")) return true
         if (cfg.branches instanceof List && ((List) cfg.branches).any { b -> b instanceof Map && groupHasCondType((Map) b, "hsmStatus") }) return true
         if (cfg.stopWhen instanceof Map && groupHasCondType((Map) cfg.stopWhen, "hsmStatus")) return true
@@ -361,7 +514,9 @@ Boolean usesHsmAlertEvents(Map doc) {
     return nodes.any { n ->
         if (!(n instanceof Map) || n.disabled == true) return false
         if (n.type == "hsmAlert") return true
+        if (n.kind == "trigger" && expandTriggerSpecs((Map) n).any { it.type == "hsmAlert" }) return true
         Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
+        if (n.kind == "wait" && n.type == "waitForEvent" && cfg.eventType?.toString() == "hsmAlert") return true
         if (groupHasCondType(cfg, "hsmAlert")) return true
         return false
     }
@@ -377,22 +532,24 @@ void scheduleDailyTimers() {
     nodes.each { n ->
         if (!(n instanceof Map) || n.kind != "trigger" || n.disabled == true) return
         String nId = n.id.toString()
-        String tType = (n.type ?: "").toString()
-        Map cfg = (n.config instanceof Map) ? (Map) n.config : [:]
-        Long targetMs = null
-        if (tType == "timeOfDay") {
-            String tVar = (cfg.timeVariable ?: "").toString().trim()
-            String clockStr = (cfg.timeSource?.toString() == "variable" || tVar != "")
-                ? resolveHubVarClockHHmm(tVar, (cfg.time ?: "00:00").toString())
-                : (cfg.time ?: "00:00").toString()
-            targetMs = computeTodayPointEpoch("clock", clockStr, 0)
-        } else if (tType == "sunriseSunset") {
-            String anchor = (cfg.anchor ?: "sunset").toString()
-            int offsetMin = ((cfg.offsetMinutes ?: 0) as int)
-            targetMs = computeTodayPointEpoch(anchor, "00:00", offsetMin)
-        }
-        if (targetMs != null && targetMs > (nowMs - 1500L)) {
-            scheduledPoints << [epoch: targetMs, kind: "trigger", nodeId: nId]
+        expandTriggerSpecs((Map) n).each { Map sp ->
+            String tType = (sp.type ?: "").toString()
+            Map cfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+            Long targetMs = null
+            if (tType == "timeOfDay") {
+                String tVar = (cfg.timeVariable ?: "").toString().trim()
+                String clockStr = (cfg.timeSource?.toString() == "variable" || tVar != "")
+                    ? resolveHubVarClockHHmm(tVar, (cfg.time ?: "00:00").toString())
+                    : (cfg.time ?: "00:00").toString()
+                targetMs = computeTodayPointEpoch("clock", clockStr, 0)
+            } else if (tType == "sunriseSunset") {
+                String anchor = (cfg.anchor ?: "sunset").toString()
+                int offsetMin = ((cfg.offsetMinutes ?: 0) as int)
+                targetMs = computeTodayPointEpoch(anchor, "00:00", offsetMin)
+            }
+            if (targetMs != null && targetMs > (nowMs - 1500L)) {
+                scheduledPoints << [epoch: targetMs, kind: "trigger", nodeId: nId]
+            }
         }
     }
 
@@ -412,9 +569,71 @@ void scheduleDailyTimers() {
     rescheduleNextWakeup()
 }
 
+long simNowMs() {
+    if (simSandboxCtx == null) return now()
+    long baseMs = now()
+    String simClock = (simSandboxCtx.simTime ?: "").toString().trim()
+    int simDow = ((simSandboxCtx.simDayOfWeek ?: 0) as int)
+    if (!simClock && simDow <= 0) return baseMs
+    TimeZone tz = location?.timeZone ?: TimeZone.getDefault()
+    Calendar cal = Calendar.getInstance(tz)
+    cal.setTimeInMillis(baseMs)
+    if (simDow >= 1 && simDow <= 7) {
+        int curJavaDow = cal.get(Calendar.DAY_OF_WEEK)
+        int curIsoDow = (curJavaDow == Calendar.SUNDAY) ? 7 : (curJavaDow - 1)
+        int diffDays = simDow - curIsoDow
+        if (diffDays != 0) cal.add(Calendar.DAY_OF_MONTH, diffDays)
+    }
+    if (simClock && HHMM_PATTERN.matcher(simClock).matches()) {
+        Map hm = parseHourMinute(simClock)
+        cal.set(Calendar.HOUR_OF_DAY, hm.hour as int)
+        cal.set(Calendar.MINUTE, hm.minute as int)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+    }
+    return cal.timeInMillis
+}
+
+String simLocationMode() {
+    if (simSandboxCtx != null && simSandboxCtx.mode != null && simSandboxCtx.mode.toString().trim() != "") {
+        return simSandboxCtx.mode.toString().trim()
+    }
+    return (location?.mode ?: "").toString()
+}
+
+Long simLocationModeId(String modeName) {
+    if (simSandboxCtx != null && simSandboxCtx.mode != null && simSandboxCtx.mode.toString().trim() != "") {
+        def hit = (location?.modes ?: []).find { it?.name?.toString()?.equalsIgnoreCase(modeName) }
+        return hit?.id as Long
+    }
+    return location?.currentMode?.id as Long
+}
+
+String simHsmStatus() {
+    if (simSandboxCtx != null && simSandboxCtx.hsmStatus != null && simSandboxCtx.hsmStatus.toString().trim() != "") {
+        return simSandboxCtx.hsmStatus.toString().trim()
+    }
+    return (location?.hsmStatus ?: "disarmed").toString()
+}
+
+Object readEffectiveDeviceAttr(def dev, String attr) {
+    if (attr == null || !attr) return null
+    if (simSandboxCtx != null && dev?.id != null && simSandboxCtx.devices instanceof Map) {
+        Map devMap = (Map) simSandboxCtx.devices
+        String dKey = dev.id.toString()
+        if (devMap[dKey] instanceof Map) {
+            Map aMap = (Map) devMap[dKey]
+            if (aMap.containsKey(attr) && aMap[attr] != null) {
+                return aMap[attr]
+            }
+        }
+    }
+    return dev?.currentValue(attr)
+}
+
 Long computeTodayPointEpoch(String refType, String clockStr, int offsetMinutes = 0, Date baseDay = null) {
     TimeZone tz = location?.timeZone ?: TimeZone.getDefault()
-    Date refDate = baseDay ?: new Date(now())
+    Date refDate = baseDay ?: new Date(simNowMs())
     if (refType == "sunrise" || refType == "sunset") {
         Date solarBase = null
         try {
@@ -445,7 +664,7 @@ Long computeTodayPointEpoch(String refType, String clockStr, int offsetMinutes =
 }
 
 Long computeNextOccurrenceEpoch(String refType, String clockStr, int offsetMinutes = 0) {
-    long nowMs = now()
+    long nowMs = simNowMs()
     Long todayTarget = computeTodayPointEpoch(refType, clockStr, offsetMinutes, new Date(nowMs))
     if (todayTarget != null && todayTarget > (nowMs + 500L)) {
         return todayTarget
@@ -539,6 +758,8 @@ void rescheduleNextWakeup() {
             runIn(delaySec, "handleTimerDispatch", [overwrite: true])
         }
         logDebug("Scheduled next timer wakeup in ${delayMs}ms (${formatTs(earliest)})")
+    } else {
+        unschedule("handleTimerDispatch")
     }
 }
 
@@ -596,10 +817,13 @@ synchronized void handleTimerDispatch() {
             Map tInfo = (Map) trigTimers.remove(k)
             state.triggerStaysTimers = trigTimers
             Map trigNode = findNodeById(doc, (tInfo?.nodeId ?: "").toString())
-            if (trigNode != null && checkTriggerConditionStillHolds(trigNode)) {
-                fireTriggerNode(doc, trigNode, "Trigger '${trigNode.label ?: trigNode.id}' stayed in target state", false, [device: (tInfo?.device ?: trigNode.label), value: (tInfo?.value ?: "")])
+            Map trigSpec = (trigNode != null) ? (expandTriggerSpecs(trigNode).find { it.id == (tInfo?.specId ?: tInfo?.nodeId)?.toString() } ?: trigNode) : null
+            if (trigNode != null && trigSpec != null && checkTriggerConditionStillHolds(trigSpec)) {
+                String staysDevInfo = (tInfo?.deviceId != null) ? " (${tInfo?.device ?: 'Device'} (#${tInfo.deviceId}))" : (tInfo?.device ? " (${tInfo.device})" : "")
+                fireTriggerNode(doc, trigNode, "Trigger '${trigNode.label ?: trigNode.id}' stayed in target state${staysDevInfo}", false, [device: (tInfo?.device ?: trigNode.label), deviceId: tInfo?.deviceId, value: (tInfo?.value ?: "")])
             }
         }
+        parent?.notifyChildFlowActivity()
     }
 
     processPendingWaits(doc, nowMs, null)
@@ -620,8 +844,8 @@ synchronized void handleModeEvent(evt) {
     syncRequiredExpressionState(doc, "mode:${newMode}")
 
     List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
-    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.type == "systemMode" && it.disabled != true }.each { Map trig ->
-        if (matchesSystemModeConfig((Map) trig.config ?: [:], prevMode)) {
+    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.disabled != true }.each { Map trig ->
+        if (expandTriggerSpecs(trig).any { it.type == "systemMode" && matchesSystemModeConfig((Map) it.config ?: [:], prevMode) }) {
             fireTriggerNode(doc, trig, "Mode became '${newMode}'", false, [device: "Mode", value: newMode])
         }
     }
@@ -630,6 +854,7 @@ synchronized void handleModeEvent(evt) {
     processActiveRepeats(doc, now())
     refreshAppLabelBadge(doc)
     rescheduleNextWakeup()
+    parent?.notifyChildFlowActivity()
 }
 
 synchronized void handleHsmStatusEvent(evt) {
@@ -641,8 +866,8 @@ synchronized void handleHsmStatusEvent(evt) {
     syncRequiredExpressionState(doc, "hsmStatus:${newStatus}")
 
     List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
-    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.type == "hsmStatus" && it.disabled != true }.each { Map trig ->
-        if (matchesHsmStatusConfig((Map) trig.config ?: [:], newStatus)) {
+    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.disabled != true }.each { Map trig ->
+        if (expandTriggerSpecs(trig).any { it.type == "hsmStatus" && matchesHsmStatusConfig((Map) it.config ?: [:], newStatus) }) {
             fireTriggerNode(doc, trig, "HSM status became '${newStatus}'", false, [device: "HSM", value: newStatus])
         }
     }
@@ -651,6 +876,7 @@ synchronized void handleHsmStatusEvent(evt) {
     processActiveRepeats(doc, now())
     refreshAppLabelBadge(doc)
     rescheduleNextWakeup()
+    parent?.notifyChildFlowActivity()
 }
 
 synchronized void handleHsmAlertEvent(evt) {
@@ -660,8 +886,8 @@ synchronized void handleHsmAlertEvent(evt) {
     logFlow(doc, "events", "HSM alert event '${alertVal}'")
 
     List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
-    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.type == "hsmAlert" && it.disabled != true }.each { Map trig ->
-        if (matchesHsmAlertConfig((Map) trig.config ?: [:], alertVal)) {
+    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.disabled != true }.each { Map trig ->
+        if (expandTriggerSpecs(trig).any { it.type == "hsmAlert" && matchesHsmAlertConfig((Map) it.config ?: [:], alertVal) }) {
             fireTriggerNode(doc, trig, "HSM alert '${alertVal}'", false, [device: "HSM Alert", value: alertVal])
         }
     }
@@ -670,6 +896,7 @@ synchronized void handleHsmAlertEvent(evt) {
     processActiveRepeats(doc, now())
     refreshAppLabelBadge(doc)
     rescheduleNextWakeup()
+    parent?.notifyChildFlowActivity()
 }
 
 synchronized void handleVariableEvent(evt) {
@@ -686,13 +913,17 @@ synchronized void handleVariableEvent(evt) {
     Boolean reqAllowed = curReq || (prevReq && isSameVarInReqExprAndTrigger(doc, varName))
 
     List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
-    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.type == "variable" && it.disabled != true }.each { Map trig ->
-        evaluateVariableTriggerOnEvent(doc, trig, varName, evtVal, reqAllowed)
+    nodes.findAll { it instanceof Map && it.kind == "trigger" && it.disabled != true }.each { Map trig ->
+        expandTriggerSpecs(trig).findAll { it.type == "variable" }.each { Map sp ->
+            evaluateVariableTriggerOnEvent(doc, trig, varName, evtVal, reqAllowed, sp)
+        }
     }
 
     boolean anyTimeVarTrig = nodes.any { def n ->
-        n instanceof Map && n.kind == "trigger" && n.type == "timeOfDay" && n.disabled != true &&
-            ((n.config instanceof Map ? n.config.timeVariable : null)?.toString()?.trim()?.equalsIgnoreCase(varName))
+        n instanceof Map && n.kind == "trigger" && n.disabled != true &&
+            expandTriggerSpecs((Map) n).any { Map sp ->
+                sp.type == "timeOfDay" && ((sp.config instanceof Map ? sp.config.timeVariable : null)?.toString()?.trim()?.equalsIgnoreCase(varName))
+            }
     }
     if (anyTimeVarTrig) {
         scheduleDailyTimers()
@@ -718,24 +949,29 @@ synchronized void handleVariableEvent(evt) {
     processActiveRepeats(doc, now())
     refreshAppLabelBadge(doc)
     rescheduleNextWakeup()
+    parent?.notifyChildFlowActivity()
 }
 
 synchronized void handleDeviceEvent(evt) {
     Long evtDevId = (evt?.deviceId != null) ? (evt.deviceId as Long) : null
     String evtName = (evt?.name ?: "").toString()
     String evtVal = (evt?.value ?: "").toString()
-    String devName = (evt?.displayName ?: "Device #${evtDevId}").toString()
-    if (checkInactiveAndLog("${devName} ${evtName}=${evtVal}")) return
+    String devName = (evt?.displayName ?: "Device").toString().trim()
+    String devLog = (evtDevId != null && !devName.contains("(#${evtDevId})")) ? "${devName} (#${evtDevId})" : devName
+    if (checkInactiveAndLog("${devLog} ${evtName}=${evtVal}")) return
     Map doc = getFlowDocument()
 
-    logFlow(doc, "events", "Event: ${devName} ${evtName} = ${evtVal}")
+    logFlow(doc, "events", "Event: ${devLog} ${evtName} = ${evtVal}")
 
     Boolean prevReq = (state.reqExprState != null) ? (state.reqExprState as Boolean) : evaluateRequiredExpressionCurrent(doc, true)
-    Boolean curReq = syncRequiredExpressionState(doc, "${devName}.${evtName}=${evtVal}")
+    Boolean curReq = syncRequiredExpressionState(doc, "${devLog}.${evtName}=${evtVal}")
 
     List nodes = (doc.nodes instanceof List) ? (List) doc.nodes : []
     nodes.findAll { it instanceof Map && it.kind == "trigger" && it.disabled != true }.each { Map trig ->
-        evaluateDeviceTriggerOnEvent(doc, trig, evtDevId, evtName, evtVal, devName, curReq || (prevReq && isSameDeviceInReqExprAndTrigger(doc, trig, evtDevId)), evt)
+        Boolean allowForTrig = curReq || (prevReq && isSameDeviceInReqExprAndTrigger(doc, trig, evtDevId))
+        expandTriggerSpecs(trig).each { Map sp ->
+            evaluateDeviceTriggerOnEvent(doc, trig, evtDevId, evtName, evtVal, devName, allowForTrig, evt, sp)
+        }
     }
 
     processPendingWaits(doc, now(), evt)
@@ -743,13 +979,17 @@ synchronized void handleDeviceEvent(evt) {
 
     refreshAppLabelBadge(doc)
     rescheduleNextWakeup()
+    parent?.notifyChildFlowActivity()
 }
 
 Boolean isSameDeviceInReqExprAndTrigger(Map doc, Map trig, Long evtDevId) {
     if (evtDevId == null || !isReqExprEnabled(doc)) return false
-    Map tCfg = (trig.config instanceof Map) ? (Map) trig.config : [:]
-    List tDevs = (tCfg.deviceIds instanceof List) ? (List) tCfg.deviceIds : []
-    if (!tDevs.any { it?.toString()?.toLong() == evtDevId }) return false
+    boolean inTrig = expandTriggerSpecs(trig).any { Map sp ->
+        Map tCfg = (sp.config instanceof Map) ? (Map) sp.config : [:]
+        List tDevs = (tCfg.deviceIds instanceof List) ? (List) tCfg.deviceIds : []
+        tDevs.any { it?.toString()?.trim()?.isLong() && it.toString().trim().toLong() == evtDevId }
+    }
+    if (!inTrig) return false
     boolean found = false
     if (doc.requiredExpression instanceof Map) {
         walkConditionGroupItems((Map) doc.requiredExpression) { Map c ->
@@ -769,6 +1009,7 @@ void recheckRequiredExpressionAndTimers(String reason) {
     processActiveRepeats(doc, now())
     refreshAppLabelBadge(doc)
     rescheduleNextWakeup()
+    parent?.notifyChildFlowActivity()
 }
 
 Boolean isReqExprEnabled(Map doc) {
@@ -806,20 +1047,23 @@ Boolean syncRequiredExpressionState(Map doc, String sourceDesc = "") {
     return cur
 }
 
-void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtName, String evtVal, String devName, Boolean reqAllowed, def rawEvt = null) {
-    String tId = trig.id.toString()
-    String tType = (trig.type ?: "").toString()
-    Map cfg = (trig.config instanceof Map) ? (Map) trig.config : [:]
+void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtName, String evtVal, String devName, Boolean reqAllowed, def rawEvt = null, Map specOverride = null) {
+    Map spec = specOverride ?: trig
+    String ownerNodeId = trig.id.toString()
+    String tId = (spec.id ?: ownerNodeId).toString()
+    String tType = (spec.type ?: "").toString()
+    Map cfg = (spec.config instanceof Map) ? (Map) spec.config : [:]
     List rawIds = (cfg.deviceIds instanceof List) ? (List) cfg.deviceIds : []
     List<Long> devIds = rawIds.findAll { it != null && it.toString().trim().isLong() }.collect { it.toString().trim().toLong() }
     if (evtDevId == null || !devIds.contains(evtDevId)) return
+    String devLog = (evtDevId != null && !devName.contains("(#${evtDevId})")) ? "${devName} (#${evtDevId})" : devName
 
     if (tType in ["switch", "level"]) {
         String reqEvtType = (cfg.eventType ?: "any").toString().trim().toLowerCase()
         if (reqEvtType in ["physical", "digital"]) {
             String actualEvtType = (rawEvt?.type ?: "").toString().trim().toLowerCase()
             if (actualEvtType != reqEvtType) {
-                logDebug("Trigger '${trig.label ?: tId}' skipped: event type '${actualEvtType ?: 'unspecified'}' != '${reqEvtType}'")
+                logDebug("Trigger '${trig.label ?: tId}' (${devLog}) skipped: event type '${actualEvtType ?: 'unspecified'}' != '${reqEvtType}'")
                 return
             }
         }
@@ -839,7 +1083,7 @@ void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtNa
         }
         if (targetState == "any" || targetState == "changes") {
             if (reqAllowed) {
-                fireTriggerNode(doc, trig, "${devName} ${evtName} changed to ${evtVal}", false, [device: devName, deviceId: evtDevId, name: evtName, value: evtVal])
+                fireTriggerNode(doc, trig, "${devLog} ${evtName} changed to ${evtVal}", false, [device: devName, deviceId: evtDevId, name: evtName, value: evtVal])
             }
             return
         }
@@ -855,24 +1099,24 @@ void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtNa
             if (directEvtMatch && matchesNow) {
                 if (reqAllowed) {
                     String ctxVal = lockCodeDesc ?: evtVal
-                    fireTriggerNode(doc, trig, "${devName} ${evtName} ${evtVal}${lockCodeDesc ? ' (code: ' + lockCodeDesc + ')' : ''}", false, [device: devName, deviceId: evtDevId, name: evtName, value: ctxVal])
+                    fireTriggerNode(doc, trig, "${devLog} ${evtName} ${evtVal}${lockCodeDesc ? ' (code: ' + lockCodeDesc + ')' : ''}", false, [device: devName, deviceId: evtDevId, name: evtName, value: ctxVal])
                 } else {
-                    logDebug("Trigger '${trig.label ?: tId}' matched (${devName} ${evtName}=${evtVal}) but skipped: Required Expression is FALSE")
+                    logDebug("Trigger '${trig.label ?: tId}' matched (${devLog} ${evtName}=${evtVal}) but skipped: Required Expression is FALSE")
                 }
             }
         } else {
             if (matchesNow && reqAllowed) {
                 if (!trigTimers.containsKey(timerKey)) {
-                    trigTimers[timerKey] = [nodeId: tId, deviceId: evtDevId, name: evtName, deadlineEpoch: now() + (staysSec * 1000L), device: devName, value: evtVal]
+                    trigTimers[timerKey] = [nodeId: ownerNodeId, specId: tId, deviceId: evtDevId, name: evtName, deadlineEpoch: now() + (staysSec * 1000L), device: devName, value: evtVal]
                     state.triggerStaysTimers = trigTimers
-                    String startMsg = "Trigger '${trig.label ?: tId}' started ${staysSec}s stays countdown (${devName} ${evtName}=${evtVal})"
+                    String startMsg = "Trigger '${trig.label ?: ownerNodeId}' started ${staysSec}s stays countdown (${devLog} ${evtName}=${evtVal})"
                     logFlow(doc, "triggers", startMsg)
                     recordTrace("trigger", startMsg)
                 }
             } else if (trigTimers.containsKey(timerKey)) {
                 trigTimers.remove(timerKey)
                 state.triggerStaysTimers = trigTimers
-                String cancelMsg = "Trigger '${trig.label ?: tId}' canceled stays countdown (${devName} ${evtName}=${evtVal})"
+                String cancelMsg = "Trigger '${trig.label ?: ownerNodeId}' canceled stays countdown (${devLog} ${evtName}=${evtVal})"
                 logFlow(doc, "triggers", cancelMsg)
                 recordTrace("trigger", cancelMsg)
             }
@@ -887,9 +1131,9 @@ void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtNa
         int actualBtn = evtVal.isInteger() ? evtVal.toInteger() : 1
         if (expectedBtn <= 0 || expectedBtn == actualBtn) {
             if (reqAllowed) {
-                fireTriggerNode(doc, trig, "${devName} button ${actualBtn} ${evtName}", false, [device: devName, value: "${actualBtn}"])
+                fireTriggerNode(doc, trig, "${devLog} button ${actualBtn} ${evtName}", false, [device: devName, deviceId: evtDevId, value: "${actualBtn}"])
             } else {
-                logDebug("Button trigger '${trig.label ?: tId}' matched (${devName} #${actualBtn} ${evtName}) but skipped: Required Expression is FALSE")
+                logDebug("Button trigger '${trig.label ?: tId}' matched (${devLog} button #${actualBtn} ${evtName}) but skipped: Required Expression is FALSE")
             }
         }
         return
@@ -902,7 +1146,7 @@ void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtNa
         String op = (cfg.operator ?: "lte").toString()
         if (op == "changes") {
             if (numVal != null && reqAllowed) {
-                fireTriggerNode(doc, trig, "${devName} ${evtName} changed (${numVal})", false, [device: devName, deviceId: evtDevId, name: evtName, value: "${numVal}"])
+                fireTriggerNode(doc, trig, "${devLog} ${evtName} changed (${numVal})", false, [device: devName, deviceId: evtDevId, name: evtName, value: "${numVal}"])
             }
             return
         }
@@ -923,16 +1167,16 @@ void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtNa
             Map trigTimers = (state.triggerStaysTimers instanceof Map) ? new LinkedHashMap((Map) state.triggerStaysTimers) : [:]
             if (passesNow && reqAllowed) {
                 if (!trigTimers.containsKey(timerKey)) {
-                    trigTimers[timerKey] = [nodeId: tId, deviceId: evtDevId, deadlineEpoch: now() + (staysSec * 1000L), device: devName, value: "${numVal}"]
+                    trigTimers[timerKey] = [nodeId: ownerNodeId, specId: tId, deviceId: evtDevId, deadlineEpoch: now() + (staysSec * 1000L), device: devName, value: "${numVal}"]
                     state.triggerStaysTimers = trigTimers
-                    String startMsg = "Numeric trigger '${trig.label ?: tId}' started ${staysSec}s stays countdown (${devName} ${evtName}=${numVal})"
+                    String startMsg = "Numeric trigger '${trig.label ?: ownerNodeId}' started ${staysSec}s stays countdown (${devLog} ${evtName}=${numVal})"
                     logFlow(doc, "triggers", startMsg)
                     recordTrace("trigger", startMsg)
                 }
             } else if (trigTimers.containsKey(timerKey)) {
                 trigTimers.remove(timerKey)
                 state.triggerStaysTimers = trigTimers
-                String cancelMsg = "Numeric trigger '${trig.label ?: tId}' canceled stays countdown (${devName} ${evtName}=${numVal})"
+                String cancelMsg = "Numeric trigger '${trig.label ?: ownerNodeId}' canceled stays countdown (${devLog} ${evtName}=${numVal})"
                 logFlow(doc, "triggers", cancelMsg)
                 recordTrace("trigger", cancelMsg)
             }
@@ -941,14 +1185,108 @@ void evaluateDeviceTriggerOnEvent(Map doc, Map trig, Long evtDevId, String evtNa
 
         if (passesNow) {
             if (crossingOnly && wasPassing) {
-                logDebug("Numeric trigger '${trig.label ?: tId}' (${devName} ${evtName}=${numVal} ${formatOp(op)} ${threshold}) skipped: already past threshold (crossingOnly)")
+                logDebug("Numeric trigger '${trig.label ?: tId}' (${devLog} ${evtName}=${numVal} ${formatOp(op)} ${threshold}) skipped: already past threshold (crossingOnly)")
             } else if (!reqAllowed) {
-                logDebug("Numeric trigger '${trig.label ?: tId}' (${devName} ${evtName}=${numVal} ${formatOp(op)} ${threshold}) skipped: Required Expression is FALSE")
+                logDebug("Numeric trigger '${trig.label ?: tId}' (${devLog} ${evtName}=${numVal} ${formatOp(op)} ${threshold}) skipped: Required Expression is FALSE")
             } else {
-                fireTriggerNode(doc, trig, "${devName} ${evtName} (${numVal}) ${formatOp(op)} ${threshold}", false, [device: devName, deviceId: evtDevId, name: evtName, value: "${numVal}"])
+                fireTriggerNode(doc, trig, "${devLog} ${evtName} (${numVal}) ${formatOp(op)} ${threshold}", false, [device: devName, deviceId: evtDevId, name: evtName, value: "${numVal}"])
             }
         }
+        return
     }
+
+    if (tType == "customAttribute") {
+        String expectedAttr = attributeForType(tType, cfg)
+        if (!expectedAttr || evtName != expectedAttr) return
+        String op = (cfg.operator ?: "eq").toString()
+        if (op == "changes") {
+            if (reqAllowed) {
+                fireTriggerNode(doc, trig, "${devLog} ${evtName} changed to ${evtVal}", false, [device: devName, deviceId: evtDevId, name: evtName, value: evtVal])
+            }
+            return
+        }
+        boolean passesNow = evaluateCustomAttrValue(evtVal, op, cfg.value)
+        boolean isIneq = (op in ["lt", "lte", "gt", "gte"])
+        boolean crossingOnly = isIneq && (cfg.crossingOnly != false)
+        String crossKey = "${tId}:${evtDevId}"
+        Boolean wasPassing = false
+        if (isIneq) {
+            Map crossMap = (state.crossingState instanceof Map) ? new LinkedHashMap((Map) state.crossingState) : [:]
+            wasPassing = crossMap.containsKey(crossKey) ? (crossMap[crossKey] == true) : false
+            crossMap[crossKey] = passesNow
+            state.crossingState = crossMap
+        }
+        int staysSec = Math.max(((cfg.staysSeconds ?: 0) as int), 0)
+        if (staysSec > 0) {
+            String timerKey = "${tId}:${evtDevId}"
+            Map trigTimers = (state.triggerStaysTimers instanceof Map) ? new LinkedHashMap((Map) state.triggerStaysTimers) : [:]
+            if (passesNow && reqAllowed) {
+                if (!trigTimers.containsKey(timerKey)) {
+                    trigTimers[timerKey] = [nodeId: ownerNodeId, specId: tId, deviceId: evtDevId, deadlineEpoch: now() + (staysSec * 1000L), device: devName, value: evtVal]
+                    state.triggerStaysTimers = trigTimers
+                    String startMsg = "Custom attribute trigger '${trig.label ?: ownerNodeId}' started ${staysSec}s stays countdown (${devLog} ${evtName}=${evtVal})"
+                    logFlow(doc, "triggers", startMsg)
+                    recordTrace("trigger", startMsg)
+                }
+            } else if (trigTimers.containsKey(timerKey)) {
+                trigTimers.remove(timerKey)
+                state.triggerStaysTimers = trigTimers
+                String cancelMsg = "Custom attribute trigger '${trig.label ?: ownerNodeId}' canceled stays countdown (${devLog} ${evtName}=${evtVal})"
+                logFlow(doc, "triggers", cancelMsg)
+                recordTrace("trigger", cancelMsg)
+            }
+            return
+        }
+        if (passesNow) {
+            if (crossingOnly && wasPassing) {
+                logDebug("Custom attribute trigger '${trig.label ?: tId}' (${devLog} ${evtName}=${evtVal}) skipped: already past threshold")
+            } else if (!reqAllowed) {
+                logDebug("Custom attribute trigger '${trig.label ?: tId}' (${devLog} ${evtName}=${evtVal}) skipped: Required Expression is FALSE")
+            } else {
+                fireTriggerNode(doc, trig, "${devLog} ${evtName} (${evtVal}) ${formatOp(op)} ${cfg.value ?: ''}", false, [device: devName, deviceId: evtDevId, name: evtName, value: evtVal])
+            }
+        }
+        return
+    }
+
+    if (tType == "deviceHealth") {
+        if (evtName != "healthStatus" || cfg.checkOffline == false) return
+        Map alerted = (state.healthAlertedDevs instanceof Map) ? new LinkedHashMap((Map) state.healthAlertedDevs) : [:]
+        String aKey = "${tId}:${evtDevId}"
+        if (evtVal.equalsIgnoreCase("offline")) {
+            if (!alerted.containsKey(aKey)) {
+                alerted[aKey] = now()
+                state.healthAlertedDevs = alerted
+                if (reqAllowed) {
+                    fireTriggerNode(doc, trig, "${devLog} healthStatus became offline", false, [device: devName, deviceId: evtDevId, name: "healthStatus", value: "offline"])
+                }
+            }
+        } else if (alerted.containsKey(aKey)) {
+            alerted.remove(aKey)
+            state.healthAlertedDevs = alerted
+        }
+    }
+}
+
+Boolean evaluateCustomAttrValue(Object actualRaw, String op, Object expectedRaw) {
+    if (op == "changes") return true
+    if (actualRaw == null) return false
+    String actualStr = actualRaw.toString().trim()
+    String expectedStr = (expectedRaw != null) ? expectedRaw.toString().trim() : ""
+    if (op == "contains") {
+        return expectedStr != "" && actualStr.toLowerCase().contains(expectedStr.toLowerCase())
+    }
+    Double aNum = parseDoubleSafe(actualStr)
+    Double eNum = parseDoubleSafe(expectedStr)
+    if (op in ["lt", "lte", "gt", "gte"]) {
+        if (aNum == null || eNum == null) return false
+        return compareNumeric(aNum, op, eNum)
+    }
+    if (aNum != null && eNum != null) {
+        return compareNumeric(aNum, op, eNum)
+    }
+    boolean eq = actualStr.equalsIgnoreCase(expectedStr)
+    return (op == "neq") ? !eq : eq
 }
 
 Boolean checkTriggerConditionStillHolds(Map trig) {
@@ -967,9 +1305,18 @@ Boolean checkTriggerConditionStillHolds(Map trig) {
         if (threshold == null) return false
         return devIds.any { Long dId ->
             def dev = resolveDevice(dId)
-            Double val = parseDoubleSafe(dev?.currentValue(expectedAttr))
+            Double val = parseDoubleSafe(readEffectiveDeviceAttr(dev, expectedAttr))
             val != null && compareNumeric(val, op, threshold)
         }
+    }
+    if (tType == "customAttribute") {
+        String op = (cfg.operator ?: "eq").toString()
+        String matchMode = (cfg.matchMode ?: "any").toString()
+        Closure<Boolean> checkDev = { Long dId ->
+            def dev = resolveDevice(dId)
+            dev != null && evaluateCustomAttrValue(readEffectiveDeviceAttr(dev, expectedAttr), op, cfg.value)
+        }
+        return (matchMode == "all") ? devIds.every(checkDev) : devIds.any(checkDev)
     }
     String targetState = (cfg.event ?: "").toString()
     String matchMode = (cfg.matchMode ?: "any").toString()
@@ -989,7 +1336,7 @@ Boolean checkBinaryDevicesState(List<Long> devIds, String attr, String expectedV
         }
         def dev = resolveDevice(dId)
         if (dev == null) return false
-        String cur = dev.currentValue(attr)?.toString()
+        String cur = readEffectiveDeviceAttr(dev, attr)?.toString()
         return valMatches(cur)
     }
     return (matchMode == "all") ? devIds.every(devMatches) : devIds.any(devMatches)
@@ -1028,6 +1375,7 @@ void fireTriggerNode(Map doc, Map trigNode, String reason, Boolean bypassReqExpr
     state.runCount = resolveRunCount() + 1L
     logFlow(doc, "triggers", "Triggered: ${reason}")
     recordTrace("trigger", "Triggered: ${reason}")
+    recordExecutedStep(trigNode.id.toString(), "trigger")
 
     String runId = "run_${now()}_${Math.abs(new Random().nextInt(9999))}"
     List<String> nextNodeIds = findNextTargets(doc, trigNode.id.toString(), "next")
@@ -1096,6 +1444,7 @@ Map executeSingleStepFromParent(String nodeId, Map overrideNode = null, Map over
             : "Required Expression Gate evaluated -> ${passed ? 'TRUE' : 'FALSE'}"
         logFlow(doc, "actions", "Step Execute (${src}): ${gateSummary}")
         recordTrace("manual", "Step Execute (${src}): ${gateSummary}")
+        recordExecutedStep("__req__", "gate")
         return [success: true, nodeId: targetId, kind: "gate", passed: passed, summary: gateSummary]
     }
     Map node = (overrideNode instanceof Map && overrideNode.kind) ? (Map) overrideNode : findNodeById(doc, targetId)
@@ -1105,18 +1454,23 @@ Map executeSingleStepFromParent(String nodeId, Map overrideNode = null, Map over
     String kind = (node.kind ?: "").toString()
     String label = (node.label ?: node.type ?: targetId).toString()
     if (kind == "action") {
+        recordExecutedStep(targetId, "action")
         String sum = executeActionNode(doc, node, false)
+        refreshAppLabelBadge(doc)
+        rescheduleNextWakeup()
         return [success: true, nodeId: targetId, kind: "action", summary: sum]
     }
     if (kind == "decision") {
         Map decRes = evaluateDecisionNode(node, false)
         String chosen = (decRes.selectedPort ?: "none").toString()
+        recordExecutedStep(targetId, "decision", chosen)
         String sum = "Branch '${label}' evaluated -> ${chosen}"
         logFlow(doc, "actions", "Step Execute (${src}): ${sum}")
         recordTrace("decision", "Step Execute (${src}): ${sum}")
         return [success: true, nodeId: targetId, kind: "decision", selectedPort: chosen, summary: sum]
     }
     if (kind == "wait") {
+        recordExecutedStep(targetId, "wait")
         Map wOut = handleWaitNodeArrival(doc, node, "step_eval_${now()}", true)
         String sum = "Wait '${label}' evaluated -> ${wOut.summary ?: (wOut.immediatePass ? 'Passed immediately' : 'Would wait')}"
         logFlow(doc, "actions", "Step Execute (${src}): ${sum}")
@@ -1124,6 +1478,7 @@ Map executeSingleStepFromParent(String nodeId, Map overrideNode = null, Map over
         return [success: true, nodeId: targetId, kind: "wait", immediatePass: (wOut.immediatePass == true), summary: sum]
     }
     if (kind == "trigger") {
+        recordExecutedStep(targetId, "trigger")
         List<String> nextIds = findNextTargets(doc, targetId, "next")
         if (nextIds.isEmpty()) {
             return [success: true, nodeId: targetId, kind: "trigger", summary: "Trigger '${label}' has no connected downstream steps."]
@@ -1173,6 +1528,7 @@ void executeFromNode(Map doc, String startNodeId, String runId, Boolean dryRun, 
         }
 
         if (kind == "merge") {
+            if (!dryRun) recordExecutedStep(curId, "merge")
             List<String> nx = findNextTargets(doc, curId, "next")
             curId = nx ? nx[0] : null
             continue
@@ -1190,6 +1546,7 @@ void executeFromNode(Map doc, String startNodeId, String runId, Boolean dryRun, 
                     branchDetails: decResult.branches
                 ]
             } else {
+                recordExecutedStep(curId, "decision", chosenPort)
                 logFlow(doc, "actions", "Decision '${node.label ?: curId}' -> port '${chosenPort}'")
                 recordTrace("decision", "Decision '${node.label ?: curId}' selected '${chosenPort}'")
             }
@@ -1219,6 +1576,7 @@ void executeFromNode(Map doc, String startNodeId, String runId, Boolean dryRun, 
                         curId = nxSkip ? nxSkip[0] : null
                         continue
                     }
+                    recordExecutedStep(curId, "repeat")
                     logFlow(doc, "actions", "Action: Repeat subgraph every ${formatDurationSeconds(intervalSec)} (iteration #1)")
                     recordTrace("repeat", "Started repeat subgraph '${node.label ?: curId}'")
                     loopTargets.each { String lId -> executeFromNode(doc, lId, "${runId}_rep1", false, []) }
@@ -1242,6 +1600,7 @@ void executeFromNode(Map doc, String startNodeId, String runId, Boolean dryRun, 
                     break
                 }
             }
+            if (!dryRun) recordExecutedStep(curId, "action")
             String summary = executeActionNode(doc, node, dryRun)
             if (dryRun) {
                 simSteps << [nodeId: curId, kind: "action", type: type, summary: summary]
@@ -1267,6 +1626,7 @@ void executeFromNode(Map doc, String startNodeId, String runId, Boolean dryRun, 
                 continue
             }
             if (waitOutcome.immediatePass == true) {
+                recordExecutedStep(curId, "wait")
                 List<String> nx = findNextTargets(doc, curId, "next")
                 curId = nx ? nx[0] : null
                 continue
@@ -1282,7 +1642,7 @@ Map handleWaitNodeArrival(Map doc, Map waitNode, String runId, Boolean dryRun) {
     String wId = waitNode.id.toString()
     String wType = (waitNode.type ?: "").toString()
     Map cfg = (waitNode.config instanceof Map) ? (Map) waitNode.config : [:]
-    long nowMs = now()
+    long nowMs = simNowMs()
 
     if (wType == "delay") {
         int baseSec = resolveDurationSeconds(cfg, doc)
@@ -1365,7 +1725,7 @@ Map handleWaitNodeArrival(Map doc, Map waitNode, String runId, Boolean dryRun) {
         Long holdDeadline = (currentlyTrue && staysSec > 0) ? (nowMs + (staysSec * 1000L)) : null
         Long timeoutEp = (timeoutSec > 0) ? (nowMs + (timeoutSec * 1000L)) : null
         String desc = staysSec > 0
-            ? "Wait for conditions (${currentlyTrue ? 'currently TRUE, holding ' + formatDurationSeconds(staysSec) : 'currently FALSE, then hold ' + formatDurationSeconds(staysSec)})"
+            ? "Wait for conditions (${currentlyTrue ? 'currently TRUE, waiting ' + formatDurationSeconds(staysSec) : 'currently FALSE, then wait ' + formatDurationSeconds(staysSec)})"
             : "Wait for conditions (currently FALSE)"
 
         if (!dryRun) {
@@ -1386,7 +1746,89 @@ Map handleWaitNodeArrival(Map doc, Map waitNode, String runId, Boolean dryRun) {
         return [immediatePass: false, suspended: true, summary: desc]
     }
 
+    if (wType == "waitForEvent") {
+        int timeoutSec = Math.max(((cfg.timeoutSeconds ?: 0) as int), 0)
+        Long timeoutEp = (timeoutSec > 0) ? (nowMs + (timeoutSec * 1000L)) : null
+        String evType = (cfg.eventType ?: "switch").toString()
+        String desc = "Wait for event (${evType}${timeoutSec > 0 ? ', timeout ' + formatDurationSeconds(timeoutSec) : ''})"
+        if (!dryRun) {
+            enqueuePendingWait([
+                waitId      : "w_${nowMs}_${Math.abs(new Random().nextInt(9999))}",
+                runId       : runId,
+                nodeId      : wId,
+                type        : "waitForEvent",
+                createdAt   : nowMs,
+                timeoutEpoch: timeoutEp,
+                description : desc
+            ])
+            logFlow(doc, "actions", "Waiting: ${desc}")
+            recordTrace("wait", "Started ${desc}")
+        }
+        return [immediatePass: false, suspended: true, summary: desc]
+    }
+
     return [immediatePass: true, suspended: false, summary: "Unknown wait type '${wType}' skipped"]
+}
+
+Boolean matchesWaitForEvent(Map doc, Map cfg, def evt) {
+    if (evt == null || cfg == null) return false
+    String evType = (cfg.eventType ?: "switch").toString()
+    String evtName = (evt?.name ?: "").toString()
+    String evtVal = (evt?.value != null) ? evt.value.toString() : ""
+
+    if (evType == "systemMode") {
+        return evtName == "mode" && matchesSystemModeConfig(cfg)
+    }
+    if (evType == "hsmStatus") {
+        return evtName == "hsmStatus" && matchesHsmStatusConfig(cfg, evtVal)
+    }
+    if (evType == "hsmAlert") {
+        return evtName == "hsmAlert" && matchesHsmAlertConfig(cfg, evtVal)
+    }
+    if (evType == "variable") {
+        String vn = (cfg.varName ?: "").toString().trim()
+        String rawVar = evtName.startsWith("variable:") ? evtName.substring(9).trim() : evtName.trim()
+        if (!vn || !rawVar.equalsIgnoreCase(vn)) return false
+        String op = (cfg.operator ?: "eq").toString()
+        if (op == "changes") return true
+        return evaluateVariableComparison(doc, "global", vn, op, (cfg.compareSource ?: "constant").toString(), cfg, evtName, evtVal).passed == true
+    }
+
+    Long evtDevId = (evt?.deviceId != null) ? (evt.deviceId as Long) : null
+    List<Long> devIds = extractDeviceIds(cfg)
+    if (evtDevId == null || !devIds.contains(evtDevId)) return false
+
+    if (evType == "button") {
+        String targetBtnEvt = (cfg.event ?: "pushed").toString()
+        if (evtName != targetBtnEvt) return false
+        int expectedBtn = ((cfg.buttonNumber ?: 0) as int)
+        int actualBtn = evtVal.isInteger() ? evtVal.toInteger() : 1
+        return (expectedBtn <= 0 || expectedBtn == actualBtn)
+    }
+    if (BINARY_DEVICE_TYPES.contains(evType)) {
+        String attr = attributeForType(evType, cfg)
+        if (evtName != attr) return false
+        String target = (cfg.event ?: cfg.state ?: "").toString()
+        if (target == "any" || target == "changes") return true
+        if (attr == "alarm" && target == "on") return evtVal in ["siren", "strobe", "both", "on"]
+        return evtVal == target
+    }
+    if (NUMERIC_DEVICE_TYPES.contains(evType)) {
+        String attr = attributeForType(evType, cfg)
+        if (evtName != attr) return false
+        String op = (cfg.operator ?: "lte").toString()
+        if (op == "changes") return parseDoubleSafe(evtVal) != null
+        Double numV = parseDoubleSafe(evtVal)
+        Double thr = parseDoubleSafe(cfg.value)
+        return (numV != null && thr != null) && compareNumeric(numV, op, thr)
+    }
+    if (evType == "customAttribute") {
+        String attr = attributeForType("customAttribute", cfg)
+        if (!attr || evtName != attr) return false
+        String op = (cfg.operator ?: "eq").toString()
+        return evaluateCustomAttrValue(evtVal, op, cfg.value)
+    }
+    return false
 }
 
 void enqueuePendingWait(Map waitEntry) {
@@ -1409,6 +1851,7 @@ void processPendingWaits(Map doc, long nowMs, def evt) {
 
     List remaining = []
     List<Map> toResume = []
+    List<Map> dueInlineActions = []
 
     currentWaits.each { item ->
         if (!(item instanceof Map)) return
@@ -1416,7 +1859,17 @@ void processPendingWaits(Map doc, long nowMs, def evt) {
         String wType = (w.type ?: "").toString()
         String nodeId = (w.nodeId ?: "").toString()
         Map wNode = findNodeById(doc, nodeId)
-        if (wNode == null) return
+        if (wNode == null && !(wType in ["actionAutoOff"])) return
+
+        if (wType == "actionDelay" || wType == "actionAutoOff") {
+            long targetEp = (w.resumeEpoch ?: 0L) as long
+            if (targetEp <= nowMs) {
+                dueInlineActions << w
+            } else {
+                remaining << w
+            }
+            return
+        }
 
         if (wType == "delay" || wType == "waitUntilTime") {
             long targetEp = (w.resumeEpoch ?: 0L) as long
@@ -1425,6 +1878,26 @@ void processPendingWaits(Map doc, long nowMs, def evt) {
             } else {
                 remaining << w
             }
+            return
+        }
+
+        if (wType == "waitForEvent") {
+            Map cfg = (wNode.config instanceof Map) ? (Map) wNode.config : [:]
+            if (evt != null && matchesWaitForEvent(doc, cfg, evt)) {
+                String evTarget = (evt?.deviceId != null)
+                    ? "${formatDeviceLogRef(null, evt.deviceId, (evt?.displayName ?: 'Device').toString())} ${evt?.name ?: 'event'}"
+                    : "${evt?.displayName ?: evt?.name ?: 'event'}"
+                String evDesc = "${evTarget}=${evt?.value ?: ''}"
+                toResume << [wait: w, port: "next", reason: "Event matched (${evDesc})"]
+                return
+            }
+            if (w.timeoutEpoch != null && (w.timeoutEpoch as long) <= nowMs) {
+                List<String> timeoutTargets = findNextTargets(doc, nodeId, "timeout")
+                String port = timeoutTargets ? "timeout" : "next"
+                toResume << [wait: w, port: port, reason: "Wait for event timed out"]
+                return
+            }
+            remaining << w
             return
         }
 
@@ -1440,7 +1913,9 @@ void processPendingWaits(Map doc, long nowMs, def evt) {
                 }
                 if (w.holdDeadlineEpoch == null) {
                     w.holdDeadlineEpoch = now() + (staysSec * 1000L)
-                    logFlow(doc, "actions", "Wait '${wNode.label ?: nodeId}' conditions TRUE — started ${formatDurationSeconds(staysSec)} hold timer")
+                    w.description = "Waiting '${wNode.label ?: nodeId}' (${formatDurationSeconds(staysSec)})"
+                    logFlow(doc, "actions", "Wait '${wNode.label ?: nodeId}' conditions TRUE — started ${formatDurationSeconds(staysSec)} stays timer")
+                    parent?.notifyChildFlowActivity()
                 }
                 if ((w.holdDeadlineEpoch as long) <= nowMs) {
                     toResume << [wait: w, port: "next", reason: "Wait conditions stayed TRUE for ${formatDurationSeconds(staysSec)}"]
@@ -1449,7 +1924,9 @@ void processPendingWaits(Map doc, long nowMs, def evt) {
             } else {
                 if (w.holdDeadlineEpoch != null) {
                     w.holdDeadlineEpoch = null
+                    w.description = "Wait for conditions (currently FALSE)"
                     logFlow(doc, "actions", "Wait '${wNode.label ?: nodeId}' hold timer reset (conditions became FALSE)")
+                    parent?.notifyChildFlowActivity()
                 }
             }
 
@@ -1465,6 +1942,34 @@ void processPendingWaits(Map doc, long nowMs, def evt) {
     }
 
     state.pendingWaits = remaining
+
+    dueInlineActions.each { Map w ->
+        if (w.triggerContext instanceof Map) {
+            state.lastTriggerContext = new LinkedHashMap((Map) w.triggerContext)
+        }
+        String wType = (w.type ?: "").toString()
+        String nodeId = (w.nodeId ?: "").toString()
+        if (wType == "actionDelay") {
+            Map wNode = findNodeById(doc, nodeId)
+            if (wNode != null) {
+                String spId = (w.specId ?: nodeId).toString()
+                Map spec = expandActionSpecs(wNode).find { it.id == spId }
+                if (spec != null) {
+                    executeSingleActionSpec(doc, wNode, spec, false, true)
+                }
+            }
+        } else if (wType == "actionAutoOff") {
+            List rawIds = (w.deviceIds instanceof Collection) ? new ArrayList((Collection) w.deviceIds) : []
+            List devs = rawIds.collect { resolveDevice(it) }.findAll { it != null }
+            if (!devs.isEmpty()) {
+                String devNames = devs.collect { formatDeviceLogRef(it) }.join(", ")
+                devs.each { d -> safeDeviceCall(d, "autoOff") { d.off() } }
+                String msg = "Auto-Off: ${devNames}"
+                logFlow(doc, "actions", "Action: ${msg}")
+                recordTrace("action", msg)
+            }
+        }
+    }
 
     toResume.each { Map res ->
         Map w = (Map) res.wait
@@ -1610,8 +2115,12 @@ Map evaluateDecisionNode(Map node, Boolean quietEval = false) {
         }
     }
 
-    if (selectedPort == null && cfg.hasElse != false) {
-        selectedPort = "else"
+    if (selectedPort == null) {
+        Map d = (simSandboxCtx?.doc instanceof Map) ? (Map) simSandboxCtx.doc : getFlowDocument()
+        boolean hasElseWire = !findNextTargets(d, (node?.id ?: "").toString(), "else").isEmpty()
+        if (hasElseWire || cfg.hasElse == true) {
+            selectedPort = "else"
+        }
     }
     return [selectedPort: selectedPort, branches: evalBranches]
 }
@@ -1645,7 +2154,7 @@ Map evaluateConditionGroupMap(Map grp, def currentEvt = null, Boolean quietEval 
     subGroups.eachWithIndex { def sg, int sgIdx ->
         if (sg instanceof Map) {
             Map sgRes = evaluateConditionGroupMap((Map) sg, currentEvt, quietEval, depth + 1)
-            details << [id: "group_${depth}_${sgIdx}", type: "group", passed: (sgRes.passed == true), summary: "Group (${sgRes.operator})"]
+            details << [id: "group_${depth}_${sgIdx}", type: "group", passed: (sgRes.passed == true), summary: "Group (${sgRes.operator})", details: (sgRes.details ?: [])]
         }
     }
     boolean passed = (operator == "any")
@@ -1669,19 +2178,20 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
         String attr = attributeForType(cType, cfg)
         String target = (cfg.state ?: cfg.value ?: "").toString()
         List<Long> devIds = extractDeviceIds(cfg)
+        String devListRef = devIds.collect { Long dId -> formatDeviceLogRef(resolveDevice(dId), dId) }.join(", ")
         boolean hasLockCodeFilter = (cType == "lock") && (cfg.anyLockCode == true || (cfg.lockCodes instanceof Collection && !((Collection) cfg.lockCodes).isEmpty()))
         if (hasLockCodeFilter) {
             boolean okLc = (currentEvt != null && evtDevId != null && devIds.contains(evtDevId) && evtName == "lock" && evtVal == "unlocked" && checkLockCodeEvent(cfg, currentEvt).matched == true)
-            return [id: cId, type: cType, passed: okLc, summary: "lock code match"]
+            return [id: cId, type: cType, passed: okLc, summary: "lock code match [${devListRef}]"]
         }
         if (target == "any" || target == "changes") {
             boolean okAny = (currentEvt != null && evtDevId != null && devIds.contains(evtDevId) && evtName == attr)
-            return [id: cId, type: cType, passed: okAny, summary: "${cType} changes"]
+            return [id: cId, type: cType, passed: okAny, summary: "${cType} changes [${devListRef}]"]
         }
         String matchMode = (cfg.matchMode ?: ((cType in ["presence", "lock"] && target in ["present", "locked"]) ? "all" : "any")).toString()
         Long overrideId = (evtName == attr) ? evtDevId : null
         boolean ok = checkBinaryDevicesState(devIds, attr, target, matchMode, overrideId, evtVal)
-        return [id: cId, type: cType, passed: ok, summary: "${cType} ${matchMode} == ${target}"]
+        return [id: cId, type: cType, passed: ok, summary: "${cType} ${matchMode} [${devListRef}] == ${target}"]
     }
 
     if (NUMERIC_DEVICE_TYPES.contains(cType)) {
@@ -1690,7 +2200,8 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
         List<Long> devIds = extractDeviceIds(cfg)
         if (op == "changes") {
             boolean okChg = (currentEvt != null && evtDevId != null && devIds.contains(evtDevId) && evtName == attr)
-            return [id: cId, type: cType, passed: okChg, summary: "${attr} changes"]
+            String devListRef = devIds.collect { Long dId -> formatDeviceLogRef(resolveDevice(dId), dId) }.join(", ")
+            return [id: cId, type: cType, passed: okChg, summary: "${attr} changes [${devListRef}]"]
         }
         Double threshold = parseDoubleSafe(cfg.value)
         String matchMode = (cfg.matchMode ?: "any").toString()
@@ -1699,14 +2210,14 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
         }
         List<String> readings = []
         Closure<Boolean> checkOne = { Long dId ->
+            def dev = resolveDevice(dId)
             Double val = null
             if (evtDevId != null && dId == evtDevId && evtName == attr && evtVal != null) {
                 val = parseDoubleSafe(evtVal)
             } else {
-                def dev = resolveDevice(dId)
-                val = parseDoubleSafe(dev?.currentValue(attr))
+                val = parseDoubleSafe(readEffectiveDeviceAttr(dev, attr))
             }
-            readings << "#${dId}:${val}"
+            readings << "${formatDeviceLogRef(dev, dId)}:${val}"
             return (val != null) && compareNumeric(val, op, threshold)
         }
         boolean ok = (matchMode == "all") ? devIds.every(checkOne) : devIds.any(checkOne)
@@ -1715,20 +2226,22 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
 
     if (cType == "button") {
         List<Long> devIds = extractDeviceIds(cfg)
+        String devListRef = devIds.collect { Long dId -> formatDeviceLogRef(resolveDevice(dId), dId) }.join(", ")
         String targetBtnEvt = (cfg.event ?: "pushed").toString()
         int expectedBtn = ((cfg.buttonNumber ?: 0) as int)
         int actualBtn = (evtVal != null && evtVal.isInteger()) ? evtVal.toInteger() : 1
         boolean ok = (currentEvt != null && evtDevId != null && devIds.contains(evtDevId) && evtName == targetBtnEvt && (expectedBtn <= 0 || expectedBtn == actualBtn))
-        return [id: cId, type: cType, passed: ok, summary: "Button ${expectedBtn > 0 ? '#' + expectedBtn : 'any'} ${targetBtnEvt}"]
+        return [id: cId, type: cType, passed: ok, summary: "Button ${expectedBtn > 0 ? '#' + expectedBtn : 'any'} ${targetBtnEvt} [${devListRef}]"]
     }
 
     if (cType == "deviceActivity") {
         List<Long> devIds = extractDeviceIds(cfg)
         if (devIds.isEmpty()) return [id: cId, type: cType, passed: false, summary: "No devices selected"]
+        String devListRef = devIds.collect { Long dId -> formatDeviceLogRef(resolveDevice(dId), dId) }.join(", ")
         String op = (cfg.operator ?: "inactiveFor").toString()
         String matchMode = (cfg.matchMode ?: "any").toString()
         long thrMs = Math.max((((cfg.hours ?: 0) as long) * 3600L) + (((cfg.minutes ?: 0) as long) * 60L), 60L) * 1000L
-        long nowMs = now()
+        long nowMs = simNowMs()
         Closure<Boolean> checkAct = { Long dId ->
             def dev = resolveDevice(dId)
             if (dev == null) return false
@@ -1740,7 +2253,7 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
             return (la == null) || ((nowMs - la.time) >= thrMs)
         }
         boolean ok = (matchMode == "all") ? devIds.every(checkAct) : devIds.any(checkAct)
-        return [id: cId, type: cType, passed: ok, summary: "Device activity (${op})"]
+        return [id: cId, type: cType, passed: ok, summary: "Device activity (${op}) [${devListRef}]"]
     }
 
     if (cType == "timeBetween") {
@@ -1753,7 +2266,7 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
     if (cType == "daysOfWeek") {
         TimeZone tz = location?.timeZone ?: TimeZone.getDefault()
         Calendar cal = Calendar.getInstance(tz)
-        cal.setTimeInMillis(now())
+        cal.setTimeInMillis(simNowMs())
         int javaDow = cal.get(Calendar.DAY_OF_WEEK)
         int isoDow = (javaDow == Calendar.SUNDAY) ? 7 : (javaDow - 1)
         List rawDays = (cfg.days instanceof List) ? (List) cfg.days : []
@@ -1763,11 +2276,11 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
 
     if (cType == "systemMode") {
         boolean ok = matchesSystemModeConfig(cfg)
-        return [id: cId, type: cType, passed: ok, summary: "Mode (${location?.mode}) matches"]
+        return [id: cId, type: cType, passed: ok, summary: "Mode (${simLocationMode()}) matches"]
     }
 
     if (cType == "hsmStatus") {
-        String curHsm = (evtName == "hsmStatus" && evtVal != null) ? evtVal : (location?.hsmStatus ?: "disarmed").toString()
+        String curHsm = (evtName == "hsmStatus" && evtVal != null) ? evtVal : simHsmStatus()
         boolean ok = matchesHsmStatusConfig(cfg, curHsm)
         return [id: cId, type: cType, passed: ok, summary: "HSM Status (${curHsm}) matches"]
     }
@@ -1777,8 +2290,34 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
         return [id: cId, type: cType, passed: ok, summary: "HSM Alert (${evtVal ?: 'none'}) matches"]
     }
 
+    if (cType == "customAttribute") {
+        String attr = attributeForType("customAttribute", cfg)
+        String op = (cfg.operator ?: "eq").toString()
+        List<Long> devIds = extractDeviceIds(cfg)
+        if (!attr || devIds.isEmpty()) {
+            return [id: cId, type: cType, passed: false, summary: "Invalid customAttribute condition"]
+        }
+        if (op == "changes") {
+            boolean okChg = (currentEvt != null && evtDevId != null && devIds.contains(evtDevId) && evtName == attr)
+            String devListRef = devIds.collect { Long dId -> formatDeviceLogRef(resolveDevice(dId), dId) }.join(", ")
+            return [id: cId, type: cType, passed: okChg, summary: "${attr} changes [${devListRef}]"]
+        }
+        String matchMode = (cfg.matchMode ?: "any").toString()
+        List<String> readings = []
+        Closure<Boolean> checkOne = { Long dId ->
+            def dev = resolveDevice(dId)
+            Object val = (evtDevId != null && dId == evtDevId && evtName == attr && evtVal != null)
+                ? evtVal
+                : readEffectiveDeviceAttr(dev, attr)
+            readings << "${formatDeviceLogRef(dev, dId)}:${val}"
+            return evaluateCustomAttrValue(val, op, cfg.value)
+        }
+        boolean ok = (matchMode == "all") ? devIds.every(checkOne) : devIds.any(checkOne)
+        return [id: cId, type: cType, passed: ok, summary: "${attr} (${readings.join(', ')}) ${formatOp(op)} ${cfg.value ?: ''}"]
+    }
+
     if (cType == "variable") {
-        Map d = getFlowDocument()
+        Map d = (simSandboxCtx?.doc instanceof Map) ? (Map) simSandboxCtx.doc : getFlowDocument()
         String scope = ((cfg.scope ?: "local").toString().equalsIgnoreCase("global")) ? "global" : "local"
         String varNm = (cfg.varName ?: "").toString().trim()
         String op = (cfg.operator ?: "eq").toString()
@@ -1791,7 +2330,7 @@ Map evaluateSingleCondition(Map cond, def currentEvt = null) {
 }
 
 Boolean evaluateTimeBetweenCondition(Map cfg) {
-    long nowMs = now()
+    long nowMs = simNowMs()
     Date nowDate = new Date(nowMs)
     String sType = (cfg.startType ?: "clock").toString()
     String sTime = (cfg.startTime ?: "00:00").toString()
@@ -1829,8 +2368,8 @@ Boolean evaluateTimeBetweenCondition(Map cfg) {
 }
 
 Boolean matchesSystemModeConfig(Map cfg, String prevMode = null) {
-    Long curModeId = location?.currentMode?.id as Long
-    String curModeName = (location?.mode ?: "").toString()
+    String curModeName = simLocationMode()
+    Long curModeId = simLocationModeId(curModeName)
     if (prevMode != null) {
         boolean hasFromIds = (cfg.fromModeIds instanceof List && !((List) cfg.fromModeIds).isEmpty())
         boolean hasFromNames = (cfg.fromModes instanceof List && !((List) cfg.fromModes).isEmpty())
@@ -1854,7 +2393,7 @@ Boolean matchesSystemModeConfig(Map cfg, String prevMode = null) {
 }
 
 Boolean matchesHsmStatusConfig(Map cfg, String curStatus = null) {
-    String actual = (curStatus ?: location?.hsmStatus ?: "disarmed").toString().trim()
+    String actual = (curStatus ?: simHsmStatus()).toString().trim()
     List rawList = (cfg.statuses instanceof Collection) ? new ArrayList((Collection) cfg.statuses) : (cfg.status != null ? [cfg.status] : [])
     if (rawList.isEmpty()) return false
     return rawList.any { def item ->

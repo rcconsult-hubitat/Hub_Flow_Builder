@@ -3,7 +3,7 @@ library(
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
     category: "Automations",
-    description: "Main Page, Consolidated 32-Source Rule Import UI, and Config Page PrimeVue components for Hub Flow Builder."
+    description: "Main Page, Consolidated 41-Source Rule Import UI, and Config Page PrimeVue components for Hub Flow Builder."
 )
 
 // ============================================================================
@@ -42,51 +42,45 @@ String renderParentPageHeadStyles() {
 
 String getSharedCssBlock() {
     return getCachedStaticString("sharedCssBlock") {
-        '''
-        :root, [data-theme="light"], [data-hubitat-theme="light"] { --bg-primary: var(--surface-card, #ffffff); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #ffffff)); --text-primary: var(--text-color, #212529); --text-secondary: var(--text-color-secondary, #6c757d); --border-color: var(--surface-border, #dee2e6); --th-sticky-bg: #f8f9fa; --th-sticky-hover-bg: #eef0f4; --th-sticky-sorted-bg: color-mix(in srgb, var(--primary-color, #3f51b5) 12%, #ffffff); }
-        [data-theme="dark"], [data-hubitat-theme="dark"] { --bg-primary: var(--surface-card, #1e1e24); --surface-overlay-fb: var(--surface-overlay, var(--surface-card, #1e1e24)); --text-primary: var(--text-color, #dedede); --text-secondary: var(--text-color-secondary, #9ca3af); --border-color: var(--surface-border, #383842); --th-sticky-bg: #26262e; --th-sticky-hover-bg: #2f2f3a; --th-sticky-sorted-bg: color-mix(in srgb, var(--primary-color, #818cf8) 20%, #1e1e24); }
-        .mdl-card { min-height: unset !important; height: auto !important; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; overflow: visible !important; }
-        .mdl-card__supporting-text, .mdl-grid:not(.rc-config-section-card) { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
-        .page-content, .content, .mdl-layout__content { padding-top: 0 !important; margin-top: 0 !important; }
-        .mdl-cell, [class*="mdl-cell--"] { padding-left: 0 !important; padding-right: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
-        div[style*="pre-wrap"] { white-space: normal !important; }
-        .native-config-hidden, a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), button[name*="toConfigPage"], button[name*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn), input[name*="toConfigPage"], .mdl-cell:has(a[href*="configPage"]:not(#topGearConfigBtn):not(#openConfigPageBtn)):not(:has(#dataCollectionProxyCard)), .mdl-cell:has([name*="toConfigPage"]):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)), .mdl-cell:has(input[name*="devicePoolConfiguredFlag"]):not(:has(#dataCollectionProxyCard)), .mdl-card:has(.rc-seed-marker):not(:has(#dataCollectionProxyCard)) { display: none !important; visibility: hidden !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
-        div.capability, .mdl-cell.capability { position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important; }
+        getCriticalAntiFoucCss() + "\n" + '''
         a.p-button, a.p-button:hover, a.p-button:visited, .mdl-card a.p-button, .mdl-card a.p-button:hover, .mdl-card a.p-button:visited { text-decoration: none !important; }
-        html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:hover, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:focus, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:active, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:visited, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button .p-button-icon { color: var(--hubitat-control-text, var(--text-color, var(--text-primary, #363636))) !important; }
+        html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:hover, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:focus, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:active, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:visited, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button .p-button-icon { color: var(--hubitat-control-text, var(--text-color, var(--text-primary, #363636))) !important; text-decoration: none !important; }
+        #divAppUISettings #rcBackToParentLink { text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+        #divAppUISettings #rcBackToParentLink > i { pointer-events: none; }
         .p-inputtext, .p-dropdown-label, .p-dropdown-item, .p-button, .p-component { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; }
         input.p-inputtext { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; }
-        .p-dropdown { cursor: pointer; user-select: none; display: inline-flex; align-items: center; position: relative; }
+        .p-dropdown { cursor: pointer; user-select: none; display: inline-flex; align-items: center; position: relative; box-sizing: border-box; }
         .p-dropdown .p-dropdown-label { flex: 1 1 auto; width: 1%; padding-right: 0 !important; border: 0 none !important; background: transparent !important; outline: none !important; box-shadow: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
         .p-dropdown .p-dropdown-trigger { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.5rem; color: var(--text-secondary); }
         .p-dropdown-panel .p-dropdown-items { margin: 0 !important; padding: 0.25rem 0 !important; list-style-type: none !important; }
-        .p-dropdown-panel .p-dropdown-item { cursor: pointer; padding: 0.65rem 1rem; margin: 0; border: 0 none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .p-dropdown-panel .p-dropdown-item { cursor: pointer; padding: 0.625rem 1rem; margin: 0; border: 0 none; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .p-inputswitch.p-inputswitch-fixed-width { flex-shrink: 0; }
         .p-inputswitch.p-disabled { opacity: 0.5; pointer-events: none; cursor: not-allowed; }
         .p-inputswitch .p-inputswitch-input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; z-index: 2; margin: 0; padding: 0; cursor: pointer; }
+        html body .p-inputswitch.p-highlight .p-inputswitch-slider { background: var(--primary-color, #3f51b5) !important; background-color: var(--primary-color, #3f51b5) !important; }
         .rc-pv-switch-label { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; font-weight: 400; color: var(--text-primary); line-height: 1.4; }
         .rc-pv-switch-label.is-disabled { opacity: 0.55; pointer-events: none; cursor: not-allowed; }
         .rc-help-trigger { position: relative; display: inline-flex; align-items: center; justify-content: center; color: var(--text-color-secondary, var(--text-secondary)); cursor: pointer; line-height: 1; outline: none; overflow: visible !important; margin-left: 0.35rem; transition: color 0.12s ease; }
         .rc-help-trigger:hover, .rc-help-trigger:focus-visible, .rc-help-trigger.rc-help-open { color: var(--primary-color, #3f51b5); }
         .rc-help-trigger.p-button { margin-left: 0; }
-        .rc-help-popup { visibility: hidden; opacity: 0; position: absolute; left: 0; bottom: calc(100% + 8px); width: 340px; max-width: calc(100vw - 24px); background-color: var(--surface-overlay-fb, var(--surface-card, #ffffff)); color: var(--text-color, var(--text-primary, #212529)); border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.375rem); padding: 0.75rem 0.95rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 400; line-height: 1.45; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.16); z-index: 99999; pointer-events: none; transition: opacity 0.15s ease, visibility 0.15s ease; white-space: normal; text-align: left; }
+        .rc-help-popup { visibility: hidden; opacity: 0; position: absolute; left: 0; bottom: calc(100% + 8px); width: 340px; max-width: calc(100vw - 24px); background-color: var(--surface-overlay-fb, var(--surface-card, #ffffff)); color: var(--text-color, var(--text-primary, #212529)); border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.375rem); padding: 0.75rem 1rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 400; line-height: 1.45; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.16); z-index: 99999; pointer-events: none; transition: opacity 0.15s ease, visibility 0.15s ease; white-space: normal; text-align: left; }
         .rc-topbar-help-popup { left: auto !important; right: 0 !important; bottom: auto !important; top: calc(100% + 8px) !important; width: 460px !important; max-width: calc(100vw - 24px) !important; }
         .rc-help-trigger:hover .rc-help-popup, .rc-help-trigger:focus .rc-help-popup, .rc-help-trigger.rc-help-open .rc-help-popup { visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; }
         html.rc-help-portal-ready .rc-help-popup { display: none !important; }
-        .rc-help-portal { position: fixed; z-index: 2147483000; background-color: var(--surface-overlay-fb, var(--surface-card, #ffffff)); color: var(--text-color, var(--text-primary, #212529)); border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.375rem); padding: 0.75rem 0.95rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 400; line-height: 1.45; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.16); display: none; text-align: left; white-space: normal; pointer-events: auto; max-height: calc(100vh - 24px); overflow-y: auto; }
+        .rc-help-portal { position: fixed; z-index: 2147483000; background-color: var(--surface-overlay-fb, var(--surface-card, #ffffff)); color: var(--text-color, var(--text-primary, #212529)); border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.375rem); padding: 0.75rem 1rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 400; line-height: 1.45; box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.16); display: none; text-align: left; white-space: normal; pointer-events: auto; max-height: calc(100vh - 24px); overflow-y: auto; }
         [data-theme="dark"] .rc-help-portal, [data-hubitat-theme="dark"] .rc-help-portal, [data-theme="dark"] .rc-help-popup, [data-hubitat-theme="dark"] .rc-help-popup { box-shadow: 0 4px 18px 0 rgba(0, 0, 0, 0.42); }
-        .rc-help-portal code, .rc-help-popup code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8em; padding: 0.08rem 0.34rem; border-radius: var(--border-radius, 0.25rem); background: var(--surface-ground, rgba(128, 128, 128, 0.14)); border: 1px solid var(--surface-border, rgba(128, 128, 128, 0.22)); }
+        .rc-help-portal code, .rc-help-popup code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.75rem; padding: 0.08rem 0.34rem; border-radius: var(--border-radius, 0.25rem); background: var(--surface-ground, rgba(128, 128, 128, 0.14)); border: 1px solid var(--surface-border, rgba(128, 128, 128, 0.22)); }
         .rc-hub-topbar, .rc-hub-topbar-actions, .rc-hub-topbar .home-page-icon-button, #topGearConfigBtn, .rc-topbar-help-trigger { position: relative !important; z-index: 500 !important; pointer-events: auto !important; scroll-margin-top: 76px; }
         .rc-hub-topbar .home-page-icon-button > .p-button-icon, .rc-hub-topbar .home-page-icon-button > .p-button-label { pointer-events: none; }
         .reliability-center:has(.rc-hub-topbar), .mdl-cell:has(.rc-hub-topbar), form :is(div, section):has(> .reliability-center > .rc-hub-topbar) { position: relative !important; z-index: 500 !important; pointer-events: auto !important; }
         body .p-toast:empty, body .p-toast:not(:has(.p-toast-message)) { pointer-events: none !important; }
         .mdl-cell:has(.rc-help-trigger:hover), .mdl-cell:has(.rc-help-trigger:focus-within), .mdl-cell:has(.rc-help-open), .p-card:has(.rc-help-trigger:hover), .p-card:has(.rc-help-open), details.hubitat-accordion:has(.rc-help-trigger:hover), details.hubitat-accordion:has(.rc-help-open) { position: relative !important; z-index: 99990 !important; }
         details.hubitat-accordion { overflow: visible; }
-        details.hubitat-accordion > summary { cursor: pointer; padding: 1.25rem; user-select: none; outline: none; display: flex; justify-content: space-between; align-items: center; list-style: none !important; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+        details.hubitat-accordion > summary { cursor: pointer; padding: 1.25rem; user-select: none; outline: none; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; list-style: none !important; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
         details.hubitat-accordion > summary::-webkit-details-marker, details.hubitat-accordion > summary::marker { display: none !important; content: "" !important; }
         details.hubitat-accordion[open] > summary { padding-bottom: 0.75rem; }
         .rc-accordion-body { padding: 0 1.25rem 1.25rem 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; width: 100%; box-sizing: border-box; }
-        .hubitat-summary-right { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+        .hubitat-summary-right { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; flex-wrap: wrap; }
         .hubitat-accordion-icon { font-size: 0.875rem; color: var(--text-secondary); width: 1rem; text-align: center; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform 0.18s ease; }
         details.hubitat-accordion[open] > summary > .hubitat-accordion-icon, details.hubitat-accordion[open] > summary > .hubitat-summary-right > .hubitat-accordion-icon { transform: rotate(180deg); }
         #subAppMgmtAccordion > .p-card-body { padding: 1.25rem !important; }
@@ -96,6 +90,13 @@ String getSharedCssBlock() {
         [data-theme="dark"] .reliability-attention-icon, [data-hubitat-theme="dark"] .reliability-attention-icon { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171); }
         .rc-modal-overlay { position: fixed; inset: 0; height: 100%; width: 100%; left: 0; top: 0; display: none; align-items: center; justify-content: center; z-index: 100000; pointer-events: auto; }
         .rc-modal-overlay.rc-modal-open { display: flex !important; }
+        .rc-disabled-tip-wrap { display: inline-flex; align-items: center; }
+        .rc-disabled-tip-wrap.is-disabled-wrap { cursor: not-allowed; }
+        .rc-disabled-tip-wrap.is-disabled-wrap > button { pointer-events: none !important; }
+        #newSubAppNameInput, #rcDupNewNameInput { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; height: 2.75rem !important; min-height: 2.75rem !important; padding: 0.5rem 1rem !important; border-radius: 1.5rem !important; box-sizing: border-box !important; }
+        #rcDupModalContent .p-dropdown.w-full { height: 2.75rem !important; min-height: 2.75rem !important; align-items: center !important; box-sizing: border-box !important; }
+        #rcDupModalContent .p-dropdown.w-full .p-dropdown-label { padding: 0 0.25rem 0 1rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; line-height: 1.25 !important; }
+''' + "\n" + '''
         .rc-app-enable-btn { border: 1.5px solid transparent; padding: 0; margin: 0; cursor: pointer; outline: none; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
         .rc-app-enable-btn.is-enabled { background-color: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d); border-color: color-mix(in srgb, var(--green-600, #16a34a) 32%, transparent); }
         .rc-app-enable-btn.is-enabled:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-500, #22c55e) 25%, transparent); border-color: color-mix(in srgb, var(--green-600, #16a34a) 58%, transparent); transform: scale(1.04); }
@@ -107,33 +108,37 @@ String getSharedCssBlock() {
         [data-theme="dark"] .rc-app-enable-btn.is-disabled:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-app-enable-btn.is-disabled:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-400, #f87171) 30%, transparent); border-color: color-mix(in srgb, var(--red-400, #f87171) 65%, transparent); transform: scale(1.04); }
         .rc-app-enable-btn:disabled { opacity: 0.6; cursor: wait; }
         .rc-sensor-picker-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
-        .rc-sensor-badge { font-size: 0.75rem; font-weight: 600; padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, transparent); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; }
+        .rc-meta-pill { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color, var(--text-primary)); max-width: none; box-sizing: border-box; }
+        .rc-meta-pill i { font-size: 0.875rem; line-height: 1; display: inline-flex; align-items: center; opacity: 0.85; flex-shrink: 0; }
+        .rc-sensor-badge { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, transparent); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; }
+        summary .rc-sensor-badge { max-width: 100%; white-space: normal; text-align: center; }
         .rc-sensor-badge.is-active { background: var(--highlight-bg, rgba(63, 81, 181, 0.14)); color: var(--highlight-text-color, var(--primary-color, #3f51b5)); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 38%, transparent); }
-        .rc-sensor-mini-btn { font-size: 0.875rem !important; padding: 0 0.85rem !important; height: 2.2rem !important; min-height: 2.2rem !important; white-space: nowrap !important; width: auto !important; min-width: 0 !important; }
-        .rc-pv-dropdown-compact { height: 2.2rem !important; min-height: 2.2rem !important; width: auto !important; min-width: 170px !important; max-width: 260px !important; flex-shrink: 0; }
-        .rc-pv-dropdown-compact .p-dropdown-label { width: auto !important; flex: 1 1 auto !important; padding: 0.35rem 0.2rem 0.35rem 0.85rem !important; font-size: 0.875rem !important; line-height: 1.3 !important; color: var(--text-color, var(--text-primary)) !important; }
+        .rc-sensor-mini-btn { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; padding: 0 1rem !important; height: 2.4rem !important; min-height: 2.4rem !important; white-space: nowrap !important; width: auto !important; min-width: 0 !important; }
+        .rc-pv-dropdown-compact { height: 2.4rem !important; min-height: 2.4rem !important; width: auto !important; min-width: 170px !important; max-width: 260px !important; flex-shrink: 0; align-items: center !important; }
+        .rc-pv-dropdown-compact .p-dropdown-label { width: auto !important; flex: 1 1 auto !important; height: auto !important; align-self: center !important; padding: 0 0.25rem 0 0.875rem !important; font-size: 1rem !important; line-height: 1.25 !important; color: var(--text-color, var(--text-primary)) !important; }
         .rc-pv-dropdown-compact .p-dropdown-trigger { width: 2rem !important; }
         .rc-pv-ms-header { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--border-color); cursor: pointer; user-select: none; font-weight: 600; font-size: 0.875rem; color: var(--text-primary); }
         .rc-pv-ms-header:hover { background: var(--surface-ground, rgba(128,128,128,0.08)); }
         .rc-pv-ms-item { display: flex !important; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem !important; font-size: 0.875rem; }
-        .rc-pv-ms-chk { width: 1.1rem; height: 1.1rem; border-radius: var(--border-radius, 0.25rem); border: 1.5px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.68rem; color: transparent; background: var(--bg-primary); transition: background-color 0.12s ease, border-color 0.12s ease; }
+        .rc-pv-ms-chk { width: 1.1rem; height: 1.1rem; border-radius: var(--border-radius, 0.25rem); border: 1.5px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.75rem; color: transparent; background: var(--bg-primary); transition: background-color 0.12s ease, border-color 0.12s ease; }
         .rc-pv-ms-chk.is-checked { background: var(--primary-color, #3f51b5); border-color: var(--primary-color, #3f51b5); color: var(--primary-color-text, #ffffff); }
         .rc-pv-ms-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .rc-pv-ms-only { border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-secondary); border-radius: 999px; font-size: 0.7rem; font-weight: 600; padding: 0.1rem 0.48rem; cursor: pointer; opacity: 0; transition: opacity 0.12s ease; flex-shrink: 0; line-height: 1.25; }
+        .rc-pv-ms-only { border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-secondary); border-radius: 999px; font-size: 0.75rem; font-weight: 600; padding: 0.125rem 0.5rem; cursor: pointer; opacity: 0; transition: opacity 0.12s ease; flex-shrink: 0; line-height: 1.25; }
         .rc-pv-ms-item:hover .rc-pv-ms-only { opacity: 1; }
         .rc-pv-ms-only:hover { color: var(--primary-color, #3f51b5); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 50%, transparent); }
-        .rc-import-section-hdr { padding: 0.65rem 0.95rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128,128,128,0.05)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+        .rc-import-section-hdr { padding: 0.75rem 1rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128,128,128,0.05)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
         .rc-import-candidates-card { overflow: hidden; margin-bottom: 0 !important; }
-        .rc-import-candidates-title { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); }
+        .rc-import-candidates-title { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
         details.rc-import-sub-accordion { overflow: hidden; margin-bottom: 0 !important; }
-        details.rc-import-sub-accordion > summary { padding: 0.72rem 0.95rem; font-size: 0.92rem; font-weight: 600; background: var(--surface-ground, rgba(128,128,128,0.05)); }
-        details.rc-import-sub-accordion[open] > summary { padding-bottom: 0.72rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); }
-        .rc-import-remark-text { font-size: 0.8125rem; line-height: 1.38; color: var(--text-color-secondary, var(--text-secondary)); border-bottom: 1px dashed color-mix(in srgb, var(--text-color-secondary, #888888) 45%, transparent); padding-bottom: 1px; }
+        details.rc-import-sub-accordion > summary { padding: 0.75rem 1rem; font-size: 1rem; font-weight: 600; background: var(--surface-ground, rgba(128,128,128,0.05)); }
+        details.rc-import-sub-accordion[open] > summary { padding-bottom: 0.75rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); }
+        details.rc-import-sub-accordion > .rc-accordion-body { padding: 1.25rem; }
+        .rc-import-remark-text { font-size: 0.875rem; line-height: 1.38; color: var(--text-color-secondary, var(--text-secondary)); border-bottom: 1px dashed color-mix(in srgb, var(--text-color-secondary, #888888) 45%, transparent); padding-bottom: 1px; }
         .rc-import-remark-text:hover, .rc-import-remark-text:focus-visible { color: var(--text-color, var(--text-primary)); border-bottom-color: var(--primary-color, #3f51b5); outline: none; }
         .rc-import-table-scroll { width: 100%; max-height: 520px; overflow-y: auto; overflow-x: auto; }
         .rc-import-candidates-scroll { width: 100%; max-height: 520px; overflow-y: auto; overflow-x: auto; }
-        .rc-import-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
-        .rc-import-table th { position: sticky; top: 0; z-index: 6; background: var(--th-sticky-bg) !important; background-color: var(--th-sticky-bg) !important; color: var(--text-color, var(--text-primary)); font-size: 0.875rem; font-weight: 600; text-transform: none; letter-spacing: normal; padding: 0.62rem 0.85rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .rc-import-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; text-align: left; }
+        .rc-import-table th { position: sticky; top: 0; z-index: 6; background: var(--th-sticky-bg) !important; background-color: var(--th-sticky-bg) !important; color: var(--text-color, var(--text-primary)); font-size: 0.875rem; font-weight: 600; text-transform: none; letter-spacing: normal; padding: 0.75rem 1rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .rc-import-table th.rc-sortable-th { cursor: pointer; user-select: none; transition: background-color 0.12s ease, color 0.12s ease; }
         .rc-import-table th.rc-sortable-th:hover { background: var(--th-sticky-hover-bg) !important; background-color: var(--th-sticky-hover-bg) !important; color: var(--text-color, var(--text-primary)); }
         .rc-import-table th.rc-sortable-th.is-sorted, .rc-import-table th.p-sortable-column.p-highlight { background: var(--th-sticky-sorted-bg) !important; background-color: var(--th-sticky-sorted-bg) !important; color: var(--highlight-text-color, var(--primary-color, #3f51b5)); }
@@ -141,16 +146,16 @@ String getSharedCssBlock() {
         .rc-th-inner { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; vertical-align: middle; }
         .rc-sort-icon { font-size: 0.75rem; opacity: 0.45; flex-shrink: 0; }
         .rc-import-table th.rc-sortable-th.is-sorted .rc-sort-icon { opacity: 1; }
-        .rc-import-table td { padding: 0.58rem 0.85rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); vertical-align: middle; color: var(--text-color, var(--text-primary)); overflow-wrap: break-word; }
+        .rc-import-table td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--surface-border, var(--border-color)); vertical-align: middle; color: var(--text-color, var(--text-primary)); overflow-wrap: break-word; }
         .rc-import-table tbody tr:last-child td { border-bottom: none; }
         .rc-cell-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-        .rc-import-src-icon { width: 1.85rem; height: 1.85rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.85rem; padding: 0 !important; }
-        .rc-import-type-badge { font-size: 0.72rem; font-weight: 600; padding: 0.16rem 0.55rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)); display: inline-flex; align-items: center; white-space: nowrap; }
+        .rc-import-src-icon { width: 1.85rem; height: 1.85rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.875rem; padding: 0 !important; }
+        .rc-import-type-badge { font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; white-space: nowrap; }
         .rc-import-type-badge.is-native { background: color-mix(in srgb, var(--blue-500, #3b82f6) 12%, transparent); color: var(--blue-700, #1d4ed8); border-color: color-mix(in srgb, var(--blue-500, #3b82f6) 28%, transparent); }
         [data-theme="dark"] .rc-import-type-badge.is-native, [data-hubitat-theme="dark"] .rc-import-type-badge.is-native { background: color-mix(in srgb, var(--blue-400, #60a5fa) 18%, transparent); color: var(--blue-300, #93c5fd); border-color: color-mix(in srgb, var(--blue-400, #60a5fa) 34%, transparent); }
         .rc-import-type-badge.is-community { background: color-mix(in srgb, var(--purple-500, #a855f7) 15%, transparent); color: var(--purple-700, #7e22ce); border-color: color-mix(in srgb, var(--purple-500, #a855f7) 32%, transparent); }
         [data-theme="dark"] .rc-import-type-badge.is-community, [data-hubitat-theme="dark"] .rc-import-type-badge.is-community { background: color-mix(in srgb, var(--purple-400, #c084fc) 20%, transparent); color: var(--purple-300, #d8b4fe); border-color: color-mix(in srgb, var(--purple-400, #c084fc) 36%, transparent); }
-        .rc-import-muted-badge { font-size: 0.75rem; font-weight: 500; padding: 0.18rem 0.58rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; display: inline-block; }
+        .rc-import-muted-badge { font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
         .rc-import-overview-row.is-clickable { cursor: pointer; transition: background-color 0.12s ease; }
         .rc-import-overview-row.is-clickable:hover { background: var(--surface-hover, rgba(128, 128, 128, 0.08)); }
         .rc-import-overview-row.is-active-filter { background: var(--highlight-bg, rgba(63, 81, 181, 0.12)); }
@@ -161,19 +166,19 @@ String getSharedCssBlock() {
         #importDetailSection .rc-sensor-picker-toolbar-actions { flex-wrap: wrap; gap: 0.5rem; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
         #importDetailSection .rc-device-search-wrap { min-width: 140px; max-width: 240px; flex: 0 1 220px; }
         @media (max-width: 1120px) { #importDetailSection .rc-device-search-wrap { max-width: 100%; flex: 1 1 200px; } }
-        .rc-import-status-log { max-height: 160px; overflow-y: auto; border: 1px solid var(--surface-border, var(--border-color, #383842)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); padding: 0.6rem 0.85rem; font-size: 0.84rem; line-height: 1.45; }
+        .rc-import-status-log { max-height: 160px; overflow-y: auto; border: 1px solid var(--surface-border, var(--border-color, #383842)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); padding: 0.75rem 1rem; font-size: 0.875rem; line-height: 1.45; }
         .rc-device-search-wrap { position: relative; display: inline-flex; align-items: center; min-width: 150px; max-width: 240px; flex: 1 1 180px; }
-        .rc-device-search-wrap > i.rc-search-icon { position: absolute; left: 0.8rem; color: var(--text-color-secondary, var(--text-secondary)); font-size: 0.82rem; pointer-events: none; z-index: 2; }
-        input.p-inputtext.rc-device-search-input, .rc-device-search-input { padding: 0.35rem 1.9rem 0.35rem 2.25rem !important; font-size: 0.875rem !important; height: 2.2rem !important; min-height: 2.2rem !important; width: 100% !important; box-sizing: border-box !important; border-radius: 1.5rem !important; }
-        .rc-device-search-clear { position: absolute; right: 0.5rem; background: transparent !important; border: none !important; color: var(--text-color-secondary, var(--text-secondary)); cursor: pointer; padding: 0.2rem; display: none; align-items: center; justify-content: center; line-height: 1; font-size: 0.82rem; }
+        .rc-device-search-wrap > i.rc-search-icon { position: absolute; left: 0.875rem; color: var(--text-color-secondary, var(--text-secondary)); font-size: 0.875rem; pointer-events: none; z-index: 2; }
+        input.p-inputtext.rc-device-search-input, .rc-device-search-input { padding: 0.375rem 2rem 0.375rem 2.25rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; height: 2.4rem !important; min-height: 2.4rem !important; width: 100% !important; box-sizing: border-box !important; border-radius: 1.5rem !important; }
+        .rc-device-search-clear { position: absolute; right: 0.5rem; background: transparent !important; border: none !important; color: var(--text-color-secondary, var(--text-secondary)); cursor: pointer; padding: 0.25rem; display: none; align-items: center; justify-content: center; line-height: 1; font-size: 0.875rem; }
         .rc-device-search-clear:hover { color: var(--text-color, var(--text-primary)); }
         .rc-import-badge-hover { cursor: help; }
-        .rc-import-doc-link { color: var(--primary-color, #3f51b5); text-decoration: none; font-size: 0.84rem; font-weight: 500; line-height: 1.35; display: inline-flex; align-items: center; gap: 0.28rem; }
+        .rc-import-doc-link { color: var(--primary-color, #3f51b5); text-decoration: none; font-size: 0.875rem; font-weight: 500; line-height: 1.35; display: inline-flex; align-items: center; gap: 0.28rem; }
         .rc-import-doc-link:hover { text-decoration: underline; }
         [data-theme="dark"] .rc-import-doc-link, [data-hubitat-theme="dark"] .rc-import-doc-link { color: var(--blue-300, #93c5fd); }
         .rc-import-diff-list { margin: 0.35rem 0 0 0; padding-left: 1.15rem; display: flex; flex-direction: column; gap: 0.22rem; }
-        .rc-mcp-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.82rem; line-height: 1.45; padding: 0.85rem 1rem; border-radius: var(--border-radius, 0.5rem); border: 1px solid var(--border-color); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-primary); overflow-x: auto; margin: 0; white-space: pre; }
-        .rc-flow-status-btn { width: 26px; min-width: 26px; max-width: 26px; height: 26px; padding: 0; margin: 0; border: 1.5px solid transparent; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; font-size: 11px; line-height: 1; outline: none; user-select: none; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
+        .rc-mcp-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875rem; line-height: 1.45; padding: 0.875rem 1rem; border-radius: var(--border-radius, 0.5rem); border: 1px solid var(--border-color); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-primary); overflow-x: auto; margin: 0; white-space: pre; }
+        .rc-flow-status-btn { width: 26px; min-width: 26px; max-width: 26px; height: 26px; padding: 0; margin: 0; border: 1.5px solid transparent; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; font-size: 0.75rem; line-height: 1; outline: none; user-select: none; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
         .rc-flow-status-btn.is-active { background-color: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d) !important; border-color: color-mix(in srgb, var(--green-600, #16a34a) 32%, transparent); }
         .rc-flow-status-btn.is-active:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-500, #22c55e) 25%, transparent); border-color: color-mix(in srgb, var(--green-600, #16a34a) 58%, transparent); transform: scale(1.04); }
         [data-theme="dark"] .rc-flow-status-btn.is-active, [data-hubitat-theme="dark"] .rc-flow-status-btn.is-active { background-color: color-mix(in srgb, var(--green-400, #4ade80) 20%, transparent); color: var(--green-400, #4ade80) !important; border-color: color-mix(in srgb, var(--green-400, #4ade80) 36%, transparent); }
@@ -184,14 +189,97 @@ String getSharedCssBlock() {
         [data-theme="dark"] .rc-flow-status-btn.is-paused, [data-hubitat-theme="dark"] .rc-flow-status-btn.is-paused { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171) !important; border-color: color-mix(in srgb, var(--red-400, #f87171) 36%, transparent); }
         [data-theme="dark"] .rc-flow-status-btn.is-paused:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-flow-status-btn.is-paused:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-400, #f87171) 30%, transparent); border-color: color-mix(in srgb, var(--red-400, #f87171) 65%, transparent); transform: scale(1.04); }
         .rc-flow-status-btn:disabled { opacity: 0.6; cursor: wait; }
+        @keyframes rcPillFlashOnce {
+            0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary-color, #3f51b5) 0%, transparent); }
+            35% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary-color, #3f51b5) 42%, transparent), 0 0 18px 5px color-mix(in srgb, var(--primary-color, #3f51b5) 48%, transparent); }
+            100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary-color, #3f51b5) 0%, transparent); }
+        }
+        .rc-state-pill-flash-once { animation: rcPillFlashOnce 1.1s ease-out 1; }
+        .rc-flow-status-pill { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; }
+        .rc-flow-status-pill.is-verbose { display: flex; width: 100%; max-width: 100%; flex: 1 1 100%; white-space: normal; word-break: break-word; line-height: 1.35; padding: 0.375rem 0.75rem !important; margin-top: 0.3rem; border-radius: 0.5rem !important; justify-content: flex-start; text-align: left; }
         '''
     }
 }
 
 String getSharedJsPrelude() {
     return getCachedStaticString("sharedJsPrelude") {
-        stripLibraryMarkers("""function escapeHtml(str) { if (!str) return ''; return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); }
+        stripLibraryMarkers('''function escapeHtml(str) { if (!str) return ''; return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     window.escapeHtml = escapeHtml;
+    window.hubitatParseJsonResponse = function(resp) {
+        if (!resp) throw new Error('Empty response');
+        if (resp.redirected && resp.url && resp.url.indexOf('/login') !== -1) {
+            throw new Error('Hub Login Security session expired (/login redirect)');
+        }
+        var ct = String((resp.headers && resp.headers.get && resp.headers.get('content-type')) || '').toLowerCase();
+        return resp.text().then(function(txt) {
+            var trimmed = String(txt || '').trim();
+            if (ct.indexOf('text/html') !== -1 || trimmed.indexOf('<!DOCTYPE') === 0 || trimmed.indexOf('<html') === 0) {
+                if (trimmed.indexOf('/login') !== -1 || trimmed.toLowerCase().indexOf('login') !== -1) {
+                    throw new Error('Hub Login Security authentication required');
+                }
+                throw new Error('Unexpected HTML response (HTTP ' + resp.status + ')');
+            }
+            if (!trimmed) return null;
+            return JSON.parse(trimmed);
+        });
+    };
+    window.hubitatFetchJson = function(url, opts) {
+        var reqOpts = Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opts || {});
+        return fetch(url, reqOpts).then(function(resp) {
+            return window.hubitatParseJsonResponse(resp).then(function(data) {
+                if (!resp.ok && (!data || typeof data !== 'object')) {
+                    throw new Error('HTTP ' + resp.status);
+                }
+                return data;
+            });
+        });
+    };
+    window.hubitatPostJson = function(url, payload, edKey) {
+        var hdrs = { 'Content-Type': 'application/json' };
+        if (edKey) hdrs['X-Editor-Key'] = String(edKey);
+        return window.hubitatFetchJson(url, {
+            method: 'POST',
+            headers: hdrs,
+            body: JSON.stringify(payload || {})
+        });
+    };
+    window.hubitatFetchDeviceList = function(cap) {
+        return window.hubitatFetchJson('/device/listJson?capability=' + encodeURIComponent(cap))
+            .then(function(rows) { return Array.isArray(rows) ? rows : []; })
+            .catch(function(err) {
+                console.warn('[Hub Flow Builder] /device/listJson failed:', err && err.message ? err.message : err);
+                return [];
+            });
+    };
+    window._rcPurgeDetachedPrimePortals = function(removeRegenModal) {
+        document.querySelectorAll('body > .p-dropdown-panel').forEach(function(p) {
+            if (p.getAttribute('data-rc-pv-panel') === '1' && (!p._pvOwner || !document.body.contains(p._pvOwner))) {
+                if (p.parentNode) p.parentNode.removeChild(p);
+            }
+        });
+        if (removeRegenModal) {
+            var rm = document.getElementById('rcCfgRegenModal');
+            if (rm) {
+                if (rm._rcEsc) { document.removeEventListener('keydown', rm._rcEsc); rm._rcEsc = null; }
+                if (rm.parentNode) rm.parentNode.removeChild(rm);
+            }
+        }
+    };
+    window.syncRcDisabledTipBtn = function(btn, isDis, tipText) {
+        if (!btn) return;
+        var d = Boolean(isDis);
+        btn.disabled = d;
+        btn.classList.toggle('p-disabled', d);
+        var wrap = btn.parentElement && btn.parentElement.classList && btn.parentElement.classList.contains('rc-disabled-tip-wrap') ? btn.parentElement : null;
+        var tip = String(tipText || '');
+        if (wrap) {
+            wrap.classList.toggle('is-disabled-wrap', d);
+            if (d && tip) { wrap.setAttribute('title', tip); btn.removeAttribute('title'); }
+            else { wrap.removeAttribute('title'); if (tip) btn.setAttribute('title', tip); else btn.removeAttribute('title'); }
+        } else if (tip) {
+            btn.setAttribute('title', tip);
+        }
+    };''' + "\n" + '''
     window.detectHubitatShellTheme = function() {
         try {
             var checkFlags = function(el) {
@@ -238,11 +326,22 @@ String getSharedJsPrelude() {
         return resolved;
     };
     window.syncHubitatShellTheme();
-    if (!window._rcThemeObsBound && typeof MutationObserver !== 'undefined') {
-        window._rcThemeObsBound = true;
-        var tObs = new MutationObserver(function() { window.syncHubitatShellTheme(); });
+    if (window._rcThemeObs) {
+        try { window._rcThemeObs.disconnect(); } catch (eObs0) {}
+        window._rcThemeObs = null;
+    }
+    if (typeof MutationObserver !== 'undefined') {
+        var tObs = new MutationObserver(function() {
+            if (!document.querySelector('.reliability-center, .rc-config-section-card, .rc-header-card')) {
+                try { tObs.disconnect(); } catch (eObsD) {}
+                if (window._rcThemeObs === tObs) window._rcThemeObs = null;
+                return;
+            }
+            window.syncHubitatShellTheme();
+        });
         if (document.documentElement) tObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-bs-theme', 'data-hubitat-theme'] });
         if (document.body) tObs.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-bs-theme', 'data-hubitat-theme'] });
+        window._rcThemeObs = tObs;
     }
     window.bindRcHelpPopups = function() {
         if (window._rcHelpTriggersBound) return;
@@ -375,7 +474,7 @@ String getSharedJsPrelude() {
             positionPortal(activeTrig);
         });
     };
-    window.bindRcHelpPopups();
+    window.bindRcHelpPopups();''' + "\n" + '''
     window.initHubitatPrimeSwitches = function(rootEl) {
         var root = rootEl || document;
         root.querySelectorAll('label.mdl-switch').forEach(function(swLabel) {
@@ -406,6 +505,9 @@ String getSharedJsPrelude() {
             slider.setAttribute('data-pc-section', 'slider');
 
             swLabel.parentNode.insertBefore(rowWrap, swLabel);
+            swLabel.querySelectorAll('input[type="hidden"]').forEach(function(hid) {
+                rowWrap.appendChild(hid);
+            });
             pvSwitch.appendChild(cb);
             pvSwitch.appendChild(slider);
             rowWrap.appendChild(pvSwitch);
@@ -425,39 +527,35 @@ String getSharedJsPrelude() {
             pvSwitch._pvSwitchBound = true;
             var cb = pvSwitch.querySelector('input[type="checkbox"]');
             if (!cb) return;
+            function syncHiddenBoolInputs(checked) {
+                var rawNm = String(cb.getAttribute('name') || cb.getAttribute('id') || '');
+                var lbIdx = rawNm.indexOf('[');
+                var rbIdx = rawNm.lastIndexOf(']');
+                var settingKey = (lbIdx > 0 && rbIdx > lbIdx) ? rawNm.substring(lbIdx + 1, rbIdx) : rawNm;
+                if (!settingKey) return;
+                var valStr = checked ? 'true' : 'false';
+                document.querySelectorAll('input[type="hidden"][name="settings[' + settingKey + ']"], input[type="hidden"][name="' + settingKey + '"]').forEach(function(hid) {
+                    hid.value = valStr;
+                    hid.setAttribute('value', valStr);
+                });
+            }
             function syncSwitchState() {
                 var checked = Boolean(cb.checked);
                 pvSwitch.classList.toggle('p-highlight', checked);
                 pvSwitch.setAttribute('data-p-highlight', checked ? 'true' : 'false');
                 cb.setAttribute('aria-checked', checked ? 'true' : 'false');
+                syncHiddenBoolInputs(checked);
             }
+            pvSwitch._pvSyncState = syncSwitchState;
             cb.addEventListener('change', syncSwitchState);
+            cb.addEventListener('click', function() { setTimeout(syncSwitchState, 0); });
             syncSwitchState();
         });
     };
     window.initHubitatPrimeDropdowns = function(rootEl) {
         var root = rootEl || document;
-        if (!window._pvDropdownOutsideBound) {
-            window._pvDropdownOutsideBound = true;
-            document.addEventListener('click', function(e) {
-                document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
-                    if (!dd.contains(e.target) && (!dd._pvPanel || !dd._pvPanel.contains(e.target))) {
-                        if (dd._pvClose) dd._pvClose();
-                    }
-                });
-            });
-            window.addEventListener('resize', function() {
-                document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
-                    if (dd._pvPosition) dd._pvPosition();
-                });
-            });
-            window.addEventListener('scroll', function(e) {
-                document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
-                    if (dd._pvPanel && e && e.target && dd._pvPanel.contains(e.target)) return;
-                    if (dd._pvPosition) dd._pvPosition();
-                });
-            }, true);
-        }
+        if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(false);
+        if (window._rcEnsurePvOutsideListeners) window._rcEnsurePvOutsideListeners();
         root.querySelectorAll('select').forEach(function(sel) {
             if (sel.multiple) return;
             if (sel.closest && sel.closest('.capability')) return;
@@ -486,6 +584,8 @@ String getSharedJsPrelude() {
             var panel = document.createElement('div');
             panel.className = 'p-dropdown-panel p-component';
             panel.setAttribute('data-pc-section', 'panel');
+            panel.setAttribute('data-rc-pv-panel', '1');
+            panel._pvOwner = dd;
             panel.style.display = 'none';
             panel.style.position = 'fixed';
             panel.style.zIndex = '100005';
@@ -632,7 +732,7 @@ String getSharedJsPrelude() {
             }
             syncFromSelect();
         });
-    };""" + "\n" + '''
+    };''' + "\n" + '''
     window._rcEnsurePvOutsideListeners = function() {
         if (window._pvDropdownOutsideBound) return;
         window._pvDropdownOutsideBound = true;
@@ -642,7 +742,18 @@ String getSharedJsPrelude() {
                     if (dd._pvClose) dd._pvClose();
                 }
             });
-        });
+        }, true);
+        document.addEventListener('keydown', function(e) {
+            var k = e && (e.key || e.code || '');
+            if (k === 'Escape' || k === 'Esc' || (e && e.keyCode === 27)) {
+                var openDds = document.querySelectorAll('.p-dropdown.p-overlay-open');
+                if (openDds.length > 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openDds.forEach(function(dd) { if (dd._pvClose) dd._pvClose(); });
+                }
+            }
+        }, true);
         window.addEventListener('resize', function() {
             document.querySelectorAll('.p-dropdown.p-overlay-open').forEach(function(dd) {
                 if (dd._pvPosition) dd._pvPosition();
@@ -681,7 +792,10 @@ String getSharedJsPrelude() {
         dd.appendChild(triggerDiv);
         var panel = document.createElement('div');
         panel.className = 'p-dropdown-panel p-component';
+        panel.setAttribute('data-rc-pv-panel', '1');
+        panel._pvOwner = dd;
         panel.style.cssText = 'display:none;position:fixed;z-index:100005';
+        if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(false);
         var itemsWrapper = document.createElement('div');
         itemsWrapper.className = 'p-dropdown-items-wrapper';
         itemsWrapper.style.cssText = 'max-height:240px;overflow-y:auto';
@@ -798,7 +912,10 @@ String getSharedJsPrelude() {
         dd.appendChild(triggerDiv);
         var panel = document.createElement('div');
         panel.className = 'p-dropdown-panel p-component rc-pv-ms-panel';
+        panel.setAttribute('data-rc-pv-panel', '1');
+        panel._pvOwner = dd;
         panel.style.cssText = 'display:none;position:fixed;z-index:100005';
+        if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(false);
         var hdrRow = document.createElement('div');
         hdrRow.className = 'rc-pv-ms-header';
         var hdrBox = document.createElement('span');
@@ -925,7 +1042,7 @@ String getSharedJsPrelude() {
             setOptions: function(arr) {
                 var seen = {}, clean = [];
                 (arr || []).forEach(function(x) { var s = String(x || '').trim(); if (s && !seen[s]) { seen[s] = true; clean.push(s); } });
-                clean.sort(function(a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); });
+                clean.sort(function(a, b) { return a.localeCompare(b, 'da', { numeric: true, sensitivity: 'base' }); });
                 options = clean;
                 syncLabel();
                 if (dd.classList.contains('p-overlay-open')) rebuildItems();
@@ -949,7 +1066,7 @@ String getSharedJsPrelude() {
             },
             setDisabled: function(flag) { isDis = Boolean(flag); dd.classList.toggle('p-disabled', isDis); if (isDis) closePanel(); }
         };
-    };''' + "\n" + """
+    };''' + "\n" + '''
     window.autoCommitHubitatAppInstall = function(targetAppId, forceCommit) {
         if (!targetAppId) return Promise.resolve(false);
         var targetId = String(targetAppId), storageFlag = 'rc_hfb_committed_' + targetId;
@@ -971,20 +1088,24 @@ String getSharedJsPrelude() {
                     if (!bodyParams.get('_action_update')) bodyParams.set('_action_update', 'Done');
                     fetch('/installedapp/update/json', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
                         body: bodyParams.toString()
                     }).then(function(resp) {
-                        if (resp && resp.ok) {
+                        if (resp && resp.ok && !(resp.redirected && resp.url && resp.url.indexOf('/login') !== -1)) {
                             try { sessionStorage.setItem(storageFlag, 'true'); } catch (eS) {}
                             resolve(true);
                         } else {
                             resolve(false);
                         }
-                    }).catch(function() { resolve(false); });
+                    }).catch(function(err) {
+                        console.warn('[Hub Flow Builder] autoCommitHubitatAppInstall note:', err && err.message ? err.message : err);
+                        resolve(false);
+                    });
                 } catch (eCommit) { resolve(false); }
             }, 100);
         });
-    };""")
+    };''')
     }
 }
 
@@ -1065,12 +1186,12 @@ String renderAppHeaderOverview(Boolean includeHeadStyles = true) {
                         <span class="p-button-label" data-pc-section="label">&nbsp;</span>
                         <span class="rc-help-popup rc-topbar-help-popup surface-card border-1 surface-border border-round-lg p-3">
                             <span class="block font-semibold text-base text-900 mb-2">Overview &amp; Quick Guide</span>
-                            <span class="block text-sm text-600 line-height-3 mb-2">Build, simulate, and run structured visual flow automations with Required Expressions, solar offsets, stateful mid-flow Waits, and optional MCP control.</span>
+                            <span class="block text-sm text-600 line-height-3 mb-2">Build, simulate, and run structured visual flow automations with Required Expressions, multi-event (OR) Triggers, multi-step (THEN) Actions, solar &amp; per-mode presets, stateful mid-flow Waits, and optional MCP control.</span>
                             <ol class="mt-2 pt-2 pl-4 mb-0 text-sm text-900 line-height-3 border-top-1 surface-border">
-                                <li class="mb-1"><strong>Enable/Disable &amp; Configure:</strong> Click the green/red <strong>bolt icon</strong> on the first card to pause or resume the Automation Engine, or click <strong>Configure</strong> (or the gear icon) to manage backup retention, Visual Flow Canvas live values, and the built-in MCP Server. All hub devices are available automatically.</li>
-                                <li class="mb-1"><strong>Create, Inspect &amp; Execute Steps:</strong> In <strong>Flow Management</strong>, click a Flow title to inspect its read-only diagram, live status, attributes, and execution trace; click <strong>Edit</strong> (or the top-bar diagram icon) to open the Visual Flow Canvas — select any step for <strong>Step actions &rarr; Disable / Execute / Delete</strong>, or use the <strong>Actions</strong> menu for Flow &amp; JSON operations; click any Flow's status circle to toggle Active/Paused, or use <strong>All On</strong> / <strong>All Off</strong>.</li>
-                                <li class="mb-1"><strong>Consolidated Rule Import (32 Sources):</strong> Expand <strong>Import Rules etc.</strong> to automatically scan installed Hubitat rules live, browse <strong>Installed Sources</strong> and <strong>Not Installed Sources</strong> (with direct Documentation links, Native vs. Community type &amp; rule counts, numerical Compatibility scores, and Compatibility remarks with hover details), and import selected rules from <strong>Import Candidates</strong> in one batch.</li>
-                                <li><strong>Backup &amp; Restore:</strong> Expand <strong>File Management</strong> (or click the top-bar folder icon) to export/import portable JSON flow bundles or manage daily GZIP backups in Hubitat File Manager.</li>
+                                <li class="mb-1"><strong>Enable/Disable &amp; Configure:</strong> Click the green/red <strong>bolt icon</strong> on the first card to pause or resume the Automation Engine, or click <strong>Configure</strong> (or the gear icon) to manage backup retention, Flow Version History, hub-restart state handling (resume vs. reset in-flight waits/repeats), Multi-Action Card Import Consolidation, Visual Flow Canvas live values, Single-Lane Canvas Mode, Compact vs. Verbose full-width status pills, and the built-in MCP Server. All hub devices are available automatically.</li>
+                                <li class="mb-1"><strong>Create, Duplicate, Simulate, Inspect &amp; Reset Flows:</strong> In <strong>Flow Management</strong>, every row shows a live execution state pill (<em>Ready</em>, <em>Waiting</em>, <em>Repeating</em>, <em>Gated</em>, or <em>Paused</em> &mdash; or the full active step title / <em>Required Expression False</em> in <strong>Verbose</strong> mode); click <strong>Duplicate</strong> (or <strong>Duplicate...</strong>) to clone any Flow under a new name; click a Flow title to inspect its read-only diagram, live status, attributes, and execution trace; click <strong>Edit</strong> (or the top-bar diagram icon) to open the Visual Flow Canvas — use <strong>Actions &rarr; Simulate</strong> for the zero-side-effect <strong>Interactive Step-Through Simulator</strong>, select any step for <strong>Step actions &rarr; Disable / Execute / Delete</strong>, or use the <strong>Actions</strong> menu for Run, Reset State, Duplicate &amp; JSON operations; click any Flow's status circle to toggle Active/Paused, or use <strong>All On</strong> / <strong>All Off</strong> / <strong>Reset All</strong>.</li>
+                                <li class="mb-1"><strong>Consolidated Rule Import (41 Sources):</strong> Expand <strong>Import Rules etc.</strong> to automatically scan installed Hubitat rules live (or load offline Hubitat <em>Export/Import/Clone</em> <code>.json</code> rule files), browse <strong>Installed Sources</strong> and <strong>Not Installed Sources</strong> (with direct Documentation links, Native vs. Community type &amp; rule counts, numerical Compatibility scores, and Compatibility remarks with hover details), and import selected rules from <strong>Import Candidates</strong> in one batch.</li>
+                                <li><strong>Backup &amp; Restore:</strong> Expand <strong>File Management</strong> (or click the top-bar folder icon) to export/import portable JSON flow bundles (or Hubitat <em>Export/Import/Clone</em> <code>.json</code> files) or manage daily GZIP backups in Hubitat File Manager.</li>
                             </ol>
                         </span>
                     </span>
@@ -1079,7 +1200,7 @@ String renderAppHeaderOverview(Boolean includeHeadStyles = true) {
                         <span class="p-button-label" data-pc-section="label">&nbsp;</span>
                     </a>
                     <a href="/hub/fileManager" target="_blank" class="p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button app-button-link flex-shrink-0" title="Open Hubitat File Manager" aria-label="Open Hubitat File Manager" data-pc-name="button" data-pc-section="root">
-                        <span class="p-button-icon fa-regular fa-folder-open" data-pc-section="icon"></span>
+                        <span class="p-button-icon fa-regular fa-folder-tree" data-pc-section="icon"></span>
                         <span class="p-button-label" data-pc-section="label">&nbsp;</span>
                     </a>
                     <button type="button" id="topGearConfigBtn" class="p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button flex-shrink-0" title="Flow Engine Settings" aria-label="Flow Engine Settings" data-pc-name="button" data-pc-section="root">
@@ -1105,7 +1226,8 @@ String renderTopProxyKpiCards(Integer preloadedAuthCnt = null, Integer initialFl
     String mcpLabel = mcpOn
         ? "MCP Server (${isMcpWriteEnabled() ? 'Read & Write' : 'Read-Only'})"
         : "MCP Server disabled"
-    String lastBkStr = state.lastBackupAt ? new Date(state.lastBackupAt as Long).format("MM/dd HH:mm", location?.timeZone ?: TimeZone.getDefault()) : "--"
+    String bkFmt = (getHubTimeFormat() == "12") ? "MM/dd h:mm a" : "MM/dd HH:mm"
+    String lastBkStr = state.lastBackupAt ? new Date(state.lastBackupAt as Long).format(bkFmt, location?.timeZone ?: TimeZone.getDefault()) : "--"
 
     String collBtnStateCls = paused ? "is-disabled" : "is-enabled"
     String collBtnTitle = paused ? "Automation Engine disabled - click to enable" : "Automation Engine enabled - click to disable"
@@ -1113,7 +1235,7 @@ String renderTopProxyKpiCards(Integer preloadedAuthCnt = null, Integer initialFl
 
     return stripLibraryMarkers("""
         <div class="reliability-center w-full">
-            <div class="grid mb-1">
+            <div class="grid mb-2">
                 <div class="col-12 md:col-4">
                     <section id="dataCollectionProxyCard" class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
                         <button type="button" id="appEnableToggleBtn" class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem rc-app-enable-btn ${collBtnStateCls}" data-enabled="${!paused}" title="${collBtnTitle}" aria-label="${collBtnTitle}">
@@ -1176,8 +1298,11 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
     String tok = rawTok ? URLEncoder.encode(rawTok, "UTF-8") : ""
     String apiListUrl = "/apps/api/${app.id}/api/flows/list?access_token=${tok}"
     String apiCreateUrl = "/apps/api/${app.id}/api/flows/create?access_token=${tok}"
+    String apiDuplicateUrl = "/apps/api/${app.id}/api/flows/duplicate?access_token=${tok}"
     String apiPauseUrl = "/apps/api/${app.id}/api/flows/pause?access_token=${tok}"
     String apiPauseAllUrl = "/apps/api/${app.id}/api/flows/pause-all?access_token=${tok}"
+    String apiResetUrl = "/apps/api/${app.id}/api/flows/reset?access_token=${tok}"
+    String apiResetAllUrl = "/apps/api/${app.id}/api/flows/reset-all?access_token=${tok}"
     String apiDeleteUrl = "/apps/api/${app.id}/api/flows/delete?access_token=${tok}"
     String apiToggleEnabledUrl = "/apps/api/${app.id}/api/toggleEnabled?access_token=${tok}"
     String apiExportUrl = "/apps/api/${app.id}/api/backup/export?access_token=${tok}"
@@ -1186,12 +1311,15 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
     String apiClearBackupsUrl = "/apps/api/${app.id}/api/backup/clear?access_token=${tok}"
     String apiImportSourceFlowUrl = "/apps/api/${app.id}/api/import/source-flow?access_token=${tok}"
     String apiAnalyzeSourceFlowsUrl = "/apps/api/${app.id}/api/import/source-flows/analyze?access_token=${tok}"
+    String apiParseExportJsonUrl = "/apps/api/${app.id}/api/import/export-json/parse?access_token=${tok}"
     String canvasBaseUrl = getFlowCanvasUrl()
     List<Map> seedCatalogList = DEVICE_POOL_CATALOG.collect { [input: it.input, cap: it.cap] }
     Boolean defaultAutoSelectPool = !isDevicePoolConfigured() || inlinePoolSync
     Boolean hasBackups = (state.lastBackupAt != null) || ((state.knownBackupDates instanceof List) && !((List) state.knownBackupDates).isEmpty())
+    String edKey = ensureEditorKey()
     String bootJson = safeInlineJson([
         appId                : (app.id ?: "").toString(),
+        editorKey            : edKey,
         initialFlowCnt       : flowCnt,
         inlinePoolSync       : (inlinePoolSync == true),
         defaultAutoSelectPool: defaultAutoSelectPool,
@@ -1199,13 +1327,17 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
         urls                 : [
             list              : apiListUrl,
             create            : apiCreateUrl,
+            duplicate         : apiDuplicateUrl,
             pause             : apiPauseUrl,
             pauseAll          : apiPauseAllUrl,
+            reset             : apiResetUrl,
+            resetAll          : apiResetAllUrl,
             del               : apiDeleteUrl,
             toggleEnabled     : apiToggleEnabledUrl,
             imp               : apiImportUrl,
             impSourceFlow     : apiImportSourceFlowUrl,
             analyzeSourceFlows: apiAnalyzeSourceFlowsUrl,
+            impExportJson     : apiParseExportJsonUrl,
             backupNow         : apiBackupNowUrl,
             clearBk           : apiClearBackupsUrl,
             canvasBase        : canvasBaseUrl
@@ -1221,28 +1353,25 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
         : """<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows created yet. Enter a name below and click Save to create one.</div>"""
 
     return stripLibraryMarkers("""
-        <div id="subAppMgmtAccordion" class="p-card p-component border-1 surface-border border-round-lg shadow-none mb-3" data-pc-name="card" data-pc-section="root">
-            <div class="p-card-body" data-pc-section="body">
-                <div class="p-card-caption" data-pc-section="caption">
-                    <div class="p-card-title" data-pc-section="title">
-                        <div class="flex align-items-center justify-content-between gap-2">
-                            <span>Flow Management</span>
-                            <div class="hubitat-summary-right">
-                                <span id="subAppTotalCount" class="text-sm text-500 font-normal">${flowCnt} total</span>
-                            </div>
-                        </div>
-                    </div>
+        <details id="subAppMgmtAccordion" class="p-card p-component border-1 surface-border border-round-lg shadow-none mb-3 hubitat-accordion" data-pc-name="card" data-pc-section="root" open>
+            <summary>
+                <div class="hubitat-summary-left"><span>Flow Management</span></div>
+                <div class="hubitat-summary-right">
+                    <span id="subAppTotalCount" class="text-sm text-500 font-normal">${flowCnt} total</span>
+                    <span id="subAppMgmtAccordionIcon" class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span>
                 </div>
-                <div class="p-card-content" data-pc-section="content">
+            </summary>
+            <div class="rc-accordion-body" data-pc-section="content">
                     <div class="mb-3">
                         <div class="flex flex-wrap align-items-center justify-content-between gap-2 mb-2 w-full">
                             <div class="font-bold pl-2 flex align-items-center m-0">
                                 <span>Existing Flows</span>
-                                <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Manage your Flows. Click a flow title to view its read-only flow diagram, status, and execution trace, click Edit to launch the interactive Visual Flow Canvas, click the status circle in front of a flow title to toggle Active/Paused, or use All On / All Off to enable or pause all Flows at once.</span></span>
+                                <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Manage your Flows. Every row shows its live execution state (<em>Ready</em>, <em>Waiting</em>, <em>Repeating</em>, <em>Gated</em>, or <em>Paused</em> &mdash; or the full active step title / <em>Required Expression False</em> on a full-width pill when <strong>Verbose Flow Status Pills</strong> is enabled in Configuration). Click a flow title to view its live flow diagram and trace, click <strong>Duplicate</strong> to clone a flow under a new name, click <strong>Edit</strong> to launch the Visual Flow Canvas, click the status circle to toggle Active/Paused, or use <strong>All On</strong>, <strong>All Off</strong>, and <strong>Reset All</strong> (clears pending waits, active repeats, stays timers, and optionally resets local variables).</span></span>
                             </div>
                             <div id="bulkFlowToggleGroup" class="flex align-items-center gap-2 ml-auto" style="${flowCnt > 0 ? 'display:flex;' : 'display:none;'}">
-                                <button type="button" id="allFlowsOnBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-play"></span><span class="p-button-label">All On</span></button>
-                                <button type="button" id="allFlowsOffBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-pause"></span><span class="p-button-label">All Off</span></button>
+                                <span id="allFlowsOnBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="All Flows are already active"><button type="button" id="allFlowsOnBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-play"></span><span class="p-button-label">All On</span></button></span>
+                                <span id="allFlowsOffBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="All Flows are already paused"><button type="button" id="allFlowsOffBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-pause"></span><span class="p-button-label">All Off</span></button></span>
+                                <button type="button" id="resetAllFlowsBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap" title="Clear pending waits, active repeats &amp; timers across all Flows"><span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset All</span></button>
                             </div>
                         </div>
                         <div id="subAppListContainer" class="flex flex-column gap-2 w-full">${initialListPlaceholder}</div>
@@ -1253,19 +1382,19 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                             <div class="flex-1 min-w-0">
                                 <label for="newSubAppNameInput" class="font-bold pl-2 flex align-items-center mb-1">
                                     <span>Create New Flow</span>
-                                    <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Enter a name for the new Flow (or leave blank to auto-name), then click Save or Save and Open Flow.</span></span>
+                                    <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Enter a name for a brand-new Flow (or leave blank to auto-name) and click Save or Save and Open Flow, or click Duplicate... to pick an existing Flow and rename the copy before saving.</span></span>
                                 </label>
                                 <input type="text" id="newSubAppNameInput" class="p-inputtext p-component w-full border-round-3xl" placeholder="Enter Flow name..." aria-label="Enter Flow name..." data-pc-name="inputtext" data-pc-section="root">
                             </div>
                         </div>
                         <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                            <button type="button" id="saveNewSubAppBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-plus"></span><span class="p-button-label">Save</span></button>
+                            <button type="button" id="saveNewSubAppBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-floppy-disk"></span><span class="p-button-label">Save</span></button>
                             <button type="button" id="saveAndOpenNewSubAppBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-arrow-up-right-from-square"></span><span class="p-button-label">Save and Open Flow</span></button>
+                            <button type="button" id="openDuplicateFlowModalBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0" style="${flowCnt > 0 ? '' : 'display:none;'}" title="Duplicate an existing Flow under a new name"><span class="p-button-icon p-button-icon-left fa-regular fa-copy"></span><span class="p-button-label">Duplicate...</span></button>
                         </div>
                     </div>
-                </div>
             </div>
-        </div>
+        </details>
 
         ${renderImportRulesAccordionHtml()}
 
@@ -1292,7 +1421,7 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                         <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info"><i class="fa-regular fa-upload text-xl"></i></div>
                         <div class="flex-1 min-w-0">
                             <div class="font-semibold text-900 text-base">Import Flows</div>
-                            <p class="text-sm text-600 m-0 mt-1 line-height-3">Upload an exported JSON flow bundle. Imported flows default to Paused unless specified otherwise.</p>
+                            <p class="text-sm text-600 m-0 mt-1 line-height-3">Upload an exported Flow JSON bundle or a Hubitat Export/Import/Clone <code>.json</code> rule file. Imported flows default to Paused unless specified otherwise.</p>
                         </div>
                     </div>
                     <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
@@ -1302,7 +1431,7 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                 </div>
                 <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3">
                     <div class="flex align-items-start gap-3 flex-1 min-w-0">
-                        <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem reliability-healthy-icon"><i class="fa-regular fa-folder-open text-xl"></i></div>
+                        <div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem reliability-healthy-icon"><i class="fa-regular fa-folder-tree text-xl"></i></div>
                         <div class="flex-1 min-w-0">
                             <div class="font-semibold text-900 text-base">Hubitat File Manager</div>
                             <p class="text-sm text-600 m-0 mt-1 line-height-3">Write an immediate GZIP snapshot or browse stored flow backup files on the hub.</p>
@@ -1310,7 +1439,7 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                     </div>
                     <div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">
                         <button id="writeBackupNowBtn" type="button" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0"><span class="p-button-icon p-button-icon-left fa-regular fa-floppy-disk"></span><span class="p-button-label">Backup Now</span></button>
-                        <a href="/hub/fileManager" target="_blank" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 no-underline"><span class="p-button-icon p-button-icon-left fa-regular fa-folder-open"></span><span class="p-button-label">View File Manager</span></a>
+                        <a href="/hub/fileManager" target="_blank" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 no-underline"><span class="p-button-icon p-button-icon-left fa-regular fa-folder-tree"></span><span class="p-button-label">View File Manager</span></a>
                     </div>
                 </div>
                 <div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3">
@@ -1331,13 +1460,39 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
         <div id="rcConfirmModal" class="p-dialog-mask p-component-overlay p-component-overlay-enter rc-modal-overlay" data-pc-section="mask" style="display:none;">
             <div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="alertdialog" aria-labelledby="rcConfirmModalTitleText" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;" data-pd-focustrap="true">
                 <span class="p-hidden-accessible p-hidden-focusable" tabindex="0" role="presentation" aria-hidden="true" data-p-hidden-accessible="true" data-p-hidden-focusable="true" data-pc-section="firstfocusableelement"></span>
-                <div class="p-dialog-header" data-pc-section="header"><span id="rcConfirmModalTitleText" class="p-dialog-title" data-pc-section="title">Confirmation</span><div class="p-dialog-header-icons" data-pc-section="icons"><button id="rcConfirmModalCloseBtn" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon" data-pd-ripple="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" class="p-icon p-dialog-header-close-icon" aria-hidden="true" data-pc-section="closebuttonicon"><path d="M8.01186 7.00933L12.27 2.75116C12.341 2.68501 12.398 2.60524 12.4375 2.51661C12.4769 2.42798 12.4982 2.3323 12.4999 2.23529C12.5016 2.13827 12.4838 2.0419 12.4474 1.95194C12.4111 1.86197 12.357 1.78024 12.2884 1.71163C12.2198 1.64302 12.138 1.58893 12.0481 1.55259C11.9581 1.51625 11.8617 1.4984 11.7647 1.50011C11.6677 1.50182 11.572 1.52306 11.4834 1.56255C11.3948 1.60204 11.315 1.65898 11.2488 1.72997L6.99067 5.98814L2.7325 1.72997C2.59553 1.60234 2.41437 1.53286 2.22718 1.53616C2.03999 1.53946 1.8614 1.61529 1.72901 1.74767C1.59663 1.88006 1.5208 2.05865 1.5175 2.24584C1.5142 2.43303 1.58368 2.61419 1.71131 2.75116L5.96948 7.00933L1.71131 11.2675C1.576 11.403 1.5 11.5866 1.5 11.7781C1.5 11.9696 1.576 12.1532 1.71131 12.2887C1.84679 12.424 2.03043 12.5 2.2219 12.5C2.41338 12.5 2.59702 12.424 2.7325 12.2887L6.99067 8.03052L11.2488 12.2887C11.3843 12.424 11.568 12.5 11.7594 12.5C11.9509 12.5 12.1346 12.424 12.27 12.2887C12.4053 12.1532 12.4813 11.9696 12.4813 11.7781C12.4813 11.5866 12.4053 11.403 12.27 11.2675L8.01186 7.00933Z" fill="currentColor"></path></svg><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button></div></div>
+                <div class="p-dialog-header" data-pc-section="header"><span id="rcConfirmModalTitleText" class="p-dialog-title" data-pc-section="title">Confirmation</span><div class="p-dialog-header-icons" data-pc-section="icons"><button id="rcConfirmModalCloseBtn" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon" data-pd-ripple="true"><i class="fa-regular fa-xmark" aria-hidden="true"></i><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button></div></div>
                 <div class="p-dialog-content" data-pc-section="content"><span id="rcConfirmModalIcon" class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span id="rcConfirmModalBody" class="p-confirm-dialog-message">Are you sure?</span></div>
                 <div class="p-dialog-footer" data-pc-section="footer">
                     <button id="rcConfirmModalCancelBtn" class="p-button p-component p-confirm-dialog-reject p-button-primary" type="button" aria-label="No" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span class="p-button-label" data-pc-section="label">No</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
                     <button id="rcConfirmModalConfirmBtn" class="p-button p-component p-confirm-dialog-accept p-button-text" type="button" aria-label="Yes" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span id="rcConfirmModalConfirmText" class="p-button-label" data-pc-section="label">Yes</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
                 </div>
                 <span class="p-hidden-accessible p-hidden-focusable" tabindex="0" role="presentation" aria-hidden="true" data-p-hidden-accessible="true" data-p-hidden-focusable="true" data-pc-section="lastfocusableelement"></span>
+            </div>
+        </div>
+
+        <div id="rcDuplicateFlowModal" class="p-dialog-mask p-component-overlay p-component-overlay-enter rc-modal-overlay" data-pc-section="mask" style="display:none;">
+            <div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="dialog" aria-labelledby="rcDupModalTitleText" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;width:min(500px,92vw);max-width:500px;" data-pd-focustrap="true">
+                <div class="p-dialog-header" data-pc-section="header">
+                    <span id="rcDupModalTitleText" class="p-dialog-title" data-pc-section="title">Duplicate Flow</span>
+                    <div class="p-dialog-header-icons" data-pc-section="icons">
+                        <button id="rcDupModalCloseBtn" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+                <div id="rcDupModalContent" class="p-dialog-content flex flex-column gap-3" data-pc-section="content" style="align-items:stretch;">
+                    <div>
+                        <label for="rcDupSourceSelect" class="font-bold pl-2 block mb-1 text-sm">Flow to Duplicate</label>
+                        <select id="rcDupSourceSelect" class="w-full" aria-label="Flow to Duplicate"></select>
+                    </div>
+                    <div>
+                        <label for="rcDupNewNameInput" class="font-bold pl-2 block mb-1 text-sm">New Flow Name</label>
+                        <input type="text" id="rcDupNewNameInput" class="p-inputtext p-component w-full border-round-3xl" placeholder="Enter new Flow name..." aria-label="New Flow Name" data-pc-name="inputtext" data-pc-section="root">
+                    </div>
+                </div>
+                <div class="p-dialog-footer flex flex-wrap justify-content-end gap-2" data-pc-section="footer">
+                    <button id="rcDupModalCancelBtn" class="p-button p-component p-button-rounded p-button-text px-3" type="button"><span class="p-button-label">Cancel</span></button>
+                    <button id="rcDupModalSaveBtn" class="p-button p-component reliability-action-button p-button-rounded px-3" type="button"><span class="p-button-icon p-button-icon-left fa-regular fa-copy"></span><span class="p-button-label">Save</span></button>
+                    <button id="rcDupModalSaveOpenBtn" class="p-button p-component reliability-action-button p-button-rounded px-3" type="button"><span class="p-button-icon p-button-icon-left fa-regular fa-arrow-up-right-from-square"></span><span class="p-button-label">Save and Open Flow</span></button>
+                </div>
             </div>
         </div>
 
@@ -1358,6 +1513,7 @@ String getParentDashboardBundleJs() {
         b.append(getSharedJsPrelude())
         b.append("\nwindow._rcMountFlowParentMain_${HFB_STATIC_VERSION}=function(boot){\n")
         b.append("var appId=String((boot&&boot.appId)||'');\n")
+        b.append("var editorKey=String((boot&&boot.editorKey)||'');\n")
         b.append("var flowsData=[];\n")
         b.append("var flowsLoaded=false;\n")
         b.append("var initialFlowCnt=Number((boot&&boot.initialFlowCnt)||0);\n")
@@ -1376,8 +1532,19 @@ String getMainPageCoreJs() {
   function syncThemeAuto() {
       if (window.syncHubitatShellTheme) window.syncHubitatShellTheme();
   }
+  if (window._rcMainPageSpaCleanup) window._rcMainPageSpaCleanup();
+  if (window._rcChildFlowSpaCleanup) window._rcChildFlowSpaCleanup();
+  if (window._rcConfigPageSpaCleanup) window._rcConfigPageSpaCleanup();
+  if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
+  var staleBackWrap = document.getElementById('rcBackToParentWrap');
+  if (staleBackWrap && staleBackWrap.parentNode) staleBackWrap.parentNode.removeChild(staleBackWrap);
   syncThemeAuto();
+  function postMainApi(url, payload) {
+      return window.hubitatPostJson(url, payload, editorKey);
+  }
 
+  var flowMgmtEl = document.getElementById('subAppMgmtAccordion');
+  if (flowMgmtEl) flowMgmtEl.open = true;
   ['importAccordion', 'importNotInstalledSourcesAccordion', 'mgmtAccordion'].forEach(function(id) {
       var el = document.getElementById(id);
       if (!el) return;
@@ -1451,12 +1618,7 @@ String getMainPageCoreJs() {
           var curEn = appEnableBtn.getAttribute('data-enabled') === 'true';
           var wantEn = !curEn;
           appEnableBtn.disabled = true;
-          fetch(urls.toggleEnabled, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ enabled: wantEn })
-          })
-          .then(function(r) { return r.json(); })
+          postMainApi(urls.toggleEnabled, { enabled: wantEn })
           .then(function(d) {
               if (d && d.success) {
                   var nowEn = (d.enabled === true);
@@ -1470,6 +1632,10 @@ String getMainPageCoreJs() {
                   if (stEl) stEl.textContent = nowEn ? 'Devices available' : 'Engine paused';
                   var ban = document.getElementById('appPausedBanner');
                   if (ban) ban.style.display = nowEn ? 'none' : '';
+                  if (d.summary && d.summary.flows) {
+                      flowsData = d.summary.flows;
+                      renderFlowsList();
+                  }
                   if (d.hubDisabled && wantEn) {
                       showNoticeModal('App Disabled in Hubitat', 'This app is currently disabled in Hubitat Apps list. Uncheck Disable on the Hubitat Apps page to re-enable Flow execution.', false);
                   }
@@ -1477,7 +1643,8 @@ String getMainPageCoreJs() {
                   showNoticeModal('Toggle Failed', escapeHtml((d && d.error) || 'Could not update engine status.'), true);
               }
           })
-          .catch(function() {
+          .catch(function(err) {
+              console.warn('[Hub Flow Builder] toggleEnabled failed:', err && err.message ? err.message : err);
               showNoticeModal('Toggle Failed', 'Network error while toggling Automation Engine.', true);
           })
           .finally(function() {
@@ -1508,7 +1675,9 @@ String getMainPageCoreJs() {
           mainFlagCell.style.setProperty('display', 'none', 'important');
       }
   }
+''' + "\n" + '''
   var knownAuthorizedIds = {};
+  var lastFlowsListRev = '';
   function updateDeviceCountUi(cnt) {
       if (cnt == null || isNaN(Number(cnt))) return;
       var n = Number(cnt);
@@ -1518,9 +1687,87 @@ String getMainPageCoreJs() {
       if (stDev) stDev.textContent = n + ' hub device' + (n === 1 ? '' : 's') + ' available';
   }
 
+  var mainSeenExecSeq = {};
+  var mainSeenStatusSig = {};
+  var mainExecFlashUntil = {};
+  var mainStatusFlashUntil = {};
+  var mainExecFlashTimer = null;
+  var mainExecSeeded = false;
+
+  function scheduleMainExecFlashClear() {
+      if (mainExecFlashTimer) clearTimeout(mainExecFlashTimer);
+      var nowMs = Date.now();
+      var earliest = null;
+      Object.keys(mainExecFlashUntil).forEach(function(fid) {
+          var until = Number(mainExecFlashUntil[fid] || 0);
+          if (until <= nowMs) {
+              delete mainExecFlashUntil[fid];
+          } else if (earliest === null || until < earliest) {
+              earliest = until;
+          }
+      });
+      Object.keys(mainStatusFlashUntil).forEach(function(fid) {
+          var u2 = Number(mainStatusFlashUntil[fid] || 0);
+          if (u2 <= nowMs) {
+              delete mainStatusFlashUntil[fid];
+          } else if (earliest === null || u2 < earliest) {
+              earliest = u2;
+          }
+      });
+      if (earliest !== null) {
+          mainExecFlashTimer = setTimeout(function() {
+              mainExecFlashTimer = null;
+              lastRenderedFlowsSig = null;
+              renderFlowsList();
+              scheduleMainExecFlashClear();
+          }, Math.max(earliest - nowMs + 30, 80));
+      }
+  }
+
   function applySummaryPayload(summary) {
       if (!summary || typeof summary !== 'object') return;
-      if (Array.isArray(summary.flows)) flowsData = summary.flows;
+      if (summary.rev !== undefined && summary.rev !== null) lastFlowsListRev = String(summary.rev);
+      if (summary.unchanged === true && flowsLoaded) return;
+      if (Array.isArray(summary.flows)) {
+          var nowMs = Date.now();
+          var hadExecFlash = false;
+          summary.flows.forEach(function(f) {
+              if (!f || f.id == null) return;
+              var fid = String(f.id);
+              var seq = Number(f.lastExecSeq || 0);
+              var stObj = f.executionState || {};
+              var curStSig = String(Boolean(f.paused)) + '|' + String(stObj.code || '') + '|' + String(stObj.label || '') + '|' + String(stObj.detail || '');
+              var prev = mainSeenExecSeq[fid];
+              var prevStSig = mainSeenStatusSig[fid];
+              if (!mainExecSeeded || prev === undefined) {
+                  mainSeenExecSeq[fid] = seq;
+                  mainSeenStatusSig[fid] = curStSig;
+              } else {
+                  if (seq > prev) {
+                      var deltaSteps = Math.min(Math.max(seq - prev, 1), 8);
+                      mainSeenExecSeq[fid] = seq;
+                      if (!f.paused && stObj.code !== 'enginePaused') {
+                          mainExecFlashUntil[fid] = nowMs + Math.max(deltaSteps * 650, 950);
+                          mainStatusFlashUntil[fid] = nowMs + 1150;
+                          hadExecFlash = true;
+                      }
+                  }
+                  if (prevStSig !== undefined && prevStSig !== curStSig) {
+                      mainSeenStatusSig[fid] = curStSig;
+                      mainStatusFlashUntil[fid] = nowMs + 1150;
+                      hadExecFlash = true;
+                  } else {
+                      mainSeenStatusSig[fid] = curStSig;
+                  }
+              }
+          });
+          mainExecSeeded = true;
+          flowsData = summary.flows;
+          if (hadExecFlash) {
+              lastRenderedFlowsSig = null;
+              scheduleMainExecFlashClear();
+          }
+      }
       flowsLoaded = true;
       if (summary.authorizedDeviceCnt != null) updateDeviceCountUi(summary.authorizedDeviceCnt);
       if (Array.isArray(summary.authorizedDeviceIds)) {
@@ -1576,25 +1823,74 @@ String getMainPageCoreJs() {
       }
   };
   window.addEventListener('storage', window._rcMainFlowsStorageHandler);
+  var flowsPollInFlight = false;
+  var lastMainUserActiveMs = Date.now();
+  var lastMainFlowsPollMs = 0;
+  if (window._rcMainActivityCleanup) window._rcMainActivityCleanup();
+  var onMainAct = function() {
+      var nowA = Date.now();
+      var wasIdle = (nowA - lastMainUserActiveMs) >= 120000;
+      lastMainUserActiveMs = nowA;
+      if (wasIdle && !document.hidden && !flowsPollInFlight && document.getElementById('subAppListContainer')) {
+          lastMainFlowsPollMs = nowA;
+          refreshFlowsListFromServer();
+      }
+  };
+  window.addEventListener('pointerdown', onMainAct, { passive: true });
+  window.addEventListener('keydown', onMainAct, { passive: true });
+  window._rcMainActivityCleanup = function() {
+      window.removeEventListener('pointerdown', onMainAct);
+      window.removeEventListener('keydown', onMainAct);
+  };
   if (window._rcFlowsFocusHandler) window.removeEventListener('focus', window._rcFlowsFocusHandler);
   window._rcFlowsFocusHandler = function() {
-      if (document.getElementById('subAppListContainer')) refreshFlowsListFromServer();
+      lastMainUserActiveMs = Date.now();
+      if (document.getElementById('subAppListContainer')) {
+          lastMainFlowsPollMs = Date.now();
+          refreshFlowsListFromServer();
+      }
   };
   window.addEventListener('focus', window._rcFlowsFocusHandler);
   if (window._rcFlowsVisHandler) document.removeEventListener('visibilitychange', window._rcFlowsVisHandler);
   window._rcFlowsVisHandler = function() {
-      if (!document.hidden && document.getElementById('subAppListContainer')) refreshFlowsListFromServer();
+      if (!document.hidden && document.getElementById('subAppListContainer')) {
+          lastMainUserActiveMs = Date.now();
+          lastMainFlowsPollMs = Date.now();
+          refreshFlowsListFromServer();
+      }
   };
   document.addEventListener('visibilitychange', window._rcFlowsVisHandler);
+  window._rcMainPageSpaCleanup = function() {
+      if (window._rcFlowsPollTimer) { clearInterval(window._rcFlowsPollTimer); window._rcFlowsPollTimer = null; }
+      if (window._rcMainCountdownTimer) { clearInterval(window._rcMainCountdownTimer); window._rcMainCountdownTimer = null; }
+      if (mainExecFlashTimer) { clearTimeout(mainExecFlashTimer); mainExecFlashTimer = null; }
+      if (window._rcMainActivityCleanup) { window._rcMainActivityCleanup(); window._rcMainActivityCleanup = null; }
+      if (window._rcFlowsFocusHandler) { window.removeEventListener('focus', window._rcFlowsFocusHandler); window._rcFlowsFocusHandler = null; }
+      if (window._rcFlowsVisHandler) { document.removeEventListener('visibilitychange', window._rcFlowsVisHandler); window._rcFlowsVisHandler = null; }
+      if (window._rcMainFlowsStorageHandler) { window.removeEventListener('storage', window._rcMainFlowsStorageHandler); window._rcMainFlowsStorageHandler = null; }
+      if (window._rcMainFlowsSyncChannel) { try { window._rcMainFlowsSyncChannel.close(); } catch (eC) {} window._rcMainFlowsSyncChannel = null; }
+      if (window._rcMainCfgClickHandler) { document.removeEventListener('click', window._rcMainCfgClickHandler, true); window._rcMainCfgClickHandler = null; }
+      if (window._rcMainCfgKeyHandler) { document.removeEventListener('keydown', window._rcMainCfgKeyHandler, true); window._rcMainCfgKeyHandler = null; }
+      if (window._rcImportResizeHandler) { window.removeEventListener('resize', window._rcImportResizeHandler); window._rcImportResizeHandler = null; }
+      if (window.hideRcHelpPortal) window.hideRcHelpPortal();
+      if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
+  };
   if (window._rcFlowsPollTimer) clearInterval(window._rcFlowsPollTimer);
   window._rcFlowsPollTimer = setInterval(function() {
       if (!document.getElementById('subAppListContainer')) {
-          clearInterval(window._rcFlowsPollTimer);
-          window._rcFlowsPollTimer = null;
+          if (window._rcMainPageSpaCleanup) window._rcMainPageSpaCleanup();
           return;
       }
-      if (!document.hidden) refreshFlowsListFromServer();
-  }, 8000);
+      if (document.hidden || flowsPollInFlight) return;
+      var nowP = Date.now();
+      var idleP = nowP - lastMainUserActiveMs;
+      var hasFocusP = (typeof document.hasFocus === 'function') ? document.hasFocus() : true;
+      var minIntMs = (!hasFocusP || idleP >= 900000) ? 15000 : (idleP >= 120000 ? 5000 : 1500);
+      if ((nowP - lastMainFlowsPollMs) >= minIntMs) {
+          lastMainFlowsPollMs = nowP;
+          refreshFlowsListFromServer();
+      }
+  }, 1000);''' + "\n" + '''
 
   function refreshFlowsListFromServer() {
       if (!document.getElementById('subAppListContainer')) return Promise.resolve(null);
@@ -1603,9 +1899,11 @@ String getMainPageCoreJs() {
           renderFlowsList();
           return Promise.resolve(null);
       }
-      return fetch(urls.list, { cache: 'no-store' })
-          .then(function(r) { return r.ok ? r.json() : null; })
+      flowsPollInFlight = true;
+      var listUrl = urls.list + (flowsLoaded && lastFlowsListRev ? ((urls.list.indexOf('?') !== -1 ? '&' : '?') + 'rev=' + encodeURIComponent(lastFlowsListRev)) : '');
+      return window.hubitatFetchJson(listUrl)
           .then(function(d) {
+              flowsPollInFlight = false;
               if (d && d.success) {
                   applySummaryPayload(d);
               } else {
@@ -1614,7 +1912,9 @@ String getMainPageCoreJs() {
               }
               return d;
           })
-          .catch(function() {
+          .catch(function(err) {
+              console.warn('[Hub Flow Builder] refreshFlowsListFromServer note:', err && err.message ? err.message : err);
+              flowsPollInFlight = false;
               renderFlowsList();
               return null;
           });
@@ -1625,8 +1925,7 @@ String getMainPageCoreJs() {
           flowsLoaded = true;
           return Promise.resolve(null);
       }
-      return fetch(urls.list, { cache: 'no-store' })
-          .then(function(r) { return r.ok ? r.json() : null; })
+      return window.hubitatFetchJson(urls.list)
           .then(function(d) {
               if (d && d.success) {
                   applySummaryPayload(d);
@@ -1636,7 +1935,8 @@ String getMainPageCoreJs() {
               }
               return d;
           })
-          .catch(function() {
+          .catch(function(err) {
+              console.warn('[Hub Flow Builder] initialFlowsFetch failed:', err && err.message ? err.message : err);
               flowsLoaded = true;
               var box = document.getElementById('subAppListContainer');
               if (box && initialFlowCnt > 0) {
@@ -1649,10 +1949,13 @@ String getMainPageCoreJs() {
   })();
 
   function syncBackgroundDevicePoolViaHiddenPage() {
-      if (!window.jQuery || !window.jQuery.getJSON || !appId) return Promise.resolve(false);
+      if (!appId) return Promise.resolve(false);
       var syncUrl = window.location.pathname + (window.location.pathname.indexOf('/mainPage') !== -1 ? '' : '/mainPage') + '?syncDevices=1';
-      return fetch(syncUrl, { cache: 'no-store' })
-          .then(function(r) { return r.ok ? r.text() : ''; })
+      return fetch(syncUrl, { cache: 'no-store', credentials: 'same-origin' })
+          .then(function(r) {
+              if (!r || !r.ok || (r.redirected && r.url && r.url.indexOf('/login') !== -1)) return '';
+              return r.text();
+          })
           .then(function(html) {
               if (!html) return false;
               var doc = new DOMParser().parseFromString(html, 'text/html');
@@ -1662,24 +1965,18 @@ String getMainPageCoreJs() {
               var fd = new FormData(form);
               fd.forEach(function(val, key) { if (typeof val === 'string') bodyParams.append(key, val); });
               return Promise.all(seedPoolCatalog.map(function(cat) {
-                  return new Promise(function(resCat) {
-                      window.jQuery.getJSON('/device/listJson?capability=' + encodeURIComponent(cat.cap))
-                          .done(function(rows) {
-                              var ids = [];
-                              if (Array.isArray(rows)) {
-                                  rows.forEach(function(r) {
-                                      var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
-                                      if (!id) return;
-                                      ids.push(id);
-                                      knownAuthorizedIds[id] = true;
-                                  });
-                              }
-                              ids.sort();
-                              bodyParams.delete('settings[' + cat.input + ']');
-                              ids.forEach(function(id) { bodyParams.append('settings[' + cat.input + ']', id); });
-                              resCat(ids);
-                          })
-                          .fail(function() { resCat([]); });
+                  return window.hubitatFetchDeviceList(cat.cap).then(function(rows) {
+                      var ids = [];
+                      rows.forEach(function(r) {
+                          var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
+                          if (!id) return;
+                          ids.push(id);
+                          knownAuthorizedIds[id] = true;
+                      });
+                      ids.sort();
+                      bodyParams.delete('settings[' + cat.input + ']');
+                      ids.forEach(function(id) { bodyParams.append('settings[' + cat.input + ']', id); });
+                      return ids;
                   });
               })).then(function() {
                   bodyParams.set('id', String(appId));
@@ -1687,10 +1984,11 @@ String getMainPageCoreJs() {
                   if (!bodyParams.get('_action_update')) bodyParams.set('_action_update', 'Done');
                   return fetch('/installedapp/update/json', {
                       method: 'POST',
+                      credentials: 'same-origin',
                       headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
                       body: bodyParams.toString()
                   }).then(function(resp) {
-                      if (resp && resp.ok) {
+                      if (resp && resp.ok && !(resp.redirected && resp.url && resp.url.indexOf('/login') !== -1)) {
                           updateDeviceCountUi(Object.keys(knownAuthorizedIds).length);
                           try { sessionStorage.setItem('rc_hfb_pool_chk_' + appId, String(Date.now())); } catch (eS) {}
                           return true;
@@ -1699,11 +1997,14 @@ String getMainPageCoreJs() {
                   });
               });
           })
-          .catch(function() { return false; });
+          .catch(function(err) {
+              console.warn('[Hub Flow Builder] syncBackgroundDevicePool note:', err && err.message ? err.message : err);
+              return false;
+          });
   }
 
   window._rcDevicePoolSyncPromise = (function() {
-      if (!Array.isArray(seedPoolCatalog) || !window.jQuery || !window.jQuery.getJSON) {
+      if (!Array.isArray(seedPoolCatalog)) {
           return Promise.resolve(false);
       }
       if (!inlinePoolSync) {
@@ -1715,8 +2016,8 @@ String getMainPageCoreJs() {
               return new Promise(function(resolveIdle) {
                   setTimeout(function() {
                       Promise.all([
-                          new Promise(function(r1) { window.jQuery.getJSON('/device/listJson?capability=capability.actuator').done(r1).fail(function() { r1([]); }); }),
-                          new Promise(function(r2) { window.jQuery.getJSON('/device/listJson?capability=capability.sensor').done(r2).fail(function() { r2([]); }); })
+                          window.hubitatFetchDeviceList('capability.actuator'),
+                          window.hubitatFetchDeviceList('capability.sensor')
                       ]).then(function(lists) {
                           var missingNew = false;
                           lists.forEach(function(rows) {
@@ -1753,35 +2054,34 @@ String getMainPageCoreJs() {
                   return;
               }
               var cat = seedPoolCatalog[sIdx++];
-              window.jQuery.getJSON('/device/listJson?capability=' + encodeURIComponent(cat.cap))
-                  .done(function(rows) {
-                      var ids = [];
-                      if (Array.isArray(rows)) {
-                          rows.forEach(function(r) {
-                              var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
-                              if (!id) return;
-                              ids.push(id);
-                              seedUniq[id] = true;
-                          });
+              window.hubitatFetchDeviceList(cat.cap).then(function(rows) {
+                  var ids = [];
+                  rows.forEach(function(r) {
+                      var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
+                      if (!id) return;
+                      ids.push(id);
+                      seedUniq[id] = true;
+                  });
+                  ids.sort();
+                  var csv = ids.join(',');
+                  document.querySelectorAll('input[name="settings[' + cat.input + ']"]').forEach(function(h) {
+                      h.disabled = false;
+                      h.removeAttribute('disabled');
+                      h.value = csv;
+                      h.setAttribute('value', csv);
+                      try { h.dispatchEvent(new Event('input', { bubbles: true })); } catch (e0) {}
+                      try { h.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+                  });
+                  var sel = document.querySelector('select[name="settings[' + cat.input + ']"], select[name="' + cat.input + '"]');
+                  if (sel && sel.options) {
+                      var want = {};
+                      ids.forEach(function(id) { want[id] = true; });
+                      for (var i = 0; i < sel.options.length; i++) {
+                          sel.options[i].selected = Boolean(want[String(sel.options[i].value || '').trim()]);
                       }
-                      ids.sort();
-                      var csv = ids.join(',');
-                      document.querySelectorAll('input[name="settings[' + cat.input + ']"]').forEach(function(h) {
-                          h.value = csv;
-                          h.setAttribute('value', csv);
-                          try { h.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
-                      });
-                      var sel = document.querySelector('select[name="settings[' + cat.input + ']"], select[name="' + cat.input + '"]');
-                      if (sel && sel.options) {
-                          var want = {};
-                          ids.forEach(function(id) { want[id] = true; });
-                          for (var i = 0; i < sel.options.length; i++) {
-                              sel.options[i].selected = Boolean(want[String(sel.options[i].value || '').trim()]);
-                          }
-                      }
-                      seedNextCat();
-                  })
-                  .fail(function() { seedNextCat(); });
+                  }
+                  seedNextCat();
+              });
           }
           seedNextCat();
       });
@@ -1799,7 +2099,10 @@ String getMainPageCoreJs() {
       if (!modal || !confirmBtn || !cancelBtn) return;
       var isNotice = Boolean(opts && opts.noticeOnly);
       if (titleEl) titleEl.textContent = (opts && opts.title) || (isNotice ? 'Notice' : 'Confirmation');
-      if (bodyEl) bodyEl.innerHTML = (opts && opts.htmlMessage) || 'Are you sure?';
+      if (bodyEl) {
+          bodyEl.innerHTML = (opts && opts.htmlMessage) || 'Are you sure?';
+          if (window.initHubitatPrimeSwitches) window.initHubitatPrimeSwitches(bodyEl);
+      }
       if (iconEl) iconEl.className = 'fa-regular ' + ((opts && opts.iconClass) || (isNotice ? 'fa-circle-info' : 'fa-triangle-exclamation')) + ' p-confirm-dialog-icon';
       var cText = (opts && opts.confirmText) || (isNotice ? 'OK' : 'Yes');
       if (confirmTxt) confirmTxt.textContent = cText;
@@ -1865,14 +2168,19 @@ String getMainPageCoreJs() {
 
       var rawList = Array.isArray(flowsData) ? flowsData : [];
       var list = rawList.slice().sort(function(a, b) {
-          return String(a && a.name || '').localeCompare(String(b && b.name || ''), undefined, { numeric: true, sensitivity: 'base' }) || ((Number(a && a.id) || 0) - (Number(b && b.id) || 0));
+          return String(a && a.name || '').localeCompare(String(b && b.name || ''), 'da', { numeric: true, sensitivity: 'base' }) || ((Number(a && a.id) || 0) - (Number(b && b.id) || 0));
       });
       var activeCnt = list.filter(function(r) { return !r.paused; }).length;
-      var waitCnt = list.filter(function(r) { return (r.pendingWaitCount || 0) > 0; }).length;
+      var nowFlashCheck = Date.now();
+      var runningCnt = list.filter(function(r) {
+          var es = r.executionState || {};
+          var flashOn = Boolean(mainExecFlashUntil[String(r.id)] && mainExecFlashUntil[String(r.id)] > nowFlashCheck);
+          return !r.paused && (flashOn || (r.pendingWaitCount || 0) > 0 || (r.activeRepeatCount || 0) > 0 || (r.triggerStaysCount || 0) > 0 || es.hasInFlightState);
+      }).length;
       var pausedCnt = list.length - activeCnt;
 
       if (kpiCnt) kpiCnt.textContent = String(list.length);
-      if (kpiBrk) kpiBrk.textContent = activeCnt + ' active · ' + waitCnt + ' waiting · ' + pausedCnt + ' paused';
+      if (kpiBrk) kpiBrk.textContent = activeCnt + ' active · ' + runningCnt + ' in-flight · ' + pausedCnt + ' paused';
       if (totCnt) totCnt.textContent = list.length + ' total';
       var actFlowsCntEl = document.getElementById('kpiEngineActiveFlowsCnt');
       var actFlowsPlEl = document.getElementById('kpiEngineActiveFlowsPlural');
@@ -1883,20 +2191,28 @@ String getMainPageCoreJs() {
           return;
       }
       if (bulkGrp) bulkGrp.style.display = list.length > 0 ? 'flex' : 'none';
+      var openDupTopBtn = document.getElementById('openDuplicateFlowModalBtn');
+      if (openDupTopBtn) openDupTopBtn.style.display = list.length > 0 ? '' : 'none';
       if (allOnBtn) {
           var disOn = (pausedCnt === 0);
-          allOnBtn.disabled = disOn;
-          allOnBtn.classList.toggle('p-disabled', disOn);
-          allOnBtn.title = pausedCnt > 0 ? ('Enable all ' + pausedCnt + ' paused Flow' + (pausedCnt === 1 ? '' : 's')) : 'All Flows are already active';
+          var tipOn = pausedCnt > 0 ? ('Enable all ' + pausedCnt + ' paused Flow' + (pausedCnt === 1 ? '' : 's')) : 'All Flows are already active';
+          if (window.syncRcDisabledTipBtn) window.syncRcDisabledTipBtn(allOnBtn, disOn, tipOn);
+          else { allOnBtn.disabled = disOn; allOnBtn.classList.toggle('p-disabled', disOn); allOnBtn.title = tipOn; }
       }
       if (allOffBtn) {
           var disOff = (activeCnt === 0);
-          allOffBtn.disabled = disOff;
-          allOffBtn.classList.toggle('p-disabled', disOff);
-          allOffBtn.title = activeCnt > 0 ? ('Pause all ' + activeCnt + ' active Flow' + (activeCnt === 1 ? '' : 's')) : 'All Flows are already paused';
+          var tipOff = activeCnt > 0 ? ('Pause all ' + activeCnt + ' active Flow' + (activeCnt === 1 ? '' : 's')) : 'All Flows are already paused';
+          if (window.syncRcDisabledTipBtn) window.syncRcDisabledTipBtn(allOffBtn, disOff, tipOff);
+          else { allOffBtn.disabled = disOff; allOffBtn.classList.toggle('p-disabled', disOff); allOffBtn.title = tipOff; }
+      }
+      var resetAllBtn = document.getElementById('resetAllFlowsBtn');
+      if (resetAllBtn) {
+          var disRst = (list.length === 0);
+          resetAllBtn.disabled = disRst;
+          resetAllBtn.classList.toggle('p-disabled', disRst);
       }
       if (!box) return;
-      var nextListSig = JSON.stringify(list);
+      var nextListSig = JSON.stringify({ l: list, f: mainExecFlashUntil, sf: mainStatusFlashUntil });
       if (flowsLoaded && nextListSig === lastRenderedFlowsSig && !box.querySelector('.fa-spinner')) {
           return;
       }
@@ -1908,7 +2224,7 @@ String getMainPageCoreJs() {
 
       box.innerHTML = list.map(function(r) {
           var sortedDevNames = Array.isArray(r.referencedDeviceNames)
-              ? r.referencedDeviceNames.slice().sort(function(a, b) { return String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' }); })
+              ? r.referencedDeviceNames.slice().sort(function(a, b) { return String(a || '').localeCompare(String(b || ''), 'da', { numeric: true, sensitivity: 'base' }); })
               : [];
           var devNames = sortedDevNames.length > 0 ? sortedDevNames.join(', ') : 'None';
           var cUrl = r.canvasUrl || (urls.canvasBase + '&flowId=' + r.id);
@@ -1916,19 +2232,56 @@ String getMainPageCoreJs() {
           var isPaused = Boolean(r.paused);
           var pIcon = isPaused ? 'fa-pause' : 'fa-play';
           var pTitle = isPaused ? 'Paused - click to Resume' : 'Active - click to Pause';
+          var es = r.executionState || {};
+          var isVerboseRow = Boolean(es.verbose);
+          var isEngineOff = (es.code === 'enginePaused');
+          var nowRowMs = Date.now();
+          var isExecFlashing = Boolean(!isPaused && !isEngineOff && mainExecFlashUntil[String(r.id)] && mainExecFlashUntil[String(r.id)] > nowRowMs);
+          var isChangedFlash = Boolean(mainStatusFlashUntil[String(r.id)] && mainStatusFlashUntil[String(r.id)] > nowRowMs);
+          var stLabel = isExecFlashing ? 'Executing' : (es.label || r.statusBadge || (isPaused ? 'Paused' : 'Ready'));
+          var stTone = isExecFlashing ? 'info' : (es.tone || (isPaused ? 'muted' : 'ok'));
+          var tagCls = stTone === 'ok' ? 'p-tag p-tag-success' : (stTone === 'info' ? 'p-tag p-tag-info' : (stTone === 'warn' ? 'p-tag p-tag-warning' : 'p-tag surface-200 text-700'));
+          var hasInFlight = Boolean(es.hasInFlightState || (r.pendingWaitCount || 0) > 0 || (r.activeRepeatCount || 0) > 0 || (r.triggerStaysCount || 0) > 0);
+          var pillGlowCls = isChangedFlash ? ' rc-state-pill-flash-once' : '';
+          var rowGlowCls = '';
+          var stDetailBase = isExecFlashing ? 'Executing steps' : (es.detail ? String(es.detail) : '');
+          var stDetail = stDetailBase;
+          var dueAttr = '';
+          var pillTextDisp = stLabel;
+          var pillDueAttr = '';
+          if (!isExecFlashing && es.nextDueEpoch) {
+              var remS = Math.max(Math.ceil((Number(es.nextDueEpoch) - Date.now()) / 1000), 0);
+              if (isVerboseRow) {
+                  pillTextDisp = stLabel + ' \u00b7 ' + remS + 's left';
+                  pillDueAttr = ' data-rc-due="' + Number(es.nextDueEpoch) + '" data-rc-prefix="' + escapeHtml(stLabel) + '"';
+              } else {
+                  stDetail = (stDetailBase ? (stDetailBase + ' \u00b7 ') : '') + remS + 's left';
+                  dueAttr = ' data-rc-due="' + Number(es.nextDueEpoch) + '" data-rc-prefix="' + escapeHtml(stDetailBase) + '"';
+              }
+          }
+          var resetRowBtnHtml = hasInFlight
+              ? '<button type="button" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 btn-reset-flow" data-id="' + r.id + '" data-name="' + escapeHtml(r.name) + '" title="Clear in-flight waits/repeats on this Flow"><span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset</span></button>'
+              : '';
+          var pillClsFinal = tagCls + pillGlowCls + ' rc-flow-status-pill' + (isVerboseRow ? ' is-verbose text-sm font-semibold' : ' text-sm font-semibold');
+          var pillHtmlFinal = '<span class="' + pillClsFinal + '" title="' + escapeHtml(stDetailBase ? (stLabel + ' \u00b7 ' + stDetailBase) : stLabel) + '"' + pillDueAttr + '>' + escapeHtml(pillTextDisp) + '</span>';
 
-          return '<div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3 cursor-pointer subapp-card-row" data-href="' + subUrl + '">' +
+          return '<div class="surface-card border-1 surface-border border-round-lg p-3 flex flex-column lg:flex-row align-items-stretch lg:align-items-center justify-content-between gap-3 cursor-pointer subapp-card-row' + rowGlowCls + '" data-href="' + subUrl + '">' +
               '<div class="flex align-items-center gap-3 flex-1 min-w-0">' +
                   '<div class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info"><i class="fa-regular fa-diagram-project text-xl"></i></div>' +
                   '<div class="flex-1 min-w-0">' +
-                      '<div class="flex align-items-center gap-2 min-w-0">' +
+                      '<div class="flex flex-wrap align-items-center gap-2 min-w-0">' +
                           '<button type="button" class="rc-flow-status-btn ' + (isPaused ? 'is-paused' : 'is-active') + ' btn-pause-flow" data-id="' + r.id + '" data-paused="' + isPaused + '" title="' + pTitle + '" aria-label="' + pTitle + '"><i class="fa-regular ' + pIcon + '"></i></button>' +
                           '<a href="' + subUrl + '" class="font-semibold text-900 text-base no-underline hover:underline">' + escapeHtml(r.name) + '</a>' +
+                          (!isVerboseRow ? pillHtmlFinal : '') +
+                          (!isVerboseRow && stDetail && (isExecFlashing || hasInFlight || isEngineOff) ? '<span class="text-xs text-600"' + dueAttr + '>' + escapeHtml(stDetail) + '</span>' : '') +
                       '</div>' +
+                      (isVerboseRow ? pillHtmlFinal : '') +
                       '<div class="text-sm text-600 line-height-3 mt-1"><strong class="text-900 font-semibold">Referenced Devices:</strong> ' + escapeHtml(devNames) + '</div>' +
                   '</div>' +
               '</div>' +
               '<div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">' +
+                  resetRowBtnHtml +
+                  '<button type="button" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 btn-dup-flow" data-id="' + r.id + '" data-name="' + escapeHtml(r.name) + '" title="Duplicate this Flow under a new name"><span class="p-button-icon p-button-icon-left fa-regular fa-copy"></span><span class="p-button-label">Duplicate</span></button>' +
                   '<a href="' + cUrl + '" target="_blank" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0 no-underline"><span class="p-button-icon p-button-icon-left fa-regular fa-arrow-up-right-from-square"></span><span class="p-button-label">Edit</span></a>' +
                   '<button type="button" class="p-button p-component reliability-action-button p-button-rounded p-button-danger px-3 white-space-nowrap flex-shrink-0 btn-delete-flow" data-id="' + r.id + '" data-name="' + escapeHtml(r.name) + '"><span class="p-button-icon p-button-icon-left fa-regular fa-trash-can"></span><span class="p-button-label">Delete</span></button>' +
               '</div>' +
@@ -1951,12 +2304,15 @@ String getMainPageCoreJs() {
               var rid = Number(btn.getAttribute('data-id'));
               var curPaused = btn.getAttribute('data-paused') === 'true';
               btn.disabled = true;
-              fetch(urls.pause, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flowId: rid, paused: !curPaused }) })
-                  .then(function(r) { return r.json(); })
+              postMainApi(urls.pause, { flowId: rid, paused: !curPaused })
                   .then(function(d) {
                       if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
                       renderFlowsList();
                       if (d && d.success) broadcastMainFlowPauseSync({ flowId: rid, paused: Boolean(d.paused) });
+                  })
+                  .catch(function(err) {
+                      console.warn('[Hub Flow Builder] pause flow failed:', err && err.message ? err.message : err);
+                      renderFlowsList();
                   });
           };
       });
@@ -1966,15 +2322,7 @@ String getMainPageCoreJs() {
           if (allOnBtn) { allOnBtn.disabled = true; allOnBtn.classList.add('p-disabled'); }
           if (allOffBtn) { allOffBtn.disabled = true; allOffBtn.classList.add('p-disabled'); }
           box.querySelectorAll('.btn-pause-flow').forEach(function(b) { b.disabled = true; });
-          fetch(urls.pauseAll, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ paused: pauseAllFlag })
-          })
-          .then(function(r) {
-              if (!r.ok) throw new Error('HTTP ' + r.status);
-              return r.json();
-          })
+          postMainApi(urls.pauseAll, { paused: pauseAllFlag })
           .then(function(d) {
               if (d && d.success === false) {
                   showNoticeModal('Bulk Toggle Failed', escapeHtml(d.error || 'Could not update Flows.'), true);
@@ -2003,6 +2351,75 @@ String getMainPageCoreJs() {
           });
       }
 ''' + "\n" + '''
+      if (resetAllBtn && !resetAllBtn._bulkBound) {
+          resetAllBtn._bulkBound = true;
+          resetAllBtn.addEventListener('click', function(e) {
+              e.preventDefault();
+              if (!urls.resetAll) return;
+              window._rcResetAllVarsOpt = false;
+              var confirmHtml = '<div>Clear all in-flight <strong>Pending Waits</strong>, <strong>Active Repeats</strong>, <strong>Trigger Stays Timers</strong>, and <strong>Captured Device Snapshots</strong> across all ' + list.length + ' Flow' + (list.length === 1 ? '' : 's') + '?</div>' +
+                  '<div class="flex align-items-center gap-2 mt-3">' +
+                  '<div class="p-inputswitch p-component p-inputswitch-fixed-width" data-pc-name="inputswitch" data-pc-section="root" style="position:relative;"><input type="checkbox" id="rcResetAllVarsCb" role="switch" class="p-inputswitch-input" aria-checked="false" onchange="window._rcResetAllVarsOpt=this.checked;"><span class="p-inputswitch-slider"></span></div>' +
+                  '<label for="rcResetAllVarsCb" class="cursor-pointer rc-pv-switch-label" style="font-size:1rem;">Also reset all Flow Local Variables back to their initial values</label></div>';
+              showConfirm('Reset All Flows', confirmHtml, function() {
+                  var doVars = Boolean(window._rcResetAllVarsOpt);
+                  resetAllBtn.disabled = true;
+                  resetAllBtn.classList.add('p-disabled');
+                  postMainApi(urls.resetAll, { resetLocalVars: doVars })
+                  .then(function(d) {
+                      if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
+                      renderFlowsList();
+                      if (d && d.success) {
+                          broadcastMainFlowPauseSync({ allReset: true });
+                          showNoticeModal('Reset All Complete', 'Reset runtime state across <strong>' + (d.resetCount || 0) + '</strong> Flow(s) (' + (d.clearedWaits || 0) + ' wait(s), ' + (d.clearedRepeats || 0) + ' repeat(s), ' + (d.clearedStays || 0) + ' timer(s) cleared' + (doVars ? ', ' + (d.resetVarsCount || 0) + ' local variable(s) reset' : '') + ').', false);
+                      } else {
+                          showNoticeModal('Reset All Failed', escapeHtml((d && d.error) || 'Failed resetting Flows.'), true);
+                      }
+                  })
+                  .catch(function(err) {
+                      console.warn('[Hub Flow Builder] resetAll failed:', err && err.message ? err.message : err);
+                      renderFlowsList();
+                      showNoticeModal('Reset All Failed', 'Network error while resetting Flows.', true);
+                  });
+              }, 'Reset All');
+          });
+      }
+      box.querySelectorAll('.btn-reset-flow').forEach(function(btn) {
+          btn.onclick = function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              var rid = Number(btn.getAttribute('data-id'));
+              var nm = btn.getAttribute('data-name') || ('Flow #' + rid);
+              window._rcResetOneVarsOpt = false;
+              var msg = '<div>Clear in-flight waits, repeats, and timers on <strong>' + escapeHtml(nm) + '</strong>?</div>' +
+                  '<div class="flex align-items-center gap-2 mt-3">' +
+                  '<div class="p-inputswitch p-component p-inputswitch-fixed-width" data-pc-name="inputswitch" data-pc-section="root" style="position:relative;"><input type="checkbox" id="rcResetOneVarsCb" role="switch" class="p-inputswitch-input" aria-checked="false" onchange="window._rcResetOneVarsOpt=this.checked;"><span class="p-inputswitch-slider"></span></div>' +
+                  '<label for="rcResetOneVarsCb" class="cursor-pointer rc-pv-switch-label" style="font-size:1rem;">Also reset Local Variables to initial values</label></div>';
+              showConfirm('Reset Flow State', msg, function() {
+                  btn.disabled = true;
+                  postMainApi(urls.reset, { flowId: rid, resetLocalVars: Boolean(window._rcResetOneVarsOpt) })
+                  .then(function(d) {
+                      if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
+                      renderFlowsList();
+                      if (d && d.success) broadcastMainFlowPauseSync({ flowId: rid, reset: true });
+                  })
+                  .catch(function(err) {
+                      console.warn('[Hub Flow Builder] reset flow failed:', err && err.message ? err.message : err);
+                      renderFlowsList();
+                  });
+              }, 'Reset Flow');
+          };
+      });
+''' + "\n" + '''
+      box.querySelectorAll('.btn-dup-flow').forEach(function(btn) {
+          btn.onclick = function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              var rid = Number(btn.getAttribute('data-id'));
+              openMainDuplicateFlowModal(rid);
+          };
+      });
+
       box.querySelectorAll('.btn-delete-flow').forEach(function(btn) {
           btn.onclick = function(e) {
               e.preventDefault();
@@ -2011,27 +2428,57 @@ String getMainPageCoreJs() {
               var nm = btn.getAttribute('data-name') || ('Flow #' + rid);
               showConfirm('Delete Flow', 'This will permanently remove <strong>' + escapeHtml(nm) + '</strong>. Are you sure?', function() {
                   btn.disabled = true;
-                  fetch(urls.del, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flowId: rid }) })
-                      .then(function(r) { return r.json(); })
+                  postMainApi(urls.del, { flowId: rid })
                       .then(function(d) {
                           if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
                           renderFlowsList();
                           if (typeof window.invalidateImportAnalysisCache === 'function') window.invalidateImportAnalysisCache();
+                      })
+                      .catch(function(err) {
+                          console.warn('[Hub Flow Builder] delete flow failed:', err && err.message ? err.message : err);
+                          renderFlowsList();
                       });
               });
           };
       });
   }
   if (initialFlowCnt === 0) renderFlowsList();
+  if (window._rcMainCountdownTimer) clearInterval(window._rcMainCountdownTimer);
+  var lastMainZeroFetch = 0;
+  window._rcMainCountdownTimer = setInterval(function() {
+      var hostBox = document.getElementById('subAppListContainer');
+      if (!hostBox) {
+          clearInterval(window._rcMainCountdownTimer);
+          window._rcMainCountdownTimer = null;
+          return;
+      }
+      if (document.hidden) return;
+      var dueEls = hostBox.querySelectorAll('[data-rc-due]');
+      if (!dueEls || dueEls.length === 0) return;
+      var nowMs = Date.now();
+      var hitZero = false;
+      dueEls.forEach(function(el) {
+          var ep = Number(el.getAttribute('data-rc-due') || 0);
+          if (!ep) return;
+          var rem = Math.max(Math.ceil((ep - nowMs) / 1000), 0);
+          var pfx = el.getAttribute('data-rc-prefix') || '';
+          el.textContent = (pfx ? (pfx + ' · ') : '') + rem + 's left';
+          if (rem <= 0) hitZero = true;
+      });
+      if (hitZero && (nowMs - lastMainZeroFetch) > 1500) {
+          lastMainZeroFetch = nowMs;
+          lastFlowsListRev = '';
+          refreshFlowsListFromServer();
+      }
+  }, 1000);
 
   function createNewFlow(openCanvasAfter, btnEl) {
       var nameIn = document.getElementById('newSubAppNameInput');
       var nm = nameIn ? nameIn.value.trim() : '';
       btnEl.disabled = true;
       var orig = btnEl.innerHTML;
-      btnEl.innerHTML = '<span class="p-button-label">Saving...</span>';
-      fetch(urls.create, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, paused: false }) })
-          .then(function(r) { return r.json(); })
+      btnEl.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-spinner fa-spin"></span><span class="p-button-label">Saving...</span>';
+      postMainApi(urls.create, { name: nm, paused: false })
           .then(function(d) {
               if (d && d.success) {
                   if (nameIn) nameIn.value = '';
@@ -2053,13 +2500,129 @@ String getMainPageCoreJs() {
                   btnEl.innerHTML = orig;
                   showNoticeModal('Could Not Create Flow', escapeHtml((d && (d.validationErrors ? d.validationErrors.join('; ') : d.error)) || 'Could not create flow. Check Hubitat Logs for details.'), true);
               }
-          }).catch(function() { btnEl.disabled = false; btnEl.innerHTML = orig; });
+          }).catch(function(err) {
+              console.warn('[Hub Flow Builder] create flow failed:', err && err.message ? err.message : err);
+              btnEl.disabled = false;
+              btnEl.innerHTML = orig;
+          });
   }
 
   var saveBtn = document.getElementById('saveNewSubAppBtn');
   if (saveBtn) saveBtn.onclick = function(e) { e.preventDefault(); createNewFlow(false, saveBtn); };
   var saveOpenBtn = document.getElementById('saveAndOpenNewSubAppBtn');
   if (saveOpenBtn) saveOpenBtn.onclick = function(e) { e.preventDefault(); createNewFlow(true, saveOpenBtn); };
+
+  function openMainDuplicateFlowModal(preselectedFlowId) {
+      var modal = document.getElementById('rcDuplicateFlowModal');
+      var selEl = document.getElementById('rcDupSourceSelect');
+      var nameIn = document.getElementById('rcDupNewNameInput');
+      var closeBtn = document.getElementById('rcDupModalCloseBtn');
+      var cancelBtn = document.getElementById('rcDupModalCancelBtn');
+      var dupSaveBtn = document.getElementById('rcDupModalSaveBtn');
+      var dupSaveOpenBtn = document.getElementById('rcDupModalSaveOpenBtn');
+      if (!modal || !selEl || !nameIn) return;
+      var sortedFlows = (Array.isArray(flowsData) ? flowsData : []).slice().sort(function(a, b) {
+          return String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'da', { numeric: true, sensitivity: 'base' });
+      });
+      if (sortedFlows.length === 0) {
+          showNoticeModal('No Flows to Duplicate', 'Create a Flow first before duplicating.', false);
+          return;
+      }
+      var initSrc = sortedFlows.find(function(f) { return Number(f.id) === Number(preselectedFlowId); }) || sortedFlows[0];
+      var makeCopyName = function(fObj) { return ((fObj && fObj.name) ? fObj.name : 'Flow') + ' (Copy)'; };
+      selEl.innerHTML = sortedFlows.map(function(f) {
+          return '<option value="' + f.id + '"' + (Number(f.id) === Number(initSrc.id) ? ' selected' : '') + '>' + escapeHtml(f.name || ('Flow #' + f.id)) + '</option>';
+      }).join('');
+      if (window.initHubitatPrimeDropdowns) {
+          window.initHubitatPrimeDropdowns(document.getElementById('rcDupModalContent'));
+      }
+      if (selEl._pvSync) selEl._pvSync();
+      var lastAutoName = makeCopyName(initSrc);
+      var manualEdited = false;
+      nameIn.value = lastAutoName;
+      nameIn.classList.add('p-filled');
+      nameIn.oninput = function() {
+          manualEdited = (nameIn.value.trim() !== '' && nameIn.value !== lastAutoName);
+      };
+      selEl.onchange = function() {
+          var chosen = sortedFlows.find(function(f) { return Number(f.id) === Number(selEl.value); });
+          var nextAuto = makeCopyName(chosen);
+          if (!manualEdited || !nameIn.value.trim() || nameIn.value === lastAutoName) {
+              nameIn.value = nextAuto;
+              manualEdited = false;
+          }
+          lastAutoName = nextAuto;
+      };
+      var closeDupModal = function() {
+          if (selEl._pvDropdown && selEl._pvDropdown._pvClose) selEl._pvDropdown._pvClose();
+          modal.classList.remove('rc-modal-open');
+          modal.style.display = 'none';
+          if (modal._rcEsc) {
+              document.removeEventListener('keydown', modal._rcEsc);
+              modal._rcEsc = null;
+          }
+      };
+      var submitDup = function(openAfter, btnTarget) {
+          if (!urls.duplicate) return;
+          var srcId = Number(selEl.value || initSrc.id);
+          var newNm = nameIn.value.trim();
+          var origHtml = btnTarget.innerHTML;
+          dupSaveBtn.disabled = true;
+          dupSaveOpenBtn.disabled = true;
+          btnTarget.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-spinner fa-spin"></span><span class="p-button-label">Duplicating...</span>';
+          postMainApi(urls.duplicate, { sourceFlowId: srcId, name: newNm })
+          .then(function(d) {
+              dupSaveBtn.disabled = false;
+              dupSaveOpenBtn.disabled = false;
+              btnTarget.innerHTML = origHtml;
+              if (d && d.success) {
+                  closeDupModal();
+                  if (d.flowId && window.autoCommitHubitatAppInstall) {
+                      window.autoCommitHubitatAppInstall(d.flowId, false);
+                  }
+                  if (d.summary) applySummaryPayload(d.summary);
+                  else renderFlowsList();
+                  if (openAfter && d.canvasUrl) {
+                      window.open(d.canvasUrl, '_blank');
+                  }
+              } else {
+                  closeDupModal();
+                  showNoticeModal('Could Not Duplicate Flow', escapeHtml((d && (d.validationErrors ? d.validationErrors.join('; ') : d.error)) || 'Duplicate failed.'), true);
+              }
+          })
+          .catch(function(err) {
+              console.warn('[Hub Flow Builder] duplicate flow failed:', err && err.message ? err.message : err);
+              dupSaveBtn.disabled = false;
+              dupSaveOpenBtn.disabled = false;
+              btnTarget.innerHTML = origHtml;
+              closeDupModal();
+              showNoticeModal('Could Not Duplicate Flow', 'Network error while duplicating Flow.', true);
+          });
+      };
+      if (closeBtn) closeBtn.onclick = function(e) { e.preventDefault(); e.stopPropagation(); closeDupModal(); };
+      if (cancelBtn) cancelBtn.onclick = function(e) { e.preventDefault(); e.stopPropagation(); closeDupModal(); };
+      modal.onclick = function(e) { if (e && e.target === modal) closeDupModal(); };
+      if (dupSaveBtn) dupSaveBtn.onclick = function(e) { e.preventDefault(); e.stopPropagation(); submitDup(false, dupSaveBtn); };
+      if (dupSaveOpenBtn) dupSaveOpenBtn.onclick = function(e) { e.preventDefault(); e.stopPropagation(); submitDup(true, dupSaveOpenBtn); };
+      nameIn.onkeydown = function(ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); submitDup(false, dupSaveBtn); }
+          else if (ev.key === 'Escape') { ev.preventDefault(); closeDupModal(); }
+      };
+      if (modal._rcEsc) document.removeEventListener('keydown', modal._rcEsc);
+      modal._rcEsc = function(ev) { if (ev.key === 'Escape') closeDupModal(); };
+      document.addEventListener('keydown', modal._rcEsc);
+      modal.style.display = '';
+      modal.classList.add('rc-modal-open');
+      setTimeout(function() { try { nameIn.focus(); nameIn.select(); } catch (eF) {} }, 25);
+  }
+  var openDupModalTopBtn = document.getElementById('openDuplicateFlowModalBtn');
+  if (openDupModalTopBtn) {
+      openDupModalTopBtn.onclick = function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          openMainDuplicateFlowModal(null);
+      };
+  }
 
   var impBtn = document.getElementById('importJsonBtn');
   var impInput = document.getElementById('importJsonFileInput');
@@ -2076,24 +2639,30 @@ String getMainPageCoreJs() {
           var reader = new FileReader();
           reader.onload = function() {
               try {
-                  var bundle = JSON.parse(String(reader.result));
-                  fetch(urls.imp, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bundle) })
-                      .then(function(r) { return r.json(); })
+                  var rawTxt = String(reader.result || '');
+                  if (rawTxt.charCodeAt(0) === 0xFEFF) rawTxt = rawTxt.slice(1);
+                  var bundle = JSON.parse(rawTxt);
+                  postMainApi(urls.imp, bundle)
                       .then(function(d) {
                           if (d && !d.success && d.error && !d.importedCnt) {
                               showNoticeModal('Import Failed', escapeHtml(d.error), true);
                               return;
                           }
-                          if (d && d.summary && d.summary.flows) flowsData = d.summary.flows;
-                          renderFlowsList();
+                          if (d && d.summary && d.summary.flows) applySummaryPayload(d.summary);
+                          else renderFlowsList();
                           if (typeof window.invalidateImportAnalysisCache === 'function') window.invalidateImportAnalysisCache();
-                          showNoticeModal('Import Complete', 'Imported <strong>' + (d.importedCnt || 0) + '</strong> Flow(s).', false);
+                          var skipNote = (d && d.skippedCnt > 0) ? (' (' + d.skippedCnt + ' already imported skipped)') : '';
+                          showNoticeModal('Import Complete', 'Imported <strong>' + (d.importedCnt || 0) + '</strong> Flow(s)' + skipNote + '.', false);
+                      })
+                      .catch(function(err) {
+                          console.warn('[Hub Flow Builder] import bundle failed:', err && err.message ? err.message : err);
+                          showNoticeModal('Import Failed', escapeHtml((err && err.message) || 'Network error while importing JSON.'), true);
                       });
               } catch (err) {
                   showNoticeModal('Import Failed', 'Invalid JSON file: ' + escapeHtml(err.message), true);
               }
           };
-          reader.readAsText(f);
+          reader.readAsText(f, 'UTF-8');
       };
   }
 
@@ -2103,10 +2672,14 @@ String getMainPageCoreJs() {
           e.preventDefault();
           var orig = bkNowBtn.innerHTML;
           bkNowBtn.disabled = true;
-          bkNowBtn.innerHTML = '<span class="p-button-label">Saving...</span>';
-          fetch(urls.backupNow, { method: 'POST' }).then(function() {
+          bkNowBtn.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-spinner fa-spin"></span><span class="p-button-label">Saving...</span>';
+          postMainApi(urls.backupNow, {}).then(function() {
               bkNowBtn.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-check"></span><span class="p-button-label">Saved!</span>';
               setTimeout(function() { bkNowBtn.innerHTML = orig; bkNowBtn.disabled = false; }, 1400);
+          }).catch(function(err) {
+              console.warn('[Hub Flow Builder] backupNow failed:', err && err.message ? err.message : err);
+              bkNowBtn.innerHTML = orig;
+              bkNowBtn.disabled = false;
           });
       };
   }
@@ -2116,7 +2689,9 @@ String getMainPageCoreJs() {
       clrBkBtn.onclick = function(e) {
           e.preventDefault();
           showConfirm('Clear Backup Files', 'Permanently delete stored backup files from Hubitat File Manager? Installed flows will NOT be deleted.', function() {
-              fetch(urls.clearBk, { method: 'POST' }).then(function() { window.location.reload(); });
+              postMainApi(urls.clearBk, {}).then(function() { window.location.reload(); }).catch(function(err) {
+                  console.warn('[Hub Flow Builder] clearBackups failed:', err && err.message ? err.message : err);
+              });
           });
       };
   }
@@ -2125,6 +2700,8 @@ String getMainPageCoreJs() {
 
 
 Map configPage(Map params = null) {
+    ensureInitialInstallDefaults()
+    String curRebootPol = getGlobalRebootStatePolicy()
     Boolean oauthReady = ensureAccessToken()
     Boolean mcpCurrentlyOn = isMcpServerEnabled()
     Boolean mcpWriteCurrentlyOn = isMcpWriteEnabled()
@@ -2163,6 +2740,7 @@ Map configPage(Map params = null) {
         section {
             paragraph """<div class="rc-header-card native-config-hidden" style="display:none!important;">${renderConfigPageBootstrapStyles()}</div>"""
             input "devicePoolConfiguredFlag", "bool", title: "", defaultValue: true, width: 12
+            input "rebootStatePolicy", "text", title: "", defaultValue: "resume", required: false, width: 12
             DEVICE_POOL_CATALOG.each { Map cat ->
                 input(
                     name: cat.input as String,
@@ -2182,18 +2760,53 @@ Map configPage(Map params = null) {
                 defaultValue: true,
                 width: 12
 
+            String rebootHelpHtml = """<span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Controls what happens to in-flight <strong>Delays/Waits</strong>, <strong>Active Repeats</strong>, <strong>Trigger Stays Timers</strong>, and <strong>Local Variables</strong> when the Hubitat hub reboots (<code>systemStart</code>). Individual Flows can also override this default inside <em>Gate &amp; Flow Settings</em> on the Visual Flow Canvas.</span></span>"""
+            paragraph stripLibraryMarkers("""
+                <div id="rcRebootPolicyBlock" class="w-full">
+                    <label for="rcRebootPolicySelect" class="font-bold flex align-items-center">
+                        <span>On Hub Restart / Reboot</span>
+                        ${rebootHelpHtml}
+                    </label>
+                    <select id="rcRebootPolicySelect" aria-label="On Hub Restart / Reboot">
+                        <option value="resetWaits"${curRebootPol == 'resetWaits' ? ' selected' : ''}>Clear in-flight waits &amp; repeats on hub restart</option>
+                        <option value="resetAll"${curRebootPol == 'resetAll' ? ' selected' : ''}>Clear waits, repeats &amp; reset local variables on hub restart</option>
+                        <option value="resume"${curRebootPol == 'resume' ? ' selected' : ''}>Resume saved waits, repeats &amp; variables on hub restart</option>
+                    </select>
+                </div>
+            """)
+
             input "backupRetentionDays", "number",
                 title: "Backup Retention (Days: 1 to 3650)" + renderInlineRetentionValidation(),
                 range: "1..3650",
                 defaultValue: 90,
                 required: false,
                 width: 12
+
+            input "enableFlowHistory", "bool",
+                title: 'Enable Flow Version History <span class="text-sm text-600 font-normal ml-2">(Saves previous versions when a Flow is updated so you can compare changes or restore an earlier version)</span>',
+                defaultValue: true,
+                width: 12
         }
 
         section("Visual Flow Canvas") {
+            input "importMultiActionCards", "bool",
+                title: 'Consolidate Imported Actions into Multi-Action Cards <span class="text-sm text-600 font-normal ml-2">(On = Combines back-to-back imported actions into one multi-step THEN Action card when possible &middot; Off = Imports each action as its own separate Action card)</span>',
+                defaultValue: true,
+                width: 12
+
             input "showCanvasLiveValues", "bool",
                 title: 'Show Device / Attribute Current Values in Canvas Boxes <span class="text-sm text-600 font-normal ml-2">(Displays live value in parentheses, e.g. Inactive, Off, 45 lx)</span>',
                 defaultValue: true,
+                width: 12
+
+            input "singleLaneCanvasMode", "bool",
+                title: 'Single-Lane Canvas Mode <span class="text-sm text-600 font-normal ml-2">(Off = Shows + Add Parallel Lane on the Canvas for multi-lane Flows &middot; On = Hides parallel-lane creation once a Trigger card exists so Flows stay single-lane with OR events inside one Trigger card)</span>',
+                defaultValue: false,
+                width: 12
+
+            input "verboseStatusLabels", "bool",
+                title: 'Verbose Flow Status Pills (Show Full Active Step Title) <span class="text-sm text-600 font-normal ml-2">(Off = Compact status pills like Ready, Waiting, Repeating, Gated &middot; On = Full-width status pills showing the active step title or Required Expression False)</span>',
+                defaultValue: false,
                 width: 12
         }
 
@@ -2219,9 +2832,9 @@ Map configPage(Map params = null) {
                         <div>
                             <div class="flex align-items-center gap-2 flex-wrap">
                                 <span class="font-semibold text-900 text-sm">MCP Client Configuration (<code>mcp_config.json</code>)</span>
-                                <span id="rcMcpAccessBadge" class="p-tag ${mcpWriteCurrentlyOn ? 'p-tag-warning' : 'p-tag-info'} text-xs">${mcpWriteCurrentlyOn ? 'Read &amp; Write Enabled' : 'Read-Only Mode'}</span>
+                                <span id="rcMcpAccessBadge" class="p-tag ${mcpWriteCurrentlyOn ? 'p-tag-warning' : 'p-tag-info'} rc-meta-pill">${mcpWriteCurrentlyOn ? 'Read &amp; Write Enabled' : 'Read-Only Mode'}</span>
                             </div>
-                            <div class="text-xs text-600 mt-1">${escapeHtml(mcpServerNote)}</div>
+                            <div id="rcMcpServerNote" class="text-xs text-600 mt-1">${escapeHtml(mcpServerNote)}</div>
                         </div>
                         <div class="flex align-items-center gap-2 flex-shrink-0">
                             <button type="button" id="toggleMcpTokenBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap"><span id="toggleMcpTokenBtnIcon" class="p-button-icon p-button-icon-left fa-regular fa-eye"></span><span id="toggleMcpTokenBtnLabel" class="p-button-label">Show Token</span></button>
@@ -2263,21 +2876,23 @@ String getConfigPageCssBlock() {
             .rc-header-section-wrapper, .mdl-card:has(.rc-config-section-card), .mdl-card:has(.rc-header-card), .form-horizontal {
                 background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; min-height: unset !important; height: auto !important; width: 100% !important; max-width: 100% !important; display: block !important; box-sizing: border-box !important; overflow: visible !important;
             }
-            .rc-config-section-card { padding: 1.25rem !important; margin: 0 0 1rem 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; display: block !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; color: var(--text-color, var(--text-primary)) !important; }
+            .rc-config-section-card { padding: 1.25rem !important; margin: 0 0 1rem 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; display: flex !important; flex-direction: column !important; gap: 1.25rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; color: var(--text-color, var(--text-primary)) !important; background: var(--bg-primary) !important; }
+            .rc-config-section-card .mdl-grid { display: flex !important; flex-direction: column !important; gap: 1.25rem !important; position: relative !important; margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
+            .rc-config-section-card .mdl-grid > .form-group:not(:has(.mdl-cell)):not(:has(input:not([type="hidden"]))) { position: absolute !important; width: 0 !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; pointer-events: none !important; }
             .rc-config-section-card h3, .rc-config-section-card h4, .rc-config-section-card legend, .rc-config-section-card .section-title, .rc-config-section-card .mdl-card__title-text, .rc-config-section-card .collapse-title {
-                display: flex !important; align-items: center !important; gap: 0.5rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 0 1rem 0 !important; padding: 0 !important; border-bottom: none !important; text-transform: none !important; letter-spacing: normal !important; width: 100% !important; line-height: 1.4 !important;
+                display: flex !important; align-items: center !important; gap: 0.5rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 !important; padding: 0 !important; border-bottom: none !important; text-transform: none !important; letter-spacing: normal !important; width: 100% !important; line-height: 1.4 !important;
             }
-            .rc-config-section-card .mdl-cell, .rc-config-section-card [class*="mdl-cell--"], .rc-config-section-card .col-xs-12, .rc-config-section-card .col-sm-12, .rc-config-section-card .col-md-12, .rc-config-section-card .col-lg-12, .rc-config-section-card .col-xs-6, .rc-config-section-card .col-sm-6, .rc-config-section-card .col-md-6, .rc-config-section-card .col-md-4, .rc-config-section-card .col-md-8 { margin: 0 0 0.85rem 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; flex: 0 0 100% !important; min-height: unset !important; display: block !important; box-sizing: border-box !important; overflow: visible !important; }
-            .rc-config-section-card .mdl-cell:has(> h3), .rc-config-section-card .mdl-cell:has(> h4), .rc-config-section-card .mdl-cell:has(> legend), .rc-config-section-card .mdl-cell:has(> .section-title), .rc-config-section-card .mdl-cell:has(> .mdl-card__title-text), .rc-config-section-card .mdl-cell:has(> .collapse-title), .mdl-cell:has(> .rc-header-card) { margin: 0 !important; }
-            .rc-config-section-card .mdl-cell:has(.p-inputswitch) { margin: 0 0 0.5rem 0 !important; }
-            .rc-config-section-card .mdl-cell:last-child { margin-bottom: 0 !important; }
+            .rc-config-section-card .mdl-cell, .rc-config-section-card [class*="mdl-cell--"], .rc-config-section-card .col-xs-12, .rc-config-section-card .col-sm-12, .rc-config-section-card .col-md-12, .rc-config-section-card .col-lg-12, .rc-config-section-card .col-xs-6, .rc-config-section-card .col-sm-6, .rc-config-section-card .col-md-6, .rc-config-section-card .col-md-4, .rc-config-section-card .col-md-8 { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; flex: 0 0 auto !important; min-height: unset !important; display: block !important; box-sizing: border-box !important; overflow: visible !important; }
+            .rc-config-section-card div.flex.align-items-center.py-1 { padding: 0 !important; }
             div.capability, .rc-config-section-card div.capability, .rc-config-section-card .mdl-cell.capability {
                 position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important;
             }
             .rc-config-section-card .form-group, .rc-config-section-card .mdl-textfield, .rc-config-section-card .mdl-selectfield, .rc-config-section-card .input-field, .rc-config-section-card .he-input-wrapper { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; display: block !important; position: relative !important; box-sizing: border-box !important; }
             .rc-config-section-card .mdl-textfield:after, .rc-config-section-card .mdl-textfield:before, .rc-config-section-card .mdl-textfield__label:after, .rc-config-section-card .mdl-textfield i.mdl-icon-toggle__label { display: none !important; content: none !important; }
-            .rc-config-section-card .control-label, .rc-config-section-card label.mdl-textfield__label, .rc-config-section-card label.mdl-selectfield__label, .rc-config-section-card .mdl-cell label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .form-group > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .mdl-textfield > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label) { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 0 0.35rem 0 !important; padding: 0 0 0 0.5rem !important; display: flex !important; align-items: center !important; position: static !important; top: auto !important; left: auto !important; transform: none !important; pointer-events: auto !important; width: 100% !important; line-height: 1.4 !important; }
-            .rc-config-section-card input.p-inputtext.border-round-3xl { border-radius: 1.5rem !important; }
+            .rc-config-section-card .control-label, .rc-config-section-card label.mdl-textfield__label, .rc-config-section-card label.mdl-selectfield__label, .rc-config-section-card .mdl-cell label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .form-group > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .mdl-textfield > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label) { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; font-weight: 600 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 0 0.375rem 0 !important; padding: 0 0 0 0.25rem !important; display: flex !important; align-items: center !important; position: static !important; top: auto !important; left: auto !important; transform: none !important; pointer-events: auto !important; width: 100% !important; line-height: 1.4 !important; }
+            .rc-config-section-card .p-dropdown.w-full { max-width: 440px !important; height: 2.75rem !important; min-height: 2.75rem !important; align-items: center !important; }
+            .rc-config-section-card .p-dropdown.w-full .p-dropdown-label { padding: 0 0.25rem 0 1rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; line-height: 1.25 !important; }
+            .rc-config-section-card input[type="number"], .rc-config-section-card input[type="text"], .rc-config-section-card input[type="password"] { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; height: 2.75rem !important; min-height: 2.75rem !important; padding: 0.5rem 1rem !important; border-radius: 1.5rem !important; border: 1px solid var(--surface-border, var(--border-color)) !important; background: var(--bg-primary) !important; color: var(--text-primary) !important; width: 100% !important; max-width: 440px !important; box-sizing: border-box !important; }
             .rc-config-section-card .req-ind, .rc-config-section-card .required-indicator, .rc-config-section-card span.required-indicator, .rc-config-section-card .form-group .required-indicator { display: none !important; }
             .rc-config-section-card input[type="number"]::-webkit-outer-spin-button, .rc-config-section-card input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none !important; margin: 0 !important; display: none !important; }
             .rc-config-section-card input[type="number"] { -moz-appearance: textfield !important; appearance: textfield !important; }
@@ -2292,6 +2907,7 @@ String getConfigPageBundleJs() {
         b.append(getSharedJsPrelude())
         b.append("\nwindow._rcMountFlowConfig_${HFB_STATIC_VERSION}=function(boot){\n")
         b.append("var poolCatalog=(boot&&Array.isArray(boot.poolCatalog))?boot.poolCatalog:[];\n")
+        b.append("var editorKey=String((boot&&boot.editorKey)||'');\n")
         b.append(getConfigPageJs())
         b.append("\n};\n})();")
         b.toString()
@@ -2302,7 +2918,7 @@ String renderConfigPageBootstrapStyles() {
     List<Map> catalogMeta = DEVICE_POOL_CATALOG.collect { Map cat ->
         [input: (cat.input as String), cap: (cat.cap as String)]
     }
-    String bootJson = safeInlineJson([poolCatalog: catalogMeta])
+    String bootJson = safeInlineJson([poolCatalog: catalogMeta, editorKey: ensureEditorKey()])
     String mountFn = "_rcMountFlowConfig_${HFB_STATIC_VERSION}"
     String cssUrl = getStaticAssetApiUrl("config_css")
     String jsUrl = getStaticAssetApiUrl("config_js")
@@ -2314,7 +2930,7 @@ String renderConfigPageBootstrapStyles() {
 
 String renderInlineRetentionValidation() {
     return getCachedStaticString("inlineRetentionValidation") {
-        '''<script>(function(){function setupValidation(){var input=document.querySelector('input[name="settings[backupRetentionDays]"]')||document.querySelector('input[name="backupRetentionDays"]');var form=input?input.closest('form'):document.querySelector('form');if(!input)return;if(form)form.setAttribute('novalidate','true');input.addEventListener('invalid',function(e){e.preventDefault();});function getActionButtons(){return document.querySelectorAll('input[name*="action"], button[name*="action"], input[type="submit"], button[type="submit"], .mdl-button--primary, #Done');}function validate(){var raw=input.value.trim();var val=Number(raw);var isInvalid=raw===''||isNaN(val)||!Number.isInteger(val)||val<1||val>3650;var buttons=getActionButtons();if(isInvalid){input.classList.add('p-invalid');buttons.forEach(function(btn){btn.disabled=true;btn.setAttribute('disabled','disabled');btn.classList.add('p-disabled');});}else{input.classList.remove('p-invalid');buttons.forEach(function(btn){btn.disabled=false;btn.removeAttribute('disabled');btn.classList.remove('p-disabled');});}}['input','keyup','change','paste','blur'].forEach(function(evt){input.addEventListener(evt,validate);});validate();}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',setupValidation);}else{setupValidation();}})();</script>'''
+        '''<script>(function(){function setupValidation(){var input=document.querySelector('input[name="settings[backupRetentionDays]"]')||document.querySelector('input[name="backupRetentionDays"]');var form=input?input.closest('form'):document.querySelector('form');if(!input)return;if(form)form.setAttribute('novalidate','true');input.addEventListener('invalid',function(e){e.preventDefault();});function getActionButtons(){return document.querySelectorAll('input[name*="action"], button[name*="action"], input[type="submit"], button[type="submit"], .mdl-button--primary, #Done, #btnNext');}function validate(){var raw=input.value.trim();var val=Number(raw);var isInvalid=raw===''||isNaN(val)||!Number.isInteger(val)||val<1||val>3650;var buttons=getActionButtons();if(isInvalid){input.classList.add('p-invalid');buttons.forEach(function(btn){btn.disabled=true;btn.setAttribute('disabled','disabled');btn.classList.add('p-disabled');});}else{input.classList.remove('p-invalid');buttons.forEach(function(btn){btn.disabled=false;btn.removeAttribute('disabled');btn.classList.remove('p-disabled');});}}['input','keyup','change','paste','blur'].forEach(function(evt){input.addEventListener(evt,validate);});validate();}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',setupValidation);}else{setupValidation();}})();</script>'''
     }
 }
 
@@ -2325,14 +2941,32 @@ String getConfigPageJs() {
   var syncedIdsByInput = {};
   var preloadDone = false;
   var preloadRunning = false;
+  if (window._rcMainPageSpaCleanup) window._rcMainPageSpaCleanup();
+  if (window._rcChildFlowSpaCleanup) window._rcChildFlowSpaCleanup();
+  if (window._rcConfigPageSpaCleanup) window._rcConfigPageSpaCleanup();
+  if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
+  window._rcConfigPageSpaCleanup = function() {
+      var regenMod = document.getElementById('rcCfgRegenModal');
+      if (regenMod) {
+          if (regenMod._cls) regenMod._cls();
+          if (regenMod._rcEsc) { document.removeEventListener('keydown', regenMod._rcEsc); regenMod._rcEsc = null; }
+          if (regenMod.parentNode) regenMod.parentNode.removeChild(regenMod);
+      }
+      window._rcCfgNativeRegenBtn = null;
+      if (window.hideRcHelpPortal) window.hideRcHelpPortal();
+      if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
+  };
 
   function syncInputToHubitat(inputName) {
       var ids = syncedIdsByInput[inputName];
       if (!Array.isArray(ids)) return;
       var csv = ids.join(',');
       document.querySelectorAll('input[name="settings[' + inputName + ']"]').forEach(function(h) {
+          h.disabled = false;
+          h.removeAttribute('disabled');
           h.value = csv;
           h.setAttribute('value', csv);
+          try { h.dispatchEvent(new Event('input', { bubbles: true })); } catch (e0) {}
           try { h.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
       });
       var sel = document.querySelector('select[name="settings[' + inputName + ']"], select[name="' + inputName + '"]');
@@ -2346,7 +2980,23 @@ String getConfigPageJs() {
       }
   }
 
+  function syncRebootPolicyToHubitat() {
+      var proxySel = document.getElementById('rcRebootPolicySelect');
+      if (!proxySel) return;
+      var val = String(proxySel.value || 'resume');
+      document.querySelectorAll('input[name="settings[rebootStatePolicy]"], input[name="rebootStatePolicy"], input[id*="rebootStatePolicy"]').forEach(function(inp) {
+          inp.value = val;
+          inp.setAttribute('value', val);
+          try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e0) {}
+          try { inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (e1) {}
+      });
+  }
+
   function flushAllInputsToHubitat() {
+      syncRebootPolicyToHubitat();
+      document.querySelectorAll('.p-inputswitch').forEach(function(pvSw) {
+          if (pvSw._pvSyncState) pvSw._pvSyncState();
+      });
       ['allowMcpWriteOps', 'logMcpReadOps'].forEach(function(nm) {
           var el = document.querySelector('input[name="settings[' + nm + ']"], input[id*="' + nm + '"]');
           if (el && el.disabled) el.disabled = false;
@@ -2362,7 +3012,7 @@ String getConfigPageJs() {
           formEl._rcFlushBound = true;
           formEl.addEventListener('submit', flushAllInputsToHubitat, true);
       }
-      document.querySelectorAll('#Done, button[name*="_action"], input[name*="_action"], button[type="submit"], input[type="submit"]').forEach(function(btn) {
+      document.querySelectorAll('#Done, #btnNext, button[name*="_action"], input[name*="_action"], button[type="submit"], input[type="submit"]').forEach(function(btn) {
           if (btn._rcFlushBound || (btn.closest && btn.closest('.capability, .rc-config-section-card'))) return;
           btn._rcFlushBound = true;
           btn.addEventListener('click', flushAllInputsToHubitat, true);
@@ -2370,7 +3020,7 @@ String getConfigPageJs() {
   }
 
   function autoSyncAllHubDevices() {
-      if (preloadRunning || preloadDone || !window.jQuery || !window.jQuery.getJSON) return;
+      if (preloadRunning || preloadDone || !window.hubitatFetchDeviceList) return;
       preloadRunning = true;
       var idx = 0;
       function nextCat() {
@@ -2380,25 +3030,21 @@ String getConfigPageJs() {
               return;
           }
           var cat = poolCatalog[idx++];
-          window.jQuery.getJSON('/device/listJson?capability=' + encodeURIComponent(cat.cap))
-              .done(function(rows) {
-                  var ids = [];
-                  if (Array.isArray(rows)) {
-                      rows.forEach(function(r) {
-                          var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
-                          if (!id) return;
-                          ids.push(id);
-                      });
-                  }
-                  ids.sort();
-                  syncedIdsByInput[cat.input] = ids;
-                  syncInputToHubitat(cat.input);
-                  nextCat();
-              })
-              .fail(function() { nextCat(); });
+          window.hubitatFetchDeviceList(cat.cap).then(function(rows) {
+              var ids = [];
+              rows.forEach(function(r) {
+                  var id = Array.isArray(r) ? String(r[0] || '').trim() : String((r && r.id) || '').trim();
+                  if (!id) return;
+                  ids.push(id);
+              });
+              ids.sort();
+              syncedIdsByInput[cat.input] = ids;
+              syncInputToHubitat(cat.input);
+              nextCat();
+          });
       }
       nextCat();
-  }
+  }''' + "\n" + '''
 
   function applyBootstrapStyling() {
       if (isMutating) return;
@@ -2421,6 +3067,23 @@ String getConfigPageJs() {
                   flagCell.style.setProperty('display', 'none', 'important');
               }
           }
+          var rbHiddenIn = document.querySelector('input[name="settings[rebootStatePolicy]"], input[name="rebootStatePolicy"], input[id*="rebootStatePolicy"]');
+          if (rbHiddenIn) {
+              var rbCell = rbHiddenIn.closest('.mdl-cell') || rbHiddenIn.parentElement;
+              if (rbCell && !rbCell.classList.contains('rc-config-section-card') && !rbCell.querySelector('#rcRebootPolicyBlock')) {
+                  rbCell.classList.add('native-config-hidden');
+                  rbCell.style.setProperty('display', 'none', 'important');
+              }
+          }
+          var rbProxySel = document.getElementById('rcRebootPolicySelect');
+          if (rbProxySel && !rbProxySel._rcSyncBound) {
+              rbProxySel._rcSyncBound = true;
+              if (rbHiddenIn && rbHiddenIn.value && ['resetWaits', 'resetAll', 'resume'].indexOf(rbHiddenIn.value.trim()) !== -1) {
+                  rbProxySel.value = rbHiddenIn.value.trim();
+              }
+              rbProxySel.addEventListener('change', syncRebootPolicyToHubitat);
+              syncRebootPolicyToHubitat();
+          }
 
           var SECTION_TITLES = {
               'engine and retention': true,
@@ -2431,7 +3094,7 @@ String getConfigPageJs() {
           };
           var isFooter = function(node) {
               if (!node) return false;
-              return node.id === 'Done' || node.id === 'removeApp' || Boolean(node.querySelector && node.querySelector('#Done, #removeApp, button[name*="_action"], input[name*="_action"]'));
+              return node.id === 'Done' || node.id === 'btnNext' || node.id === 'removeApp' || Boolean(node.querySelector && node.querySelector('#Done, #btnNext, #removeApp, button[name*="_action"], input[name*="_action"]'));
           };
 
           var headings = [];
@@ -2490,6 +3153,11 @@ String getConfigPageJs() {
 
           if (window.initHubitatPrimeSwitches) window.initHubitatPrimeSwitches(document);
           if (window.initHubitatPrimeDropdowns) window.initHubitatPrimeDropdowns(document);
+          document.querySelectorAll('#btnNext, button[name="_action_next"]').forEach(function(nb) {
+              var lblSpan = nb.querySelector ? nb.querySelector('.p-button-label') : null;
+              if (lblSpan) { if (lblSpan.textContent.trim() === 'Next') lblSpan.textContent = 'Done'; }
+              else if (nb.tagName === 'BUTTON' && nb.textContent.trim() === 'Next') nb.textContent = 'Done';
+          });
 
           // Disable secondary MCP switches when Enable MCP Server is off & update access badge live
           var mcpCb = document.querySelector('input[name="settings[enableMcpServer]"], input[id*="enableMcpServer"]');
@@ -2517,7 +3185,7 @@ String getConfigPageJs() {
               });
               if (mcpAccessBadge && mcpWriteCb) {
                   var writeOn = Boolean(mcpWriteCb.checked);
-                  mcpAccessBadge.className = 'p-tag ' + (writeOn ? 'p-tag-warning' : 'p-tag-info') + ' text-xs';
+                  mcpAccessBadge.className = 'p-tag ' + (writeOn ? 'p-tag-warning' : 'p-tag-info') + ' rc-meta-pill';
                   mcpAccessBadge.textContent = writeOn ? 'Read & Write Enabled' : 'Read-Only Mode';
               }
           };
@@ -2538,6 +3206,21 @@ String getConfigPageJs() {
           var copyBtn = document.getElementById('copyMcpConfigBtn');
           var copyLbl = document.getElementById('copyMcpConfigBtnLabel');
           var codePre = document.getElementById('mcpConfigCodeBlock');
+          if (codePre && !codePre._originRewritten && window.location && window.location.origin) {
+              codePre._originRewritten = true;
+              var rewriteMcpOrigin = function(str) {
+                  return String(str || '').replace(/https?:[/][/][^"' \\t\\r\\n/]+([/]apps[/]api[/][0-9]+[/]mcp)/g, window.location.origin + '$1');
+              };
+              var realCfg = rewriteMcpOrigin(codePre.getAttribute('data-real-config') || '');
+              var maskCfg = rewriteMcpOrigin(codePre.getAttribute('data-masked-config') || '');
+              codePre.setAttribute('data-real-config', realCfg);
+              codePre.setAttribute('data-masked-config', maskCfg);
+              codePre.textContent = (codePre.getAttribute('data-showing-real') === '1') ? realCfg : maskCfg;
+              var noteEl = document.getElementById('rcMcpServerNote');
+              if (noteEl && noteEl.textContent) {
+                  noteEl.textContent = rewriteMcpOrigin(noteEl.textContent);
+              }
+          }
           if (toggleTokBtn && codePre && !toggleTokBtn._tokBound) {
               toggleTokBtn._tokBound = true;
               toggleTokBtn.addEventListener('click', function(e) {
@@ -2603,7 +3286,7 @@ String getConfigPageJs() {
                       m.id = 'rcCfgRegenModal';
                       m.className = 'p-dialog-mask p-component-overlay p-component-overlay-enter rc-modal-overlay';
                       m.setAttribute('data-pc-section', 'mask');
-                      m.innerHTML = '<div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="alertdialog" aria-labelledby="rcCfgRegenTitle" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;" data-pd-focustrap="true"><div class="p-dialog-header" data-pc-section="header"><span id="rcCfgRegenTitle" class="p-dialog-title" data-pc-section="title">Regenerate OAuth Token</span><div class="p-dialog-header-icons" data-pc-section="headericons"><button id="rcCfgRegenClose" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" class="p-icon p-dialog-header-close-icon" aria-hidden="true" data-pc-section="closebuttonicon"><path d="M8.01186 7.00933L12.27 2.75116C12.341 2.68501 12.398 2.60524 12.4375 2.51661C12.4769 2.42798 12.4982 2.3323 12.4999 2.23529C12.5016 2.13827 12.4838 2.0419 12.4474 1.95194C12.4111 1.86197 12.357 1.78024 12.2884 1.71163C12.2198 1.64302 12.138 1.58893 12.0481 1.55259C11.9581 1.51625 11.8617 1.4984 11.7647 1.50011C11.6677 1.50182 11.572 1.52306 11.4834 1.56255C11.3948 1.60204 11.315 1.65898 11.2488 1.72997L6.99067 5.98814L2.7325 1.72997C2.59553 1.60234 2.41437 1.53286 2.22718 1.53616C2.03999 1.53946 1.8614 1.61529 1.72901 1.74767C1.59663 1.88006 1.5208 2.05865 1.5175 2.24584C1.5142 2.43303 1.58368 2.61419 1.71131 2.75116L5.96948 7.00933L1.71131 11.2675C1.576 11.403 1.5 11.5866 1.5 11.7781C1.5 11.9696 1.576 12.1532 1.71131 12.2887C1.84679 12.424 2.03043 12.5 2.2219 12.5C2.41338 12.5 2.59702 12.424 2.7325 12.2887L6.99067 8.03052L11.2488 12.2887C11.3843 12.424 11.568 12.5 11.7594 12.5C11.9509 12.5 12.1346 12.424 12.27 12.2887C12.4053 12.1532 12.4813 11.9696 12.4813 11.7781C12.4813 11.5866 12.4053 11.403 12.27 11.2675L8.01186 7.00933Z" fill="currentColor"></path></svg></button></div></div><div class="p-dialog-content" data-pc-section="content"><span class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span class="p-confirm-dialog-message">This will immediately revoke active OAuth tokens across Hub Flow Builder (Visual Flow Canvas and MCP Server). Active Canvas tabs refresh automatically when reopened from Hubitat; if MCP Server is enabled, re-copy mcp_config.json after regenerating. Continue?</span></div><div class="p-dialog-footer" data-pc-section="footer"><button id="rcCfgRegenNo" class="p-button p-component p-confirm-dialog-reject p-button-primary" type="button" aria-label="Cancel" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Cancel</span></button><button id="rcCfgRegenYes" class="p-button p-component p-confirm-dialog-accept p-button-text" type="button" aria-label="Regenerate" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Regenerate</span></button></div></div>';
+                      m.innerHTML = '<div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="alertdialog" aria-labelledby="rcCfgRegenTitle" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;" data-pd-focustrap="true"><div class="p-dialog-header" data-pc-section="header"><span id="rcCfgRegenTitle" class="p-dialog-title" data-pc-section="title">Regenerate OAuth Token</span><div class="p-dialog-header-icons" data-pc-section="headericons"><button id="rcCfgRegenClose" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button></div></div><div class="p-dialog-content" data-pc-section="content"><span class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span class="p-confirm-dialog-message">This will immediately revoke active OAuth tokens across Hub Flow Builder (Visual Flow Canvas and MCP Server). Active Canvas tabs refresh automatically when reopened from Hubitat; if MCP Server is enabled, re-copy mcp_config.json after regenerating. Continue?</span></div><div class="p-dialog-footer" data-pc-section="footer"><button id="rcCfgRegenNo" class="p-button p-component p-confirm-dialog-reject p-button-primary" type="button" aria-label="Cancel" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Cancel</span></button><button id="rcCfgRegenYes" class="p-button p-component p-confirm-dialog-accept p-button-text" type="button" aria-label="Regenerate" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Regenerate</span></button></div></div>';
                       document.body.appendChild(m);
                       var cls = function() {
                           m.classList.remove('rc-modal-open');
@@ -2665,7 +3348,7 @@ String getChildFlowCssBlock() {
 
 String getChildFlowExtraCss() {
     return '''
-        .rc-flow-status-circle { width: 3rem; min-width: 3rem; max-width: 3rem; height: 3rem; padding: 0; margin: 0; border: 1.5px solid transparent; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; outline: none; font-size: 1.15rem; line-height: 1; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
+        .rc-flow-status-circle { width: 3rem; min-width: 3rem; max-width: 3rem; height: 3rem; padding: 0; margin: 0; border: 1.5px solid transparent; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; outline: none; font-size: 1.25rem; line-height: 1; transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.12s ease; }
         .rc-flow-status-circle.is-active { background-color: color-mix(in srgb, var(--green-500, #22c55e) 15%, transparent); color: var(--green-700, #15803d) !important; border-color: color-mix(in srgb, var(--green-600, #16a34a) 32%, transparent); }
         .rc-flow-status-circle.is-active:hover:not(:disabled) { background-color: color-mix(in srgb, var(--green-500, #22c55e) 25%, transparent); border-color: color-mix(in srgb, var(--green-600, #16a34a) 58%, transparent); transform: scale(1.04); }
         [data-theme="dark"] .rc-flow-status-circle.is-active, [data-hubitat-theme="dark"] .rc-flow-status-circle.is-active { background-color: color-mix(in srgb, var(--green-400, #4ade80) 20%, transparent); color: var(--green-400, #4ade80) !important; border-color: color-mix(in srgb, var(--green-400, #4ade80) 36%, transparent); }
@@ -2677,6 +3360,7 @@ String getChildFlowExtraCss() {
         [data-theme="dark"] .rc-flow-status-circle.is-paused:hover:not(:disabled), [data-hubitat-theme="dark"] .rc-flow-status-circle.is-paused:hover:not(:disabled) { background-color: color-mix(in srgb, var(--red-400, #f87171) 30%, transparent); border-color: color-mix(in srgb, var(--red-400, #f87171) 65%, transparent); transform: scale(1.04); }
         .rc-flow-status-circle:disabled { opacity: 0.6; cursor: wait; }
         #childFlowDiagramCard > .p-card-body, #childFlowAttributesCard > .p-card-body { padding: 1.25rem !important; }
+        #childFlowDiagramCard .p-card-title, #childFlowAttributesCard .p-card-title { font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; line-height: 1.35; }
         .rc-child-flow-frame-wrap { position: relative; width: 100%; border-radius: var(--border-radius, 0.5rem); overflow: hidden; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, #f8f9fa); }
         .rc-child-flow-iframe { display: block; width: 100%; height: 460px; border: 0; background: transparent; }
         .rc-diagram-edit-btn { position: absolute !important; right: 12px; bottom: 12px; z-index: 8; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14); }
@@ -2691,19 +3375,19 @@ String getChildFlowExtraCss() {
             .rc-child-attr-grid { grid-template-columns: 1fr; }
             .rc-child-attr-col + .rc-child-attr-col { padding-left: 0; border-left: 0; padding-top: 0.8rem; border-top: 1px dashed var(--surface-border, var(--border-color, #dee2e6)); }
         }
-        .rc-attr-row { display: flex; flex-direction: column; gap: 0.22rem; min-width: 0; }
-        .rc-attr-lbl { font-size: 0.68rem; font-weight: 700; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 0.45rem; }
-        .rc-attr-cnt { font-size: 0.65rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color-secondary, var(--text-secondary, #6c757d)); }
-        .rc-attr-val { font-size: 0.84rem; font-weight: 500; color: var(--text-color, var(--text-primary, #212529)); word-break: break-word; }
-        .rc-attr-none { font-size: 0.8rem; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); }
-        .rc-attr-chips { display: flex; flex-wrap: wrap; gap: 0.32rem; margin-top: 0.1rem; }
-        .rc-attr-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.16rem 0.58rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, rgba(128, 128, 128, 0.06)); color: var(--text-color, var(--text-primary, #212529)) !important; font-size: 0.76rem; font-weight: 500; text-decoration: none !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: border-color 0.12s ease, color 0.12s ease; }
+        .rc-attr-row { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+        .rc-attr-lbl { font-size: 0.75rem; font-weight: 700; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 0.45rem; }
+        .rc-attr-cnt { font-size: 0.75rem; font-weight: 700; padding: 0.125rem 0.5rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color-secondary, var(--text-secondary, #6c757d)); line-height: 1.25; }
+        .rc-attr-val { font-size: 0.875rem; font-weight: 500; color: var(--text-color, var(--text-primary, #212529)); word-break: break-word; }
+        .rc-attr-none { font-size: 0.875rem; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); }
+        .rc-attr-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.125rem; }
+        .rc-attr-chip { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.75rem; border-radius: 999px; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); background: var(--surface-ground, rgba(128, 128, 128, 0.06)); color: var(--text-color, var(--text-primary, #212529)) !important; font-size: 0.875rem; font-weight: 500; line-height: 1.25; text-decoration: none !important; max-width: 100%; overflow: visible; text-overflow: clip; white-space: normal; word-break: break-word; transition: border-color 0.12s ease, color 0.12s ease; }
         a.rc-attr-chip:hover { border-color: var(--primary-color, #3f51b5); color: var(--primary-color, #3f51b5) !important; }
         .rc-trace-list { max-height: 360px; overflow-y: auto; border: 1px solid var(--surface-border, var(--border-color, #dee2e6)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.06)); display: flex; flex-direction: column; }
-        .rc-trace-row { display: flex; align-items: baseline; gap: 0.65rem; padding: 0.5rem 0.85rem; font-size: 0.83rem; line-height: 1.4; border-bottom: 1px solid var(--surface-border, var(--border-color, #dee2e6)); flex-wrap: wrap; }
+        .rc-trace-row { display: flex; align-items: baseline; gap: 0.65rem; padding: 0.5rem 0.875rem; font-size: 0.875rem; line-height: 1.4; border-bottom: 1px solid var(--surface-border, var(--border-color, #dee2e6)); flex-wrap: wrap; }
         .rc-trace-row:last-child { border-bottom: none; }
-        .rc-trace-ts { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.78rem; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); white-space: nowrap; flex-shrink: 0; }
-        .rc-trace-cat { font-size: 0.68rem !important; font-weight: 700 !important; padding: 0.12rem 0.48rem !important; border-radius: 999px !important; letter-spacing: 0.04em; flex-shrink: 0; }
+        .rc-trace-ts { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.75rem; color: var(--text-color-secondary, var(--text-secondary, #6c757d)); white-space: nowrap; flex-shrink: 0; }
+        .rc-trace-cat { font-size: 0.75rem !important; font-weight: 700 !important; padding: 0.125rem 0.5rem !important; border-radius: 999px !important; letter-spacing: 0.04em; flex-shrink: 0; }
         .rc-trace-msg { color: var(--text-color, var(--text-primary, #212529)); flex: 1 1 260px; word-break: break-word; }
     '''
 }
@@ -2725,7 +3409,12 @@ String getChildFlowControllerJs() {
         var appIdStr = String((boot && boot.appId) || '');
         var parentAppIdStr = String((boot && boot.parentAppId) || 'default');
         var parentMainUrl = String((boot && boot.parentMainUrl) || '');
+        var editorKey = String((boot && boot.editorKey) || '');
         var selfFlowId = Number((boot && boot.flowId) || appIdStr || 0);
+        if (window._rcMainPageSpaCleanup) window._rcMainPageSpaCleanup();
+        if (window._rcChildFlowSpaCleanup) window._rcChildFlowSpaCleanup();
+        if (window._rcConfigPageSpaCleanup) window._rcConfigPageSpaCleanup();
+        if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
 
         function ensureHostBackButton() {
             try {
@@ -2734,9 +3423,10 @@ String getChildFlowControllerJs() {
                 if (!pUrl || !bar || document.getElementById('rcBackToParentWrap')) return;
                 var w = document.createElement('div');
                 w.id = 'rcBackToParentWrap';
-                w.className = 'p-2';
+                w.className = 'p-1';
                 var a = document.createElement('a');
                 a.id = 'rcBackToParentLink';
+                a.className = 'p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button no-underline';
                 a.href = pUrl;
                 a.title = 'Back to Hub Flow Builder';
                 a.setAttribute('aria-label', 'Back to Hub Flow Builder');
@@ -2746,8 +3436,12 @@ String getChildFlowControllerJs() {
                     window.location.href = pUrl;
                 });
                 var ic = document.createElement('i');
-                ic.className = 'fa-regular fa-arrow-left text-2xl';
+                ic.className = 'p-button-icon fa-regular fa-arrow-left';
                 a.appendChild(ic);
+                var lb = document.createElement('span');
+                lb.className = 'p-button-label';
+                lb.innerHTML = '&nbsp;';
+                a.appendChild(lb);
                 w.appendChild(a);
                 var tEl = document.getElementById('divAppUIAppTitle');
                 if (tEl && tEl.parentElement === bar) {
@@ -2867,6 +3561,7 @@ String getChildFlowControllerJs() {
             }
         }
 
+        var lastChildStatusRev = '';
         function pollChildFlowStatusFromServer() {
             var curBtn = document.getElementById('childFlowStatusToggleBtn');
             if (!curBtn) {
@@ -2877,32 +3572,64 @@ String getChildFlowControllerJs() {
                 return;
             }
             if (!childStatusApiUrl || document.hidden) return;
-            fetch(childStatusApiUrl, { cache: 'no-store' })
-                .then(function(r) { return r.ok ? r.json() : null; })
+            var sep = childStatusApiUrl.indexOf('?') !== -1 ? '&' : '?';
+            var pollUrl = childStatusApiUrl + sep + 'lite=1' + (lastChildStatusRev ? ('&rev=' + encodeURIComponent(lastChildStatusRev)) : '');
+            window.hubitatFetchJson(pollUrl)
                 .then(function(st) {
                     var liveBtn = document.getElementById('childFlowStatusToggleBtn');
                     if (!st || st.success !== true || !liveBtn) return;
+                    if (st.rev) lastChildStatusRev = String(st.rev);
+                    if (st.unchanged === true) return;
                     var curPaused = liveBtn.getAttribute('data-paused') === 'true';
                     var srvPaused = Boolean(st.paused);
                     if (curPaused !== srvPaused) {
                         applyChildFlowPausedUi(srvPaused);
                     }
-                    var verEl = document.getElementById('childFlowAttrVersion');
-                    if (verEl && st.flowVersion != null) {
-                        var prevVer = Number(verEl.getAttribute('data-version') || 1);
-                        var nextVer = Number(st.flowVersion || 1);
-                        if (nextVer >= 1 && nextVer !== prevVer) {
-                            verEl.setAttribute('data-version', String(nextVer));
-                            verEl.textContent = 'v' + nextVer;
-                            var curIf = document.getElementById('rcChildFlowIframe');
-                            if (curIf && curIf.src) {
-                                curIf.src = curIf.src.replace(/([?&]_v=)[0-9]+/, '$1' + nextVer) + (curIf.src.indexOf('_v=') === -1 ? '&_v=' + nextVer : '');
+                    if (st.executionState) {
+                        var stLblNow = st.executionState.label || (srvPaused ? 'Paused' : 'Ready');
+                        var hl2 = document.getElementById('childFlowStatusHeadline');
+                        if (hl2) hl2.textContent = stLblNow;
+                        var detEl = document.getElementById('childFlowExecDetail');
+                        var attrStEl = document.getElementById('childFlowAttrState');
+                        var baseDet = st.executionState.detail || '';
+                        var fullDet = baseDet;
+                        if (st.executionState.nextDueEpoch) {
+                            var rS = Math.max(Math.ceil((Number(st.executionState.nextDueEpoch) - Date.now()) / 1000), 0);
+                            fullDet = (baseDet ? (baseDet + ' · ') : '') + rS + 's left';
+                        }
+                        if (detEl) {
+                            detEl.setAttribute('data-rc-prefix', baseDet);
+                            if (st.executionState.nextDueEpoch) {
+                                detEl.setAttribute('data-rc-due', String(st.executionState.nextDueEpoch));
+                            } else {
+                                detEl.removeAttribute('data-rc-due');
                             }
+                            detEl.textContent = fullDet;
+                        }
+                        if (attrStEl) {
+                            attrStEl.textContent = stLblNow + (fullDet ? (' · ' + fullDet) : '');
+                        }
+                        var curIf2 = document.getElementById('rcChildFlowIframe');
+                        if (curIf2 && curIf2.contentWindow) {
+                            try { curIf2.contentWindow.postMessage({ type: 'hfbRefreshStatus' }, '*'); } catch (e4) {}
                         }
                     }
+                    var prevMod = Number(liveBtn.getAttribute('data-last-modified') || 0);
+                    var srvMod = Number(st.lastModifiedAt || 0);
+                    var verEl = document.getElementById('childFlowAttrVersion');
+                    var prevVer = Number((verEl && verEl.getAttribute('data-version')) || liveBtn.getAttribute('data-flow-version') || 1);
+                    var nextVer = (st.flowVersion != null) ? Number(st.flowVersion || 1) : prevVer;
+                    if ((srvMod > 0 && prevMod > 0 && srvMod !== prevMod) || (nextVer >= 1 && nextVer !== prevVer)) {
+                        liveBtn.setAttribute('data-last-modified', String(srvMod || prevMod));
+                        liveBtn.setAttribute('data-flow-version', String(nextVer));
+                        window.location.reload();
+                        return;
+                    }
                 })
-                .catch(function() {});
-        }
+                .catch(function(err) {
+                    console.warn('[Hub Flow Builder] childFlow status poll note:', err && err.message ? err.message : err);
+                });
+        }''' + "\n" + '''
 
         function handleChildIncomingPauseSync(msg) {
             if (!msg || msg.src === childTabId || msg.type !== 'flowPauseChanged') return;
@@ -2926,20 +3653,132 @@ String getChildFlowControllerJs() {
         };
         window.addEventListener('storage', window._rcChildFlowStorageHandler);
 
+        var lastChildUserActiveMs = Date.now();
+        var lastChildPollExecMs = 0;
+        if (window._rcChildActivityCleanup) window._rcChildActivityCleanup();
+        var onChildAct = function() {
+            var nowCA = Date.now();
+            var wasIdleCA = (nowCA - lastChildUserActiveMs) >= 120000;
+            lastChildUserActiveMs = nowCA;
+            if (wasIdleCA && !document.hidden) {
+                lastChildPollExecMs = nowCA;
+                pollChildFlowStatusFromServer();
+            }
+        };
+        window.addEventListener('pointerdown', onChildAct, { passive: true });
+        window.addEventListener('keydown', onChildAct, { passive: true });
+        window._rcChildActivityCleanup = function() {
+            window.removeEventListener('pointerdown', onChildAct);
+            window.removeEventListener('keydown', onChildAct);
+        };
+
         if (window._rcChildFlowFocusHandler) window.removeEventListener('focus', window._rcChildFlowFocusHandler);
-        window._rcChildFlowFocusHandler = pollChildFlowStatusFromServer;
+        window._rcChildFlowFocusHandler = function() {
+            lastChildUserActiveMs = Date.now();
+            lastChildPollExecMs = Date.now();
+            pollChildFlowStatusFromServer();
+        };
         window.addEventListener('focus', window._rcChildFlowFocusHandler);
 
         if (window._rcChildFlowVisHandler) document.removeEventListener('visibilitychange', window._rcChildFlowVisHandler);
         window._rcChildFlowVisHandler = function() {
-            if (!document.hidden) pollChildFlowStatusFromServer();
+            if (!document.hidden) {
+                lastChildUserActiveMs = Date.now();
+                lastChildPollExecMs = Date.now();
+                pollChildFlowStatusFromServer();
+            }
         };
         document.addEventListener('visibilitychange', window._rcChildFlowVisHandler);
 
+        window._rcChildFlowSpaCleanup = function() {
+            if (window._rcChildFlowPollTimer) { clearInterval(window._rcChildFlowPollTimer); window._rcChildFlowPollTimer = null; }
+            if (window._rcChildCountdownTimer) { clearInterval(window._rcChildCountdownTimer); window._rcChildCountdownTimer = null; }
+            if (window._rcChildActivityCleanup) { window._rcChildActivityCleanup(); window._rcChildActivityCleanup = null; }
+            if (window._rcChildFlowFocusHandler) { window.removeEventListener('focus', window._rcChildFlowFocusHandler); window._rcChildFlowFocusHandler = null; }
+            if (window._rcChildFlowVisHandler) { document.removeEventListener('visibilitychange', window._rcChildFlowVisHandler); window._rcChildFlowVisHandler = null; }
+            if (window._rcChildFlowStorageHandler) { window.removeEventListener('storage', window._rcChildFlowStorageHandler); window._rcChildFlowStorageHandler = null; }
+            if (window._rcChildFlowSyncChannel) { try { window._rcChildFlowSyncChannel.close(); } catch (eC) {} window._rcChildFlowSyncChannel = null; }
+            if (window._rcChildFlowThemeObs) { try { window._rcChildFlowThemeObs.disconnect(); } catch (eO) {} window._rcChildFlowThemeObs = null; }
+            if (window._rcChildFlowMsgHandler) { window.removeEventListener('message', window._rcChildFlowMsgHandler); window._rcChildFlowMsgHandler = null; }
+            if (window._rcChildFlowResizeHandler) { window.removeEventListener('resize', window._rcChildFlowResizeHandler); window._rcChildFlowResizeHandler = null; }
+            if (window.hideRcHelpPortal) window.hideRcHelpPortal();
+            if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
+        };
+
         if (window._rcChildFlowPollTimer) clearInterval(window._rcChildFlowPollTimer);
-        window._rcChildFlowPollTimer = setInterval(pollChildFlowStatusFromServer, 6000);
+        window._rcChildFlowPollTimer = setInterval(function() {
+            if (!document.getElementById('childFlowStatusToggleBtn')) {
+                if (window._rcChildFlowSpaCleanup) window._rcChildFlowSpaCleanup();
+                return;
+            }
+            if (document.hidden) return;
+            var nowCP = Date.now();
+            var idleCP = nowCP - lastChildUserActiveMs;
+            var hasFocusCP = (typeof document.hasFocus === 'function') ? document.hasFocus() : true;
+            var minChildIntMs = (!hasFocusCP || idleCP >= 900000) ? 15000 : (idleCP >= 120000 ? 5000 : 1500);
+            if ((nowCP - lastChildPollExecMs) >= minChildIntMs) {
+                lastChildPollExecMs = nowCP;
+                pollChildFlowStatusFromServer();
+            }
+        }, 1500);
+        if (window._rcChildCountdownTimer) clearInterval(window._rcChildCountdownTimer);
+        var lastChildZeroPoll = 0;
+        window._rcChildCountdownTimer = setInterval(function() {
+            var curBtn2 = document.getElementById('childFlowStatusToggleBtn');
+            if (!curBtn2) {
+                clearInterval(window._rcChildCountdownTimer);
+                window._rcChildCountdownTimer = null;
+                return;
+            }
+            if (document.hidden) return;
+            var detEl2 = document.getElementById('childFlowExecDetail');
+            if (!detEl2) return;
+            var ep = Number(detEl2.getAttribute('data-rc-due') || 0);
+            if (!ep) return;
+            var nowMs = Date.now();
+            var rem = Math.max(Math.ceil((ep - nowMs) / 1000), 0);
+            var pfx = detEl2.getAttribute('data-rc-prefix') || '';
+            var dStr2 = (pfx ? (pfx + ' · ') : '') + rem + 's left';
+            detEl2.textContent = dStr2;
+            var attrStEl2 = document.getElementById('childFlowAttrState');
+            var hlEl2 = document.getElementById('childFlowStatusHeadline');
+            if (attrStEl2 && hlEl2) {
+                attrStEl2.textContent = hlEl2.textContent + ' · ' + dStr2;
+            }
+            if (rem <= 0 && (nowMs - lastChildZeroPoll) > 1500) {
+                lastChildZeroPoll = nowMs;
+                lastChildStatusRev = '';
+                pollChildFlowStatusFromServer();
+            }
+        }, 1000);
 
         if (statusBtn) {
+            var resetChildBtn = document.getElementById('childFlowResetStateBtn');
+            if (resetChildBtn) {
+                resetChildBtn.addEventListener('click', function(ev) {
+                    ev.preventDefault();
+                    var rUrl = resetChildBtn.getAttribute('data-reset-url') || '';
+                    var fId = Number(statusBtn.getAttribute('data-flow-id') || 0);
+                    if (!rUrl || !fId) return;
+                    resetChildBtn.disabled = true;
+                    window.hubitatPostJson(rUrl, { flowId: fId, resetLocalVars: false }, editorKey)
+                    .then(function(res) {
+                        resetChildBtn.disabled = false;
+                        if (res && res.success) {
+                            lastChildStatusRev = '';
+                            pollChildFlowStatusFromServer();
+                            var curIf3 = document.getElementById('rcChildFlowIframe');
+                            if (curIf3 && curIf3.contentWindow) {
+                                try { curIf3.contentWindow.postMessage({ type: 'hfbRefreshStatus' }, '*'); } catch (e5) {}
+                            }
+                        }
+                    })
+                    .catch(function(err) {
+                        console.warn('[Hub Flow Builder] childFlow reset failed:', err && err.message ? err.message : err);
+                        resetChildBtn.disabled = false;
+                    });
+                });
+            }
             statusBtn.addEventListener('click', function(ev) {
                 ev.preventDefault();
                 var pUrl = statusBtn.getAttribute('data-pause-url') || '';
@@ -2948,17 +3787,15 @@ String getChildFlowControllerJs() {
                 var curPaused = statusBtn.getAttribute('data-paused') === 'true';
                 var nextPaused = !curPaused;
                 statusBtn.disabled = true;
-                fetch(pUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ flowId: fId, paused: nextPaused })
-                })
-                .then(function(r) { return r.json(); })
+                window.hubitatPostJson(pUrl, { flowId: fId, paused: nextPaused }, editorKey)
                 .then(function(res) {
                     if (!res || res.success !== true) return;
                     var isNowPaused = Boolean(res.paused);
                     applyChildFlowPausedUi(isNowPaused);
                     broadcastChildFlowPauseSync(isNowPaused);
+                })
+                .catch(function(err) {
+                    console.warn('[Hub Flow Builder] childFlow pause toggle failed:', err && err.message ? err.message : err);
                 })
                 .finally(function() {
                     statusBtn.disabled = false;

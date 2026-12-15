@@ -8,9 +8,21 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
-@Field static final String HFB_STATIC_VERSION = "hfb89"
+@Field static ConcurrentHashMap<String, Object> RUNTIME_META_CACHE = new ConcurrentHashMap<String, Object>()
+@Field static final String HFB_STATIC_VERSION = "hfb129"
 @Field static final int MAX_FLOW_HISTORY_ENTRIES = 30
 @Field static final java.util.regex.Pattern LIB_MARKER_PATTERN = ~/ \/\/ library marker [A-Za-z0-9_.:-]+, line \d+/
+@Field static final java.util.regex.Pattern LINE_EDGE_WS_PATTERN = ~/(?m)^[ \t]+|[ \t]+$/
+@Field static final java.util.regex.Pattern BLANK_LINES_PATTERN = ~/\r?\n(?:\r?\n)+/
+@Field static final java.util.regex.Pattern LOG_SECRET_KV_PATTERN = ~/(?i)(access_token|editor_key|api_key|apikey|authorization|x-editor-key)(\s*[=:]\s*)(Bearer\s+)?([^\s&"',;}\]]+)/
+@Field static final List<String> CATALOG_SUPPORTED_ATTRS = [
+    "acceleration", "alarm", "battery", "carbonMonoxide", "colorMode", "colorTemperature",
+    "contact", "coolingSetpoint", "door", "doubleTapped", "energy", "heatingSetpoint",
+    "held", "hue", "humidity", "illuminance", "level", "lock", "motion", "numberOfButtons", "position",
+    "power", "presence", "pushed", "released", "saturation", "shock", "smoke", "sound",
+    "speed", "switch", "temperature", "thermostatFanMode", "thermostatMode",
+    "thermostatOperatingState", "valve", "volume", "water", "windowShade"
+]
 @Field static final java.util.regex.Pattern HTML_BADGE_PATTERN = ~/<span[^>]*>.*?<\/span>/
 @Field static final java.util.regex.Pattern LEADING_NUM_PATTERN = ~/^\s*(-?\d+(?:\.\d+)?)/
 @Field static final java.util.regex.Pattern SAFE_APPEND_FILE_PATTERN = ~/^[A-Za-z0-9._ -]{1,100}$/
@@ -41,21 +53,22 @@ import java.util.zip.GZIPOutputStream
     "battery", "carbonDioxide", "energy", "humidity", "illuminance", "level", "position", "power", "temperature"
 ] as Set
 @Field static final Set<String> VALID_TRIGGER_TYPES = [
-    "acceleration", "alarm", "battery", "button", "carbonDioxide", "carbonMonoxide", "contact", "door", "energy",
+    "acceleration", "alarm", "battery", "button", "carbonDioxide", "carbonMonoxide", "contact", "customAttribute",
+    "deviceHealth", "door", "energy",
     "gas", "hsmAlert", "hsmStatus", "humidity", "illuminance", "level", "lock", "motion", "periodic",
     "position", "power", "presence", "shock", "smoke", "sound", "sunriseSunset",
     "switch", "systemMode", "systemStart", "tamper", "temperature", "thermostatMode", "thermostatOperatingState",
     "timeOfDay", "valve", "variable", "water", "windowShade"
 ] as Set
 @Field static final Set<String> VALID_CONDITION_TYPES = [
-    "acceleration", "alarm", "battery", "button", "carbonDioxide", "carbonMonoxide", "contact", "daysOfWeek",
-    "deviceActivity", "door", "energy", "gas", "hsmAlert", "hsmStatus", "humidity", "illuminance", "level",
+    "acceleration", "alarm", "battery", "button", "carbonDioxide", "carbonMonoxide", "contact", "customAttribute",
+    "daysOfWeek", "deviceActivity", "door", "energy", "gas", "hsmAlert", "hsmStatus", "humidity", "illuminance", "level",
     "lock", "motion", "position", "power", "presence", "shock", "smoke", "sound",
     "switch", "systemMode", "tamper", "temperature", "thermostatMode", "thermostatOperatingState",
     "timeBetween", "valve", "variable", "water", "windowShade"
 ] as Set
 @Field static final Set<String> VALID_WAIT_TYPES = [
-    "delay", "waitForConditions", "waitUntilTime"
+    "delay", "waitForConditions", "waitForEvent", "waitUntilTime"
 ] as Set
 @Field static final Set<String> VALID_ACTION_TYPES = [
     "adjustColorTemperature", "adjustLevel", "appendToFile", "cancelPendingWaits", "captureDevices", "closeShade", "controlGarageDoor",
@@ -63,7 +76,7 @@ import java.util.zip.GZIPOutputStream
     "httpRequest", "lock", "logMessage", "mirrorDevices", "openShade",
     "pingHost", "playChime", "pushButton", "repeatAction", "restoreDevices", "runFlow",
     "sendNotification", "setCircadianCT", "setColor", "setColorTemperature", "setFanSpeed", "setHsm",
-    "setLevel", "setLightEffect", "setMode", "setShadePosition", "setVariable", "setVolume", "speak",
+    "setLevel", "setLightEffect", "setMode", "setModeLighting", "setShadePosition", "setVariable", "setVolume", "speak",
     "startLevelChange", "stopLevelChange", "syncThermostatSensors", "toggle", "turnOff", "turnOn", "unlock"
 ] as Set
 @Field static final Set<String> VALID_HSM_OPERATIONS = [
@@ -74,6 +87,7 @@ definition(
     name: "Hub Flow Builder",
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
+    version: "1.2.0",
     menu: "Automations",
     description: "Visual DAG Flow Engine & Canvas with Required Expressions, solar offsets, stateful mid-flow Waits, multi-branch IF/ELSE-IF/ELSE, Dry-Run simulator, File Manager GZIP backups, and optional built-in MCP Server.",
     category: "Convenience",
@@ -101,10 +115,13 @@ mappings {
     path("/api/flows/revert") { action: [POST: "handleApiRevertFlow"] }
     path("/api/flows/validate") { action: [POST: "handleApiValidateFlow"] }
     path("/api/flows/create") { action: [POST: "handleApiCreateFlow"] }
+    path("/api/flows/duplicate") { action: [POST: "handleApiDuplicateFlow"] }
     path("/api/flows/save") { action: [POST: "handleApiSaveFlow"] }
     path("/api/flows/rename") { action: [POST: "handleApiRenameFlow"] }
     path("/api/flows/pause") { action: [POST: "handleApiPauseFlow"] }
     path("/api/flows/pause-all") { action: [POST: "handleApiPauseAllFlows"] }
+    path("/api/flows/reset") { action: [POST: "handleApiResetFlow"] }
+    path("/api/flows/reset-all") { action: [POST: "handleApiResetAllFlows"] }
     path("/api/flows/delete") { action: [POST: "handleApiDeleteFlow"] }
     path("/api/toggleEnabled") { action: [POST: "handleApiToggleEnabled"] }
     path("/api/flows/run") { action: [POST: "handleApiRunFlow"] }
@@ -116,11 +133,17 @@ mappings {
     path("/api/backup/clear") { action: [POST: "handleApiClearBackups"] }
     path("/api/import/source-flow") { action: [POST: "handleApiImportSourceFlow"] }
     path("/api/import/source-flows/analyze") { action: [POST: "handleApiAnalyzeSourceFlows"] }
+    path("/api/import/export-json/parse") { action: [POST: "handleApiParseExportJson"] }
     path("/api/variables/set") { action: [POST: "handleApiSetVariable"] }
 }
 
 Boolean isDebugEnabled() {
     return (settings?.enableDebug == true)
+}
+
+String getGlobalRebootStatePolicy() {
+    String raw = (settings?.rebootStatePolicy ?: "resume").toString().trim()
+    return (raw in ["resume", "resetWaits", "resetAll"]) ? raw : "resume"
 }
 
 Boolean isMcpReadLoggingEnabled() {
@@ -162,6 +185,22 @@ Boolean isShowCanvasLiveValues() {
     return (settings?.showCanvasLiveValues != false)
 }
 
+Boolean isVerboseStatusLabels() {
+    return (settings?.verboseStatusLabels == true)
+}
+
+Boolean isSingleLaneCanvasMode() {
+    return (settings?.singleLaneCanvasMode == true)
+}
+
+Boolean isImportMultiActionCardsEnabled() {
+    return (settings?.importMultiActionCards != false)
+}
+
+Boolean isFlowHistoryEnabled() {
+    return (settings?.enableFlowHistory != false)
+}
+
 Boolean isMcpServerEnabled() {
     return (settings?.enableMcpServer == true)
 }
@@ -184,17 +223,28 @@ Boolean isDevicePoolConfigured() {
     return false
 }
 
-void infoLog(String msg) {
-    log.info "[Hub Flow Builder] ${msg}"
+String sanitizeLogMessage(def rawMsg) {
+    String s = (rawMsg != null) ? rawMsg.toString() : ""
+    if (!s) return ""
+    s = LOG_SECRET_KV_PATTERN.matcher(s).replaceAll('$1$2[REDACTED]')
+    String tok = (state?.accessToken ?: "").toString()
+    if (tok.length() >= 8) s = s.replace(tok, "[REDACTED]")
+    String ek = (state?.editorKey ?: "").toString()
+    if (ek.length() >= 8) s = s.replace(ek, "[REDACTED]")
+    return s
 }
 
-void warnLog(String msg) {
-    log.warn "[Hub Flow Builder] ${msg}"
+void infoLog(def msg) {
+    log.info "[Hub Flow Builder #${app.id}] ${sanitizeLogMessage(msg)}"
 }
 
-void debugLog(String msg) {
+void warnLog(def msg) {
+    log.warn "[Hub Flow Builder #${app.id}] ${sanitizeLogMessage(msg)}"
+}
+
+void debugLog(def msg) {
     if (isDebugEnabled()) {
-        log.debug "[Hub Flow Builder] ${msg}"
+        log.debug "[Hub Flow Builder #${app.id}] ${sanitizeLogMessage(msg)}"
     }
 }
 
@@ -207,20 +257,57 @@ String stripLibraryMarkers(String s) {
     return s ? LIB_MARKER_PATTERN.matcher(s).replaceAll("") : ""
 }
 
+String compactStaticAsset(String raw) {
+    if (!raw) return ""
+    String s = stripLibraryMarkers(raw)
+    s = LINE_EDGE_WS_PATTERN.matcher(s).replaceAll("")
+    s = BLANK_LINES_PATTERN.matcher(s).replaceAll("\n")
+    return s.trim()
+}
+
+synchronized Long getFlowStateRevision() {
+    Long cur = RUNTIME_META_CACHE.get("flowStateRev") as Long
+    if (cur == null || cur <= 0L) {
+        cur = now()
+        RUNTIME_META_CACHE.put("flowStateRev", cur)
+    }
+    return cur
+}
+
+synchronized Long bumpFlowStateRevision() {
+    Long cur = getFlowStateRevision()
+    long ts = now()
+    Long next = (ts > cur) ? ts : (cur + 1L)
+    RUNTIME_META_CACHE.put("flowStateRev", next)
+    return next
+}
+
+void notifyChildFlowActivity(Long childId = null) {
+    bumpFlowStateRevision()
+}
+
+void invalidateDeviceCatalogCache() {
+    RUNTIME_META_CACHE.remove("devMetaCatalog")
+    RUNTIME_META_CACHE.remove("devUiCatalogSnap")
+    RUNTIME_META_CACHE.remove("rmRulesCatalog")
+}
+
 String getCachedStaticString(String cacheKey, Closure<String> generator) {
     String versionedKey = "${cacheKey}_${HFB_STATIC_VERSION}"
     String cached = STATIC_ASSET_CACHE.get(versionedKey)
     if (cached != null) return cached
-    String val = stripLibraryMarkers(generator.call() ?: "")
-    String prefix = "${cacheKey}_"
-    STATIC_ASSET_CACHE.keySet().removeIf { String k -> k != null && k.startsWith(prefix) && k != versionedKey }
+    String val = compactStaticAsset(generator.call() ?: "")
+    String verSuffix = "_${HFB_STATIC_VERSION}"
+    STATIC_ASSET_CACHE.keySet().removeIf { String k -> k == null || !k.endsWith(verSuffix) }
     STATIC_ASSET_CACHE.put(versionedKey, val)
     return val
 }
 
 Boolean isStaticCacheWarm() {
-    return STATIC_ASSET_CACHE.containsKey("parentDashboardBundleJs_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("canvasJs_v7_${HFB_STATIC_VERSION}") &&
+    return STATIC_ASSET_CACHE.containsKey("sharedCssBlock_${HFB_STATIC_VERSION}") &&
+           STATIC_ASSET_CACHE.containsKey("parentDashboardBundleJs_${HFB_STATIC_VERSION}") &&
+           STATIC_ASSET_CACHE.containsKey("canvasCss_v24_${HFB_STATIC_VERSION}") &&
+           STATIC_ASSET_CACHE.containsKey("canvasJs_v28_${HFB_STATIC_VERSION}") &&
            STATIC_ASSET_CACHE.containsKey("configPageBundleJs_${HFB_STATIC_VERSION}") &&
            STATIC_ASSET_CACHE.containsKey("childFlowBundleJs_${HFB_STATIC_VERSION}")
 }
@@ -234,14 +321,17 @@ void ensureStaticPrewarmScheduled() {
     if (!isStaticCacheWarm() && STATIC_ASSET_CACHE.putIfAbsent("__prewarm_queued_${HFB_STATIC_VERSION}", "1") == null) {
         try {
             runIn(1, "prewarmStaticCaches", [overwrite: true])
-        } catch (Exception ignored) {
+        } catch (Exception e) {
             STATIC_ASSET_CACHE.remove("__prewarm_queued_${HFB_STATIC_VERSION}")
+            debugLog("Static prewarm schedule note: ${e.message}")
         }
     }
 }
 
 void prewarmStaticCaches() {
+    String verSuffix = "_${HFB_STATIC_VERSION}"
     try {
+        STATIC_ASSET_CACHE.keySet().removeIf { String k -> k == null || !k.endsWith(verSuffix) }
         getCriticalAntiFoucCss()
         getSharedCssBlock()
         getSharedJsPrelude()
@@ -258,6 +348,7 @@ void prewarmStaticCaches() {
         if (chList) {
             chList[0]?.prewarmChildFlowCache()
         }
+        STATIC_ASSET_CACHE.remove("__prewarm_queued_${HFB_STATIC_VERSION}")
         debugLog("Background static cache & Child Flow class prewarm completed.")
     } catch (Exception e) {
         STATIC_ASSET_CACHE.remove("__prewarm_queued_${HFB_STATIC_VERSION}")
@@ -267,7 +358,7 @@ void prewarmStaticCaches() {
 
 String safeInlineJson(def obj) {
     return JsonOutput.toJson(obj)
-        .replace("</script>", "<\\/script>")
+        .replace("</", "<\\/")
         .replace("\u2028", "\\u2028")
         .replace("\u2029", "\\u2029")
 }
@@ -282,7 +373,30 @@ Boolean isConstantTimeTokenValid(String providedToken) {
     }
 }
 
-Boolean ensureAccessToken() {
+String ensureEditorKey() {
+    String cur = (state.editorKey ?: "").toString().trim()
+    if (cur.length() >= 24) return cur
+    String generated = UUID.randomUUID().toString().replace("-", "")
+    state.editorKey = generated
+    return generated
+}
+
+String getEditorKeyForChild() {
+    return ensureEditorKey()
+}
+
+Boolean isConstantTimeEditorKeyValid(String providedKey) {
+    String expected = ensureEditorKey()
+    if (!expected || !providedKey) return false
+    try {
+        return MessageDigest.isEqual(expected.getBytes("UTF-8"), providedKey.getBytes("UTF-8"))
+    } catch (Exception ignored) {
+        return false
+    }
+}
+
+Boolean ensureOAuthToken() {
+    ensureEditorKey()
     if (state.accessToken) return true
     try {
         createAccessToken()
@@ -291,6 +405,10 @@ Boolean ensureAccessToken() {
         debugLog("OAuth token not yet enabled: ${e.message}")
         return false
     }
+}
+
+Boolean ensureAccessToken() {
+    return ensureOAuthToken()
 }
 
 String getStaticBundleVersion() {
@@ -325,6 +443,13 @@ String getFlowPauseApiUrl() {
     return "/apps/api/${app.id}/api/flows/pause?access_token=${tok}"
 }
 
+String getFlowResetApiUrl() {
+    ensureAccessToken()
+    if (!state.accessToken) return ""
+    String tok = URLEncoder.encode(state.accessToken.toString(), "UTF-8")
+    return "/apps/api/${app.id}/api/flows/reset?access_token=${tok}"
+}
+
 String getFlowStatusApiUrl(Long flowId) {
     ensureAccessToken()
     if (!state.accessToken || flowId == null) return ""
@@ -352,10 +477,13 @@ String getParentMainPageUrl() {
 
 String getMcpServerUrl() {
     ensureAccessToken()
+    // Fallback local base URL; configPage rewrites protocol/host dynamically via window.location.origin for HTTPS hubs.
     try {
         String base = getFullLocalApiServerUrl()
         if (base) return "${base}/mcp"
-    } catch (Exception ignored) {}
+    } catch (Exception e) {
+        debugLog("getMcpServerUrl fallback note: ${e.message}")
+    }
     String hubIp = (location?.hub?.localIP ?: "127.0.0.1").toString()
     return "http://${hubIp}/apps/api/${app.id}/mcp"
 }
@@ -365,16 +493,33 @@ void ensureInitialInstallDefaults() {
         state.initialDefaultsSeeded = true
         try {
             if (settings?.enableEngine == null) app.updateSetting("enableEngine", [type: "bool", value: true])
+            if (settings?.rebootStatePolicy == null) app.updateSetting("rebootStatePolicy", [type: "text", value: "resume"])
             if (settings?.backupRetentionDays == null) app.updateSetting("backupRetentionDays", [type: "number", value: 90L])
             if (settings?.enableMcpServer == null) app.updateSetting("enableMcpServer", [type: "bool", value: false])
             if (settings?.allowMcpWriteOps == null) app.updateSetting("allowMcpWriteOps", [type: "bool", value: false])
             if (settings?.logMcpReadOps == null) app.updateSetting("logMcpReadOps", [type: "bool", value: false])
+            if (settings?.verboseStatusLabels == null) app.updateSetting("verboseStatusLabels", [type: "bool", value: false])
+            if (settings?.singleLaneCanvasMode == null) app.updateSetting("singleLaneCanvasMode", [type: "bool", value: false])
+            if (settings?.importMultiActionCards == null) app.updateSetting("importMultiActionCards", [type: "bool", value: true])
+            if (settings?.enableFlowHistory == null) app.updateSetting("enableFlowHistory", [type: "bool", value: true])
         } catch (Exception e) {
             debugLog("ensureInitialInstallDefaults error: ${e.message}")
         }
     }
+    if (state.rebootPolicyMigratedText != true) {
+        state.rebootPolicyMigratedText = true
+        String prevPol = getGlobalRebootStatePolicy()
+        try { app.removeSetting("rebootStatePolicy") } catch (Exception ignored) {}
+        try { app.updateSetting("rebootStatePolicy", [type: "text", value: prevPol]) } catch (Exception ignored) {}
+    }
     if (settings?.allowMcpWriteOps == null) {
         try { app.updateSetting("allowMcpWriteOps", [type: "bool", value: false]) } catch (Exception ignored) {}
+    }
+    if (settings?.enableFlowHistory == null) {
+        try { app.updateSetting("enableFlowHistory", [type: "bool", value: true]) } catch (Exception ignored) {}
+    }
+    if (settings?.importMultiActionCards == null) {
+        try { app.updateSetting("importMultiActionCards", [type: "bool", value: true]) } catch (Exception ignored) {}
     }
     ensureStaticPrewarmScheduled()
 }
@@ -385,6 +530,9 @@ void installed() {
     state.lastEngineDisabled = isEngineDisabled()
     state.lastMcpServerEnabled = isMcpServerEnabled()
     state.lastMcpWriteEnabled = isMcpWriteEnabled()
+    state.lastFlowHistoryEnabled = isFlowHistoryEnabled()
+    state.lastSingleLaneCanvasMode = isSingleLaneCanvasMode()
+    state.lastImportMultiActionCards = isImportMultiActionCardsEnabled()
     ensureAccessToken()
     initialize()
 }
@@ -417,17 +565,67 @@ void updated() {
     state.lastMcpServerEnabled = nowMcpOn
     state.lastMcpWriteEnabled = nowMcpWrite
 
+    Boolean nowVerbose = isVerboseStatusLabels()
+    if (state.lastVerboseStatusLabels != nowVerbose) {
+        state.lastVerboseStatusLabels = nowVerbose
+        getChildApps()?.each { def c ->
+            try { c.refreshAppLabelBadge() } catch (Exception ignored) {}
+        }
+    }
+
+    Boolean nowHist = isFlowHistoryEnabled()
+    if (state.lastFlowHistoryEnabled != null && (state.lastFlowHistoryEnabled as Boolean) != nowHist) {
+        infoLog("Flow Version History ${nowHist ? 'enabled' : 'disabled'}.")
+    }
+    state.lastFlowHistoryEnabled = nowHist
+
+    Boolean nowSingleLane = isSingleLaneCanvasMode()
+    if (state.lastSingleLaneCanvasMode != null && (state.lastSingleLaneCanvasMode as Boolean) != nowSingleLane) {
+        infoLog("Single-Lane Canvas Mode ${nowSingleLane ? 'enabled' : 'disabled'}.")
+    }
+    state.lastSingleLaneCanvasMode = nowSingleLane
+
+    Boolean nowImportMultiAct = isImportMultiActionCardsEnabled()
+    if (state.lastImportMultiActionCards != null && (state.lastImportMultiActionCards as Boolean) != nowImportMultiAct) {
+        infoLog("Consolidate Imported Actions into Multi-Action Cards ${nowImportMultiAct ? 'enabled' : 'disabled'}.")
+    }
+    state.lastImportMultiActionCards = nowImportMultiAct
+
     ensureAccessToken()
     unschedule()
     unsubscribe()
     initialize()
 }
 
+Boolean isParentUninstalling() {
+    return state?.parentUninstalling == true
+}
+
 void uninstalled() {
+    try { state.parentUninstalling = true } catch (Exception e) { debugLog("Uninstall flag note: ${e.message ?: e.class.simpleName}") }
+    try { unschedule() } catch (Exception e) { debugLog("Uninstall unschedule note: ${e.message ?: e.class.simpleName}") }
+    try { unsubscribe() } catch (Exception e) { debugLog("Uninstall unsubscribe note: ${e.message ?: e.class.simpleName}") }
+    try { removeAllInUseGlobalVar() } catch (Exception e) { debugLog("Uninstall globalVar note: ${e.message ?: e.class.simpleName}") }
+    try {
+        new ArrayList(getChildApps() ?: []).each { def ch ->
+            if (ch?.id != null) deleteChildApp(ch.id as Long)
+        }
+    } catch (Exception e) { debugLog("Uninstall childApps note: ${e.message ?: e.class.simpleName}") }
+    try {
+        new ArrayList(getChildDevices() ?: []).each { def dev ->
+            if (dev?.deviceNetworkId) deleteChildDevice(dev.deviceNetworkId.toString())
+        }
+    } catch (Exception e) { debugLog("Uninstall childDevices note: ${e.message ?: e.class.simpleName}") }
+    try { unschedule() } catch (Exception e) { debugLog("Uninstall final unschedule note: ${e.message ?: e.class.simpleName}") }
+    STATIC_ASSET_CACHE.clear()
+    RUNTIME_META_CACHE.clear()
+    try { state.clear() } catch (Exception e) { debugLog("Uninstall state note: ${e.message ?: e.class.simpleName}") }
 }
 
 void initialize() {
     STATIC_ASSET_CACHE.clear()
+    invalidateDeviceCatalogCache()
+    bumpFlowStateRevision()
     subscribe(location, "systemStart", "handleSystemStart")
     schedule("25 4 0 * * ?", "nightlyBackupHousekeeping")
     if (isDebugEnabled()) {
@@ -454,16 +652,18 @@ void appButtonHandler(String btn) {
     if (btn == "regenerateTokenBtn") {
         try {
             state.accessToken = null
+            state.editorKey = UUID.randomUUID().toString().replace("-", "")
             createAccessToken()
-            log.info "[Hub Flow Builder] OAuth access token regenerated."
+            infoLog("OAuth access token and editor key regenerated.")
         } catch (Exception e) {
-            log.error "[Hub Flow Builder] Failed to regenerate OAuth token: ${e.message}"
+            log.error "[Hub Flow Builder #${app.id}] Failed to regenerate OAuth token: ${sanitizeLogMessage(e.message)}"
         }
     }
 }
 
 void notifyChildFlowRemoved(Long childId) {
-    deleteFlowHistoryFile(childId)
+    if (isParentUninstalling()) return
+    bumpFlowStateRevision()
     infoLog("Child Flow #${childId} uninstalled")
     scheduleDeferredBackup(3)
 }
@@ -550,6 +750,7 @@ def ensureImportedVirtualDevice(String driverName, String dniSuffix, String devi
     try {
         def created = addChildDevice("hubitat", driverName, dni, [name: cleanLbl, label: cleanLbl, isComponent: false])
         if (created != null) {
+            invalidateDeviceCatalogCache()
             infoLog("Auto-created virtual child device '${cleanLbl}' (${driverName}, #${created.id}) for imported Flow")
         }
         return created
@@ -559,39 +760,162 @@ def ensureImportedVirtualDevice(String driverName, String dniSuffix, String devi
     }
 }
 
-List<Map> buildDeviceCatalogForUi() {
-    List<Map> list = []
-    getAuthorizedDeviceMap().each { Long id, def dev ->
-        List<String> caps = []
-        List<String> cmds = []
-        Map<String, Object> curAttrs = [:]
-        try { caps = dev.capabilities?.collect { it.name.toString() } ?: [] } catch (Exception ignored) {}
-        try { cmds = dev.supportedCommands?.collect { it.name.toString() }?.unique() ?: [] } catch (Exception ignored) {}
+Object extractTypedDeviceStateValue(def st) {
+    if (st == null) return null
+    String rawVal = st.value
+    if (rawVal == null) return null
+    String dt = (st.dataType ?: "").toString().toUpperCase()
+    if (dt == "NUMBER") {
         try {
-            [
-                "acceleration", "alarm", "battery", "carbonMonoxide", "colorMode", "colorTemperature",
-                "contact", "coolingSetpoint", "door", "doubleTapped", "energy", "heatingSetpoint",
-                "held", "hue", "humidity", "illuminance", "level", "lock", "motion", "position",
-                "power", "presence", "pushed", "released", "saturation", "shock", "smoke", "sound",
-                "speed", "switch", "temperature", "thermostatFanMode", "thermostatMode",
-                "thermostatOperatingState", "valve", "volume", "water", "windowShade"
-            ].each { String a ->
-                def v = dev.currentValue(a)
-                if (v != null) curAttrs[a] = v
-            }
+            BigDecimal num = st.getNumberValue()
+            if (num != null) return num
         } catch (Exception ignored) {}
+    }
+    return rawVal
+}
+
+List<Map> buildDeviceCatalogForUi() {
+    long nowTs = now()
+    Map<Long, Object> authMap = getAuthorizedDeviceMap()
+    String idSig = authMap.keySet().sort().join(",")
+    Map snapCache = RUNTIME_META_CACHE.get("devUiCatalogSnap") as Map
+    if (snapCache != null && snapCache.sig == idSig && (nowTs - ((snapCache.ts ?: 0L) as Long)) < 15000L && snapCache.data instanceof List) {
+        return (List<Map>) snapCache.data
+    }
+
+    Map metaCache = RUNTIME_META_CACHE.get("devMetaCatalog") as Map
+    Map<Long, Map> perDevMeta = null
+    if (metaCache != null && metaCache.sig == idSig && (nowTs - ((metaCache.ts ?: 0L) as Long)) < 300000L && metaCache.data instanceof Map) {
+        perDevMeta = (Map<Long, Map>) metaCache.data
+    } else {
+        perDevMeta = new LinkedHashMap<Long, Map>()
+        Set<String> allowedAttrSet = new HashSet<String>(CATALOG_SUPPORTED_ATTRS)
+        Set<String> redactedAttrs = ["lockCodes", "codeChanged", "maxCodes"] as Set
+        authMap.each { Long id, def dev ->
+            List<String> caps = []
+            List<String> cmds = []
+            List<Map> cmdSpecs = []
+            List<String> suppAttrs = []
+            List<String> allAttrs = []
+            Map<String, Map> attrSpecs = new LinkedHashMap<String, Map>()
+            try { caps = dev.capabilities?.collect { it.name.toString() } ?: [] } catch (Exception ignored) {}
+            try {
+                Map<String, Map> byCmdName = new LinkedHashMap<String, Map>()
+                (dev.supportedCommands ?: []).each { cmdObj ->
+                    String cn = cmdObj?.name?.toString()?.trim()
+                    if (!cn) return
+                    List<Map> pList = []
+                    try {
+                        def rawParams = cmdObj.hasProperty("parameters") ? cmdObj.parameters : null
+                        if (rawParams instanceof Collection) {
+                            rawParams.each { pObj ->
+                                if (pObj != null) {
+                                    String pType = (pObj.type ?: "STRING").toString().toUpperCase()
+                                    List<String> pCons = []
+                                    try {
+                                        if (pObj.hasProperty("constraints") && pObj.constraints instanceof Collection) {
+                                            pCons = pObj.constraints.collect { it?.toString() ?: "" }.findAll { it != "" && it.toUpperCase() != pType }
+                                        }
+                                    } catch (Exception ignored2) {}
+                                    pList << [
+                                        name       : (pObj.name ?: pType).toString(),
+                                        type       : pType,
+                                        constraints: pCons
+                                    ]
+                                }
+                            }
+                        }
+                    } catch (Exception ignoredP) {}
+                    if (!byCmdName.containsKey(cn) || pList.size() > ((List) byCmdName[cn].params).size()) {
+                        byCmdName[cn] = [name: cn, params: pList]
+                    }
+                }
+                cmdSpecs = new ArrayList<Map>(byCmdName.values())
+                cmdSpecs.sort { Map a, Map b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) }
+                cmds = cmdSpecs.collect { it.name as String }
+            } catch (Exception ignored) {}
+            try {
+                (dev.supportedAttributes ?: []).each { aObj ->
+                    String an = aObj?.name?.toString()?.trim()
+                    if (!an || redactedAttrs.contains(an)) return
+                    if (!attrSpecs.containsKey(an)) {
+                        String dt = "STRING"
+                        List<String> vals = []
+                        try { if (aObj.dataType != null) dt = aObj.dataType.toString().toUpperCase() } catch (Exception ignoredDt) {}
+                        try {
+                            if (aObj.values instanceof Collection) {
+                                vals = aObj.values.collect { it?.toString() ?: "" }.findAll { it != "" }
+                                vals.sort { String x, String y -> nordicSortKey(x) <=> nordicSortKey(y) }
+                            }
+                        } catch (Exception ignoredV) {}
+                        attrSpecs[an] = [dataType: dt, values: vals]
+                    }
+                }
+                allAttrs = new ArrayList<String>(attrSpecs.keySet())
+                allAttrs.sort { String a, String b -> nordicSortKey(a) <=> nordicSortKey(b) }
+                suppAttrs = allAttrs.findAll { String a -> allowedAttrSet.contains(a) }
+            } catch (Exception ignored) {}
+            if (suppAttrs.isEmpty()) {
+                suppAttrs = CATALOG_SUPPORTED_ATTRS
+            }
+            if (allAttrs.isEmpty()) {
+                allAttrs = new ArrayList<String>(suppAttrs)
+            }
+            perDevMeta[id] = [
+                capabilities  : caps,
+                commands      : cmds,
+                commandSpecs  : cmdSpecs,
+                supportedAttrs: suppAttrs,
+                allAttributes : allAttrs,
+                attributeSpecs: attrSpecs
+            ]
+        }
+        RUNTIME_META_CACHE.put("devMetaCatalog", [ts: nowTs, sig: idSig, data: perDevMeta])
+    }
+
+    List<Map> list = new ArrayList<Map>(authMap.size())
+    authMap.each { Long id, def dev ->
+        Map dm = perDevMeta[id] ?: [capabilities: [], commands: [], commandSpecs: [], supportedAttrs: CATALOG_SUPPORTED_ATTRS, allAttributes: CATALOG_SUPPORTED_ATTRS, attributeSpecs: [:]]
+        Map<String, Object> curAttrs = [:]
+        try {
+            List<String> readList = (dm.allAttributes instanceof List && !((List) dm.allAttributes).isEmpty())
+                ? ((List<String>) dm.allAttributes).take(65)
+                : (List<String>) dm.supportedAttrs
+            Set<String> wantedSet = new HashSet<String>(readList)
+            wantedSet.remove("lockCodes")
+            (dev.getCurrentStates() ?: []).each { def st ->
+                String an = st?.name?.toString()
+                if (an && wantedSet.contains(an)) {
+                    def tv = extractTypedDeviceStateValue(st)
+                    if (tv != null) curAttrs[an] = tv
+                }
+            }
+        } catch (Exception e) {
+            String dName = (dev.displayName ?: dev.label ?: dev.name ?: "Device").toString().trim()
+            debugLog("Device '${dName}' (#${id}) currentStates read note: ${e.message}")
+        }
 
         list << [
-            id          : id,
-            name        : (dev.displayName ?: dev.label ?: dev.name ?: "Device #${id}").toString(),
-            room        : (dev.roomName ?: "").toString(),
-            capabilities: caps,
-            commands    : cmds,
+            id            : id,
+            name          : (dev.displayName ?: dev.label ?: dev.name ?: "Device #${id}").toString(),
+            room          : (dev.roomName ?: "").toString(),
+            capabilities  : (List<String>) dm.capabilities,
+            commands      : (List<String>) dm.commands,
+            commandSpecs  : (List<Map>) (dm.commandSpecs ?: []),
+            allAttributes : (List<String>) (dm.allAttributes ?: []),
+            attributeSpecs: (Map) (dm.attributeSpecs ?: [:]),
             attributes  : curAttrs
         ]
     }
-    list.sort { a, b -> (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() }
+    list.sort { a, b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) }
+    RUNTIME_META_CACHE.put("devUiCatalogSnap", [ts: nowTs, sig: idSig, data: list])
     return list
+}
+
+String nordicSortKey(def raw) {
+    String s = (raw ?: "").toString().toLowerCase()
+    if (s.indexOf((int) 0x00E6) < 0 && s.indexOf((int) 0x00F8) < 0 && s.indexOf((int) 0x00E5) < 0) return s
+    return s.replace("\u00E6", "\uE001").replace("\u00F8", "\uE002").replace("\u00E5", "\uE003")
 }
 
 List<Map> buildModesCatalog() {
@@ -602,7 +926,7 @@ List<Map> buildModesCatalog() {
         }
     } catch (Exception ignored) {}
     modes.sort { Map a, Map b ->
-        (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() ?: ((a.id as Long) <=> (b.id as Long))
+        nordicSortKey(a.name) <=> nordicSortKey(b.name) ?: ((a.id as Long) <=> (b.id as Long))
     }
     return modes
 }
@@ -622,11 +946,16 @@ List<Map> buildHubVariablesCatalog() {
             vars << [name: nm, type: normTp, rawType: rawTp, value: val, deviceId: devId]
         }
     } catch (Exception ignored) {}
-    vars.sort { Map a, Map b -> (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() }
+    vars.sort { Map a, Map b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) }
     return vars
 }
 
 List<Map> buildRuleMachineCatalog() {
+    long nowTs = now()
+    Map cached = RUNTIME_META_CACHE.get("rmRulesCatalog") as Map
+    if (cached != null && (nowTs - ((cached.ts ?: 0L) as Long)) < 60000L && cached.data instanceof List) {
+        return (List<Map>) cached.data
+    }
     List<Map> out = []
     Set<String> seen = new HashSet<String>()
     ["5.0", "4.1"].each { String ver ->
@@ -646,11 +975,14 @@ List<Map> buildRuleMachineCatalog() {
                     }
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            debugLog("RMUtils.getRuleList('${ver}') note: ${e.message}")
+        }
     }
     out.sort { Map a, Map b ->
-        (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() ?: ((a.id as Long) <=> (b.id as Long))
+        nordicSortKey(a.name) <=> nordicSortKey(b.name) ?: ((a.id as Long) <=> (b.id as Long))
     }
+    RUNTIME_META_CACHE.put("rmRulesCatalog", [ts: nowTs, data: out])
     return out
 }
 
@@ -680,6 +1012,12 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
     String retrig = (doc.retriggerMode ?: "restart").toString()
     if (!(retrig in ["restart", "ignore", "parallel"])) {
         addIssue(null, "retriggerMode", "Invalid retriggerMode '${retrig}'. Must be 'restart', 'ignore', or 'parallel'.")
+    }
+    if (doc.rebootPolicy != null) {
+        String rbPol = doc.rebootPolicy.toString().trim()
+        if (!(rbPol in ["default", "resume", "resetWaits", "resetAll"])) {
+            addIssue(null, "rebootPolicy", "Invalid rebootPolicy '${rbPol}'. Must be 'default', 'resume', 'resetWaits', or 'resetAll'.")
+        }
     }
 
     if (doc.localVariables != null) {
@@ -738,13 +1076,16 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
                 return
             }
             Long dId = item.toString().trim().toLong()
+            def knownDev = authDevs.get(dId)
+            String knownName = knownDev ? (knownDev.displayName ?: knownDev.label ?: knownDev.name ?: "").toString().trim() : ""
+            String devRef = knownName ? "'${knownName}' (#${dId})" : "ID #${dId}"
             if (seen.contains(dId)) {
-                addIssue(ownerId, fieldName, "Node '${ownerId}' lists duplicate device ID ${dId}.")
+                addIssue(ownerId, fieldName, "Node '${ownerId}' lists duplicate device ${devRef}.")
             }
             seen.add(dId)
             referencedDevices.add(dId)
-            if (!authDevs.containsKey(dId)) {
-                addIssue(ownerId, fieldName, "Device ID ${dId} was not found in Hub Flow Builder's synced hub device pool (open Hub Flow Builder once if this device was just paired).")
+            if (knownDev == null) {
+                addIssue(ownerId, fieldName, "Device ID #${dId} was not found in Hub Flow Builder's synced hub device pool (open Hub Flow Builder once if this device was just paired).")
             }
         }
     }
@@ -780,6 +1121,12 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
                 }
             } else if (cType == "button") {
                 validateDevList(cId, "deviceIds", cfg.deviceIds, false)
+            } else if (cType == "customAttribute") {
+                validateDevList(cId, "deviceIds", cfg.deviceIds, false)
+                String caName = (cfg.attribute ?: "").toString().trim()
+                if (!caName || caName == "lockCodes") {
+                    addIssue(cId, "attribute", "Condition '${cId}' customAttribute requires a valid 'attribute' name.")
+                }
             } else if (cType == "deviceActivity") {
                 validateDevList(cId, "deviceIds", cfg.deviceIds, false)
                 int actHrs = (cfg.hours != null && cfg.hours.toString().trim().isInteger()) ? cfg.hours.toString().trim().toInteger() : 0
@@ -875,6 +1222,159 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
     Map<String, Map> nodeById = new LinkedHashMap<String, Map>()
     int triggerCount = 0
 
+    Closure validateTriggerSpec = { String specId, String specType, Map specCfg ->
+        if (!VALID_TRIGGER_TYPES.contains(specType)) {
+            addIssue(specId, "type", "Trigger '${specId}' has unsupported type '${specType}'.")
+        } else if (BINARY_DEVICE_TYPES.contains(specType) || NUMERIC_DEVICE_TYPES.contains(specType) || specType == "button") {
+            validateDevList(specId, "deviceIds", specCfg.deviceIds, false)
+            if (specType in ["switch", "level"] && specCfg.eventType != null && specCfg.eventType.toString().trim() != "") {
+                String evTp = specCfg.eventType.toString().trim().toLowerCase()
+                if (!(evTp in ["any", "physical", "digital"])) {
+                    addIssue(specId, "eventType", "Trigger '${specId}' eventType must be 'any', 'physical', or 'digital'.")
+                }
+            }
+        } else if (specType == "customAttribute") {
+            validateDevList(specId, "deviceIds", specCfg.deviceIds, false)
+            String caAttr = (specCfg.attribute ?: "").toString().trim()
+            if (!caAttr || caAttr == "lockCodes") {
+                addIssue(specId, "attribute", "Trigger '${specId}' customAttribute requires a valid 'attribute' name.")
+            }
+        } else if (specType == "deviceHealth") {
+            validateDevList(specId, "deviceIds", specCfg.deviceIds, false)
+        } else if (specType == "timeOfDay") {
+            String tVar = (specCfg.timeVariable ?: "").toString().trim()
+            if (specCfg.timeSource?.toString() == "variable" || tVar != "") {
+                validateVarExists(specId, "timeVariable", "global", tVar)
+            }
+        } else if (specType == "periodic") {
+            String cronEx = (specCfg.cronExpression ?: "").toString().trim()
+            if (!cronEx) {
+                String u = (specCfg.everyUnit ?: "minutes").toString().trim().toLowerCase()
+                if (!(u in ["seconds", "minutes", "hours", "days"])) {
+                    addIssue(specId, "everyUnit", "Trigger '${specId}' periodic everyUnit must be seconds, minutes, hours, or days.")
+                }
+                int ev = (specCfg.everyValue != null && specCfg.everyValue.toString().trim().isInteger()) ? specCfg.everyValue.toString().trim().toInteger() : 0
+                if (ev < 1) {
+                    addIssue(specId, "everyValue", "Trigger '${specId}' periodic everyValue must be >= 1.")
+                }
+            }
+        } else if (specType == "systemMode") {
+            boolean hasIds = (specCfg.modeIds instanceof List && !((List) specCfg.modeIds).isEmpty())
+            boolean hasNames = (specCfg.modes instanceof List && !((List) specCfg.modes).isEmpty())
+            if (!hasIds && !hasNames) addIssue(specId, "modeIds", "Trigger '${specId}' systemMode requires modeIds or modes.")
+        } else if (specType == "hsmStatus") {
+            boolean hasStatuses = (specCfg.statuses instanceof List && !((List) specCfg.statuses).isEmpty()) || (specCfg.status != null && specCfg.status.toString().trim() != "")
+            if (!hasStatuses) addIssue(specId, "statuses", "Trigger '${specId}' hsmStatus requires statuses or status.")
+        } else if (specType == "hsmAlert") {
+            boolean hasAlerts = (specCfg.alerts instanceof List && !((List) specCfg.alerts).isEmpty()) || (specCfg.alert != null && specCfg.alert.toString().trim() != "")
+            if (!hasAlerts) addIssue(specId, "alerts", "Trigger '${specId}' hsmAlert requires alerts or alert.")
+        } else if (specType == "variable") {
+            validateVarExists(specId, "varName", "global", specCfg.varName)
+            if (specCfg.compareSource == "variable") {
+                validateVarExists(specId, "compareVarName", specCfg.compareScope ?: "local", specCfg.compareVarName)
+            } else if (specCfg.compareSource == "device") {
+                validateDevList(specId, "compareDeviceId", specCfg.compareDeviceId != null ? [specCfg.compareDeviceId] : [], false)
+            }
+        }
+    }
+
+    Closure validateActionSpec = { String specId, String actType, Map actCfg, boolean allowRepeat ->
+        if (!VALID_ACTION_TYPES.contains(actType)) {
+            addIssue(specId, "type", "Action '${specId}' has unsupported type '${actType}'.")
+        } else if (!allowRepeat && actType == "repeatAction") {
+            addIssue(specId, "type", "Action '${specId}' cannot nest 'repeatAction' inside additionalActions.")
+        } else if (!(actType in ["appendToFile", "cancelPendingWaits", "httpRequest", "logMessage", "pingHost", "repeatAction", "runFlow", "setHsm", "setMode", "setVariable"])) {
+            validateDevList(specId, "deviceIds", actCfg.deviceIds, false)
+            if (actType == "customCommand" && !(actCfg.command ?: "").toString().trim()) {
+                addIssue(specId, "command", "customCommand '${specId}' requires a non-blank 'command' name.")
+            } else if (actType == "mirrorDevices" && actCfg.sourceDeviceId != null && actCfg.sourceDeviceId.toString().trim() != "") {
+                validateDevList(specId, "sourceDeviceId", [actCfg.sourceDeviceId], false)
+            } else if (actType == "syncThermostatSensors") {
+                validateDevList(specId, "sensorDeviceIds", actCfg.sensorDeviceIds, false)
+                if (actCfg.wrapperDeviceId != null && actCfg.wrapperDeviceId.toString().trim() != "") {
+                    validateDevList(specId, "wrapperDeviceId", [actCfg.wrapperDeviceId], false)
+                }
+            }
+        } else if (actType == "pingHost") {
+            String ph = (actCfg.host ?: "").toString().trim()
+            if (!ph || !SAFE_PING_HOST_PATTERN.matcher(ph).matches()) {
+                addIssue(specId, "host", "pingHost '${specId}' requires a valid IP address or hostname.")
+            }
+            if ((actCfg.resultVar ?: "").toString().trim() != "") {
+                validateVarExists(specId, "resultVar", actCfg.resultScope ?: "local", actCfg.resultVar)
+            }
+        } else if (actType == "appendToFile") {
+            String fn = (actCfg.fileName ?: "").toString().trim()
+            if (!fn) {
+                addIssue(specId, "fileName", "appendToFile '${specId}' requires a non-blank 'fileName'.")
+            } else if (!SAFE_APPEND_FILE_PATTERN.matcher(fn).matches() || fn.contains("..") || fn == "." || isReservedInternalHubFileName(fn)) {
+                addIssue(specId, "fileName", "appendToFile '${specId}' fileName '${fn}' must be a plain Hubitat local file name and cannot target internal rc_* app storage files.")
+            }
+            if (!(actCfg.message ?: actCfg.text ?: "").toString().trim()) {
+                addIssue(specId, "message", "appendToFile '${specId}' requires a non-blank 'message'.")
+            }
+        } else if (actType == "httpRequest") {
+            String u = (actCfg.url ?: "").toString().trim().toLowerCase()
+            if (!(u.startsWith("http://") || u.startsWith("https://"))) {
+                addIssue(specId, "url", "httpRequest '${specId}' requires a valid http:// or https:// 'url'.")
+            }
+        } else if (actType == "logMessage") {
+            if (!(actCfg.message ?: "").toString().trim()) {
+                addIssue(specId, "message", "logMessage '${specId}' requires a non-blank 'message'.")
+            }
+        } else if (actType == "setHsm") {
+            String op = (actCfg.operation ?: "").toString()
+            if (!VALID_HSM_OPERATIONS.contains(op)) {
+                addIssue(specId, "operation", "setHsm '${specId}' requires valid operation (${VALID_HSM_OPERATIONS.join(', ')}).")
+            }
+        } else if (actType == "setVariable") {
+            validateVarExists(specId, "varName", actCfg.scope ?: "local", actCfg.varName)
+            String vOp = (actCfg.operation ?: "set").toString()
+            if (!(vOp in ["set", "toggle", "add", "subtract", "fromVariable", "fromDevice"])) {
+                addIssue(specId, "operation", "setVariable '${specId}' has unsupported operation '${vOp}'.")
+            } else if (vOp == "fromVariable") {
+                validateVarExists(specId, "sourceVarName", actCfg.sourceScope ?: "local", actCfg.sourceVarName)
+            } else if (vOp == "fromDevice") {
+                validateDevList(specId, "sourceDeviceId", actCfg.sourceDeviceId != null ? [actCfg.sourceDeviceId] : [], false)
+            }
+        } else if (actType == "repeatAction") {
+            boolean hasLoopEdges = (doc.edges instanceof List) && ((List) doc.edges).any { def eo ->
+                eo instanceof Map && eo.from?.toString() == specId && eo.port?.toString() == "loop"
+            }
+            if (hasLoopEdges || actCfg.useLoopPort == true) {
+                if (actCfg.action instanceof Map && actCfg.action.type) {
+                    Map innerCfg = (actCfg.action.config instanceof Map) ? (Map) actCfg.action.config : [:]
+                    if (innerCfg.deviceIds != null) validateDevList("${specId}_inner", "deviceIds", innerCfg.deviceIds, true)
+                }
+            } else if (actCfg.actions instanceof List && !((List) actCfg.actions).isEmpty()) {
+                ((List) actCfg.actions).eachWithIndex { def actObj, int aIdx ->
+                    if (!(actObj instanceof Map) || !VALID_ACTION_TYPES.contains(actObj.type?.toString()) || actObj.type == "repeatAction") {
+                        addIssue(specId, "actions[${aIdx}]", "repeatAction '${specId}' inner action #${aIdx + 1} must be a valid non-nested action.")
+                    } else {
+                        Map innerCfg = (actObj.config instanceof Map) ? (Map) actObj.config : [:]
+                        if (innerCfg.deviceIds != null) validateDevList("${specId}_inner_${aIdx}", "deviceIds", innerCfg.deviceIds, false)
+                    }
+                }
+            } else if (!(actCfg.action instanceof Map) || !VALID_ACTION_TYPES.contains(actCfg.action.type?.toString()) || actCfg.action.type == "repeatAction") {
+                addIssue(specId, "action", "repeatAction '${specId}' must contain a valid non-nested inner action or connect a 'loop' branch.")
+            } else {
+                Map innerCfg = (actCfg.action.config instanceof Map) ? (Map) actCfg.action.config : [:]
+                if (innerCfg.deviceIds != null) validateDevList("${specId}_inner", "deviceIds", innerCfg.deviceIds, false)
+            }
+            if (actCfg.stopWhen instanceof Map) {
+                validateConditionGroup("${specId}_stopWhen", (Map) actCfg.stopWhen, 0)
+            }
+        } else if (actType == "runFlow") {
+            String tType = (actCfg.targetType ?: "flow").toString()
+            String rOp = (actCfg.operation ?: "run").toString()
+            Long tId = (actCfg.targetFlowId != null && actCfg.targetFlowId.toString().isLong()) ? actCfg.targetFlowId.toString().toLong() : null
+            if (tId == null || tId <= 0L) addIssue(specId, "targetFlowId", "runFlow '${specId}' requires a positive targetFlowId.")
+            if (tType == "flow" && rOp == "run" && selfFlowId != null && tId == selfFlowId) {
+                addIssue(specId, "targetFlowId", "runFlow '${specId}' cannot run its own flow (#${selfFlowId}).")
+            }
+        }
+    }
+
     nodes.eachWithIndex { def nObj, int idx ->
         if (!(nObj instanceof Map)) {
             addIssue("node_${idx}", null, "Node at index ${idx} must be an object.")
@@ -898,49 +1398,19 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
 
         if (kind == "trigger") {
             triggerCount++
-            if (!VALID_TRIGGER_TYPES.contains(type)) {
-                addIssue(nId, "type", "Trigger '${nId}' has unsupported type '${type}'.")
-            } else if (BINARY_DEVICE_TYPES.contains(type) || NUMERIC_DEVICE_TYPES.contains(type) || type == "button") {
-                validateDevList(nId, "deviceIds", cfg.deviceIds, false)
-                if (type in ["switch", "level"] && cfg.eventType != null && cfg.eventType.toString().trim() != "") {
-                    String evTp = cfg.eventType.toString().trim().toLowerCase()
-                    if (!(evTp in ["any", "physical", "digital"])) {
-                        addIssue(nId, "eventType", "Trigger '${nId}' eventType must be 'any', 'physical', or 'digital'.")
+            validateTriggerSpec(nId, type, cfg)
+            if (cfg.additionalTriggers != null) {
+                if (!(cfg.additionalTriggers instanceof List)) {
+                    addIssue(nId, "additionalTriggers", "Trigger '${nId}' additionalTriggers must be a list.")
+                } else {
+                    ((List) cfg.additionalTriggers).eachWithIndex { def subObj, int sIdx ->
+                        if (!(subObj instanceof Map)) {
+                            addIssue("${nId}_or${sIdx + 1}", null, "OR Trigger #${sIdx + 2} in '${nId}' must be an object.")
+                        } else {
+                            Map sub = (Map) subObj
+                            validateTriggerSpec("${nId}_or${sIdx + 1}", (sub.type ?: "").toString(), (sub.config instanceof Map) ? (Map) sub.config : [:])
+                        }
                     }
-                }
-            } else if (type == "timeOfDay") {
-                String tVar = (cfg.timeVariable ?: "").toString().trim()
-                if (cfg.timeSource?.toString() == "variable" || tVar != "") {
-                    validateVarExists(nId, "timeVariable", "global", tVar)
-                }
-            } else if (type == "periodic") {
-                String cronEx = (cfg.cronExpression ?: "").toString().trim()
-                if (!cronEx) {
-                    String u = (cfg.everyUnit ?: "minutes").toString().trim().toLowerCase()
-                    if (!(u in ["seconds", "minutes", "hours", "days"])) {
-                        addIssue(nId, "everyUnit", "Trigger '${nId}' periodic everyUnit must be seconds, minutes, hours, or days.")
-                    }
-                    int ev = (cfg.everyValue != null && cfg.everyValue.toString().trim().isInteger()) ? cfg.everyValue.toString().trim().toInteger() : 0
-                    if (ev < 1) {
-                        addIssue(nId, "everyValue", "Trigger '${nId}' periodic everyValue must be >= 1.")
-                    }
-                }
-            } else if (type == "systemMode") {
-                boolean hasIds = (cfg.modeIds instanceof List && !((List) cfg.modeIds).isEmpty())
-                boolean hasNames = (cfg.modes instanceof List && !((List) cfg.modes).isEmpty())
-                if (!hasIds && !hasNames) addIssue(nId, "modeIds", "Trigger '${nId}' systemMode requires modeIds or modes.")
-            } else if (type == "hsmStatus") {
-                boolean hasStatuses = (cfg.statuses instanceof List && !((List) cfg.statuses).isEmpty()) || (cfg.status != null && cfg.status.toString().trim() != "")
-                if (!hasStatuses) addIssue(nId, "statuses", "Trigger '${nId}' hsmStatus requires statuses or status.")
-            } else if (type == "hsmAlert") {
-                boolean hasAlerts = (cfg.alerts instanceof List && !((List) cfg.alerts).isEmpty()) || (cfg.alert != null && cfg.alert.toString().trim() != "")
-                if (!hasAlerts) addIssue(nId, "alerts", "Trigger '${nId}' hsmAlert requires alerts or alert.")
-            } else if (type == "variable") {
-                validateVarExists(nId, "varName", "global", cfg.varName)
-                if (cfg.compareSource == "variable") {
-                    validateVarExists(nId, "compareVarName", cfg.compareScope ?: "local", cfg.compareVarName)
-                } else if (cfg.compareSource == "device") {
-                    validateDevList(nId, "compareDeviceId", cfg.compareDeviceId != null ? [cfg.compareDeviceId] : [], false)
                 }
             }
         } else if (kind == "decision") {
@@ -958,6 +1428,13 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
                 addIssue(nId, "type", "Wait '${nId}' has unsupported type '${type}'.")
             } else if (type == "waitForConditions") {
                 validateConditionGroup(nId, cfg, 0)
+            } else if (type == "waitForEvent") {
+                String evType = (cfg.eventType ?: "button").toString()
+                if (evType in ["periodic", "systemStart", "timeOfDay", "sunriseSunset", "deviceHealth"]) {
+                    addIssue(nId, "eventType", "Wait '${nId}' waitForEvent does not support '${evType}' (use waitUntilTime for schedules).")
+                } else {
+                    validateTriggerSpec("${nId}_evt", evType, cfg)
+                }
             } else if (type == "waitUntilTime") {
                 String wRef = (cfg.timeType ?: "clock").toString().trim().toLowerCase()
                 if (!(wRef in ["clock", "sunrise", "sunset", "variable"])) {
@@ -967,96 +1444,19 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
                 }
             }
         } else if (kind == "action") {
-            if (!VALID_ACTION_TYPES.contains(type)) {
-                addIssue(nId, "type", "Action '${nId}' has unsupported type '${type}'.")
-            } else if (!(type in ["appendToFile", "cancelPendingWaits", "httpRequest", "logMessage", "pingHost", "repeatAction", "runFlow", "setHsm", "setMode", "setVariable"])) {
-                validateDevList(nId, "deviceIds", cfg.deviceIds, false)
-                if (type == "customCommand" && !(cfg.command ?: "").toString().trim()) {
-                    addIssue(nId, "command", "customCommand '${nId}' requires a non-blank 'command' name.")
-                } else if (type == "mirrorDevices" && cfg.sourceDeviceId != null && cfg.sourceDeviceId.toString().trim() != "") {
-                    validateDevList(nId, "sourceDeviceId", [cfg.sourceDeviceId], false)
-                } else if (type == "syncThermostatSensors") {
-                    validateDevList(nId, "sensorDeviceIds", cfg.sensorDeviceIds, false)
-                    if (cfg.wrapperDeviceId != null && cfg.wrapperDeviceId.toString().trim() != "") {
-                        validateDevList(nId, "wrapperDeviceId", [cfg.wrapperDeviceId], false)
-                    }
-                }
-            } else if (type == "pingHost") {
-                String ph = (cfg.host ?: "").toString().trim()
-                if (!ph || !SAFE_PING_HOST_PATTERN.matcher(ph).matches()) {
-                    addIssue(nId, "host", "pingHost '${nId}' requires a valid IP address or hostname.")
-                }
-                if ((cfg.resultVar ?: "").toString().trim() != "") {
-                    validateVarExists(nId, "resultVar", cfg.resultScope ?: "local", cfg.resultVar)
-                }
-            } else if (type == "appendToFile") {
-                String fn = (cfg.fileName ?: "").toString().trim()
-                if (!fn) {
-                    addIssue(nId, "fileName", "appendToFile '${nId}' requires a non-blank 'fileName'.")
-                } else if (!SAFE_APPEND_FILE_PATTERN.matcher(fn).matches() || fn.contains("..") || fn == "." || fn.toLowerCase().startsWith("rc_flow_builder")) {
-                    addIssue(nId, "fileName", "appendToFile '${nId}' fileName '${fn}' must be a plain Hubitat local file name and cannot target internal rc_flow_builder files.")
-                }
-                if (!(cfg.message ?: cfg.text ?: "").toString().trim()) {
-                    addIssue(nId, "message", "appendToFile '${nId}' requires a non-blank 'message'.")
-                }
-            } else if (type == "httpRequest") {
-                String u = (cfg.url ?: "").toString().trim().toLowerCase()
-                if (!(u.startsWith("http://") || u.startsWith("https://"))) {
-                    addIssue(nId, "url", "httpRequest '${nId}' requires a valid http:// or https:// 'url'.")
-                }
-            } else if (type == "logMessage") {
-                if (!(cfg.message ?: "").toString().trim()) {
-                    addIssue(nId, "message", "logMessage '${nId}' requires a non-blank 'message'.")
-                }
-            } else if (type == "setHsm") {
-                String op = (cfg.operation ?: "").toString()
-                if (!VALID_HSM_OPERATIONS.contains(op)) {
-                    addIssue(nId, "operation", "setHsm '${nId}' requires valid operation (${VALID_HSM_OPERATIONS.join(', ')}).")
-                }
-            } else if (type == "setVariable") {
-                validateVarExists(nId, "varName", cfg.scope ?: "local", cfg.varName)
-                String vOp = (cfg.operation ?: "set").toString()
-                if (!(vOp in ["set", "toggle", "add", "subtract", "fromVariable", "fromDevice"])) {
-                    addIssue(nId, "operation", "setVariable '${nId}' has unsupported operation '${vOp}'.")
-                } else if (vOp == "fromVariable") {
-                    validateVarExists(nId, "sourceVarName", cfg.sourceScope ?: "local", cfg.sourceVarName)
-                } else if (vOp == "fromDevice") {
-                    validateDevList(nId, "sourceDeviceId", cfg.sourceDeviceId != null ? [cfg.sourceDeviceId] : [], false)
-                }
-            } else if (type == "repeatAction") {
-                boolean hasLoopEdges = (doc.edges instanceof List) && ((List) doc.edges).any { def eo ->
-                    eo instanceof Map && eo.from?.toString() == nId && eo.port?.toString() == "loop"
-                }
-                if (hasLoopEdges || cfg.useLoopPort == true) {
-                    if (cfg.action instanceof Map && cfg.action.type) {
-                        Map innerCfg = (cfg.action.config instanceof Map) ? (Map) cfg.action.config : [:]
-                        if (innerCfg.deviceIds != null) validateDevList("${nId}_inner", "deviceIds", innerCfg.deviceIds, true)
-                    }
-                } else if (cfg.actions instanceof List && !((List) cfg.actions).isEmpty()) {
-                    ((List) cfg.actions).eachWithIndex { def actObj, int aIdx ->
-                        if (!(actObj instanceof Map) || !VALID_ACTION_TYPES.contains(actObj.type?.toString()) || actObj.type == "repeatAction") {
-                            addIssue(nId, "actions[${aIdx}]", "repeatAction '${nId}' inner action #${aIdx + 1} must be a valid non-nested action.")
+            validateActionSpec(nId, type, cfg, true)
+            if (cfg.additionalActions != null) {
+                if (!(cfg.additionalActions instanceof List)) {
+                    addIssue(nId, "additionalActions", "Action '${nId}' additionalActions must be a list.")
+                } else {
+                    ((List) cfg.additionalActions).eachWithIndex { def subActObj, int aIdx ->
+                        if (!(subActObj instanceof Map)) {
+                            addIssue("${nId}_then${aIdx + 1}", null, "THEN Action #${aIdx + 2} in '${nId}' must be an object.")
                         } else {
-                            Map innerCfg = (actObj.config instanceof Map) ? (Map) actObj.config : [:]
-                            if (innerCfg.deviceIds != null) validateDevList("${nId}_inner_${aIdx}", "deviceIds", innerCfg.deviceIds, false)
+                            Map subAct = (Map) subActObj
+                            validateActionSpec("${nId}_then${aIdx + 1}", (subAct.type ?: "").toString(), (subAct.config instanceof Map) ? (Map) subAct.config : [:], false)
                         }
                     }
-                } else if (!(cfg.action instanceof Map) || !VALID_ACTION_TYPES.contains(cfg.action.type?.toString()) || cfg.action.type == "repeatAction") {
-                    addIssue(nId, "action", "repeatAction '${nId}' must contain a valid non-nested inner action or connect a 'loop' branch.")
-                } else {
-                    Map innerCfg = (cfg.action.config instanceof Map) ? (Map) cfg.action.config : [:]
-                    if (innerCfg.deviceIds != null) validateDevList("${nId}_inner", "deviceIds", innerCfg.deviceIds, false)
-                }
-                if (cfg.stopWhen instanceof Map) {
-                    validateConditionGroup("${nId}_stopWhen", (Map) cfg.stopWhen, 0)
-                }
-            } else if (type == "runFlow") {
-                String tType = (cfg.targetType ?: "flow").toString()
-                String rOp = (cfg.operation ?: "run").toString()
-                Long tId = (cfg.targetFlowId != null && cfg.targetFlowId.toString().isLong()) ? cfg.targetFlowId.toString().toLong() : null
-                if (tId == null || tId <= 0L) addIssue(nId, "targetFlowId", "runFlow '${nId}' requires a positive targetFlowId.")
-                if (tType == "flow" && rOp == "run" && selfFlowId != null && tId == selfFlowId) {
-                    addIssue(nId, "targetFlowId", "runFlow '${nId}' cannot run its own flow (#${selfFlowId}).")
                 }
             }
         } else if (kind != "merge") {
@@ -1149,8 +1549,8 @@ Double parseDoubleSafe(def raw) {
 List getFlowChildAppsSorted() {
     List children = getChildApps()?.findAll { it != null } ?: []
     children.sort { a, b ->
-        String na = stripHtmlBadge((a.label ?: "").toString()).toLowerCase()
-        String nb = stripHtmlBadge((b.label ?: "").toString()).toLowerCase()
+        String na = nordicSortKey(stripHtmlBadge((a.label ?: "").toString()))
+        String nb = nordicSortKey(stripHtmlBadge((b.label ?: "").toString()))
         na <=> nb ?: ((a.id as Long) <=> (b.id as Long))
     }
     return children
@@ -1243,7 +1643,7 @@ List<Map> getLinkedFlowsForChild(Long selfFlowId, List<Map> outgoingLinks = []) 
     }
 
     entries.sort { Map a, Map b ->
-        ((a.label ?: "") as String).toLowerCase() <=> ((b.label ?: "") as String).toLowerCase() ?: (((a.id ?: 0L) as Long) <=> ((b.id ?: 0L) as Long))
+        nordicSortKey(a.label ?: "") <=> nordicSortKey(b.label ?: "") ?: (((a.id ?: 0L) as Long) <=> ((b.id ?: 0L) as Long))
     }
     return entries
 }
@@ -1256,17 +1656,18 @@ Map mcpGetSchema() {
         readOnly             : !isMcpWriteEnabled(),
         allowedOps           : getMcpAllowedOps(),
         retriggerModes       : ["ignore", "parallel", "restart"],
-        originValues         : ["Created via MCP", "Import from <32 supported Hubitat built-in/community rule sources>", "Import from JSON", "Manually"],
+        rebootPolicies       : ["default", "resetAll", "resetWaits", "resume"],
+        originValues         : ["Created via MCP", "Import from <41 supported Hubitat built-in/community rule sources>", "Import from JSON", "Manually"],
         loggingCategories    : ["actions", "events", "triggers"],
         localVariablesSchema : [name: "string", type: "boolean|number|string", initialValue: "any"],
         variableScopes       : ["global", "local"],
         setVariableOperations: ["add", "fromDevice", "fromVariable", "set", "subtract", "toggle"],
         requiredExpression   : [enabled: "boolean", operator: "all|any", cancelPendingOnFalse: "boolean", conditions: "Condition[]"],
         nodeKinds            : ["action", "decision", "merge", "trigger", "wait"],
-        triggerTypes         : new ArrayList<String>(VALID_TRIGGER_TYPES).sort { a, b -> a.toLowerCase() <=> b.toLowerCase() },
-        conditionTypes       : new ArrayList<String>(VALID_CONDITION_TYPES).sort { a, b -> a.toLowerCase() <=> b.toLowerCase() },
-        waitTypes            : new ArrayList<String>(VALID_WAIT_TYPES).sort { a, b -> a.toLowerCase() <=> b.toLowerCase() },
-        actionTypes          : new ArrayList<String>(VALID_ACTION_TYPES).sort { a, b -> a.toLowerCase() <=> b.toLowerCase() }
+        triggerTypes         : new ArrayList<String>(VALID_TRIGGER_TYPES).sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) },
+        conditionTypes       : new ArrayList<String>(VALID_CONDITION_TYPES).sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) },
+        waitTypes            : new ArrayList<String>(VALID_WAIT_TYPES).sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) },
+        actionTypes          : new ArrayList<String>(VALID_ACTION_TYPES).sort { a, b -> nordicSortKey(a) <=> nordicSortKey(b) }
     ]
 }
 
@@ -1361,6 +1762,20 @@ synchronized Map mcpSetVariable(String scope, String varName, def newValue, Long
     }
 }
 
+String getHubTimeFormat() {
+    String tf = ""
+    try {
+        tf = (location?.getTimeFormat() ?: "24").toString().trim()
+    } catch (Exception ignored) {
+        tf = "24"
+    }
+    return (tf == "12" || tf.contains("12") || tf.toLowerCase().contains("a")) ? "12" : "24"
+}
+
+String getHubTimeZoneId() {
+    return (location?.timeZone?.ID ?: TimeZone.getDefault().ID ?: "UTC").toString()
+}
+
 Map mcpListFlowsSummary(Map<Long, Object> preloadedAuthMap = null, Long excludeFlowId = null, def ensureIncludedChild = null) {
     Map<Long, Object> authMap = preloadedAuthMap ?: getAuthorizedDeviceMap()
     List<Map> summaries = []
@@ -1370,7 +1785,7 @@ Map mcpListFlowsSummary(Map<Long, Object> preloadedAuthMap = null, Long excludeF
         m.referencedDeviceNames = devIds.collect { Long dId ->
             def d = authMap[dId]
             (d ? (d.displayName ?: d.label ?: d.name) : "Device #${dId}").toString()
-        }.sort { String a, String b -> a.toLowerCase() <=> b.toLowerCase() }
+        }.sort { String a, String b -> nordicSortKey(a) <=> nordicSortKey(b) }
         m.canvasUrl = getFlowCanvasUrl(ch.id as Long)
         return m
     }
@@ -1393,7 +1808,7 @@ Map mcpListFlowsSummary(Map<Long, Object> preloadedAuthMap = null, Long excludeF
         }
     }
     summaries.sort { Map a, Map b ->
-        ((a.name ?: "") as String).toLowerCase() <=> ((b.name ?: "") as String).toLowerCase() ?: (((a.id ?: 0L) as Long) <=> ((b.id ?: 0L) as Long))
+        nordicSortKey(a.name) <=> nordicSortKey(b.name) ?: (((a.id ?: 0L) as Long) <=> ((b.id ?: 0L) as Long))
     }
     int activeFlowCnt = summaries.count { it.paused != true } as int
     if (excludeFlowId == null && state.cachedActiveFlowCnt != activeFlowCnt) {
@@ -1401,12 +1816,16 @@ Map mcpListFlowsSummary(Map<Long, Object> preloadedAuthMap = null, Long excludeF
     }
     return [
         success            : true,
+        rev                : getFlowStateRevision(),
         accessMode         : getMcpAccessMode(),
         readOnly           : !isMcpWriteEnabled(),
         allowedOps         : getMcpAllowedOps(),
         authorizedDeviceCnt: authMap.size(),
         authorizedDeviceIds: new ArrayList<Long>(authMap.keySet()),
         flowCount          : summaries.size(),
+        verboseStatusLabels : isVerboseStatusLabels(),
+        singleLaneCanvasMode: isSingleLaneCanvasMode(),
+        flowHistoryEnabled  : isFlowHistoryEnabled(),
         lastBackupFile     : (state.lastBackupFile ?: null),
         lastBackupAt       : (state.lastBackupAt ?: null),
         flows              : summaries
@@ -1460,6 +1879,7 @@ synchronized Map mcpCreateFlow(String name, Map doc, Boolean startPaused = false
     Long newFlowId = child.id as Long
     String initSummary = src.toLowerCase().contains("import") ? "Imported (${meta.origin ?: src})" : "Initial version"
     appendFlowHistorySnapshot(newFlowId, 1, meta.name as String, child.getFlowDocument(), src, initSummary, [])
+    bumpFlowStateRevision()
     infoLog("Created Flow #${newFlowId} '${cleanName}' v1 (paused=${meta.paused}, via ${src})")
     Map summary = null
     if (!skipPostSync) {
@@ -1478,6 +1898,35 @@ synchronized Map mcpCreateFlow(String name, Map doc, Boolean startPaused = false
         referencedDeviceIds: val.referencedDeviceIds,
         summary            : summary
     ]
+}
+
+synchronized Map mcpDuplicateFlow(Long sourceFlowId, String newName, Boolean startPaused = null, String actor = "UI") {
+    String src = (actor ?: "UI").toString()
+    Map denied = checkMcpWriteAllowed(src, "duplicateFlow")
+    if (denied != null) return denied
+    if (sourceFlowId == null || sourceFlowId <= 0L) {
+        return [success: false, error: "Please select a source Flow to duplicate."]
+    }
+    def srcChild = findFlowChildApp(sourceFlowId)
+    if (srcChild == null) {
+        return [success: false, flowId: sourceFlowId, error: "Source Flow #${sourceFlowId} not found."]
+    }
+    String srcName = srcChild.getCleanFlowName()
+    String cleanName = (newName ?: "").toString().trim()
+    if (!cleanName) {
+        cleanName = "${srcName} (Copy)"
+    }
+    Map clonedDoc = deepCopyJsonMap(srcChild.getFlowDocument())
+    clonedDoc.createdAt = now()
+    clonedDoc.origin = "Duplicated from ${srcName}"
+    Boolean pausedFlag = (startPaused != null) ? (startPaused == true) : srcChild.isFlowPaused()
+    Map res = mcpCreateFlow(cleanName, clonedDoc, pausedFlag, false, "Duplicate of '${srcName}' (${src})")
+    if (res?.success == true) {
+        res.sourceFlowId = sourceFlowId
+        res.sourceFlowName = srcName
+        res.name = cleanName
+    }
+    return res
 }
 
 synchronized Map mcpUpdateFlow(Long flowId, Map doc, String optionalNewName = null, String actor = "UI") {
@@ -1504,14 +1953,18 @@ synchronized Map mcpUpdateFlow(Long flowId, Map doc, String optionalNewName = nu
         ]
     }
 
-    List<Map> existingHistory = readFlowHistoryEntries(flowId, child, false)
+    Boolean histOn = isFlowHistoryEnabled()
+    List<Map> existingHistory = histOn ? readFlowHistoryEntries(flowId, child, false) : []
     int maxHistVer = existingHistory ? (existingHistory.collect { ((it.flowVersion ?: 1) as Number).intValue() }.max() ?: 1) : 1
-    int nextVer = Math.max(child.resolveFlowVersion(), maxHistVer) + 1
+    int nextVer = histOn ? (Math.max(child.resolveFlowVersion(), maxHistVer) + 1) : child.resolveFlowVersion()
     String targetName = (optionalNewName != null && optionalNewName.trim()) ? optionalNewName.trim() : (curMeta.name as String)
     String diffSummary = summarizeFlowVersionDiff(curMeta.name as String, oldDoc, targetName, doc, "Updated flow")
 
     Map updatedMeta = child.configureFromParent(targetName, doc, null, true, src, null, null, nextVer)
-    appendFlowHistorySnapshot(flowId, nextVer, updatedMeta.name as String, child.getFlowDocument(), src, diffSummary, existingHistory)
+    if (histOn) {
+        appendFlowHistorySnapshot(flowId, nextVer, updatedMeta.name as String, child.getFlowDocument(), src, diffSummary, existingHistory)
+    }
+    bumpFlowStateRevision()
     infoLog("Updated Flow #${flowId} '${updatedMeta.name}' -> v${nextVer} (${diffSummary}, via ${src})")
     scheduleDeferredBackup(4)
     Map summary = mcpListFlowsSummary()
@@ -1543,12 +1996,16 @@ synchronized Map mcpRenameFlow(Long flowId, String newName, String actor = "UI")
     if (clean == prevName) {
         return [success: true, flowId: flowId, name: prevName, flowVersion: child.resolveFlowVersion()]
     }
-    List<Map> existingHistory = readFlowHistoryEntries(flowId, child, false)
+    Boolean histOn = isFlowHistoryEnabled()
+    List<Map> existingHistory = histOn ? readFlowHistoryEntries(flowId, child, false) : []
     int maxHistVer = existingHistory ? (existingHistory.collect { ((it.flowVersion ?: 1) as Number).intValue() }.max() ?: 1) : 1
-    int nextVer = Math.max(child.resolveFlowVersion(), maxHistVer) + 1
+    int nextVer = histOn ? (Math.max(child.resolveFlowVersion(), maxHistVer) + 1) : child.resolveFlowVersion()
     Map meta = child.updateFlowNameFromParent(clean, src, nextVer)
     String renameSummary = "Renamed '${prevName}' -> '${meta.name}'"
-    appendFlowHistorySnapshot(flowId, nextVer, meta.name as String, child.getFlowDocument(), src, renameSummary, existingHistory)
+    if (histOn) {
+        appendFlowHistorySnapshot(flowId, nextVer, meta.name as String, child.getFlowDocument(), src, renameSummary, existingHistory)
+    }
+    bumpFlowStateRevision()
     infoLog("Renamed Flow #${flowId} to '${meta.name}' -> v${nextVer} (via ${src})")
     scheduleDeferredBackup(4)
     return [success: true, flowId: flowId, name: meta.name, flowVersion: nextVer, changeSummary: renameSummary]
@@ -1592,6 +2049,55 @@ synchronized Map mcpSetAllFlowsPaused(Boolean pauseFlag, String actor = "UI") {
     return [success: true, paused: targetPaused, updatedCount: changedCnt, summary: summary]
 }
 
+synchronized Map mcpResetFlowState(Long flowId, Boolean resetLocalVars = false, String actor = "UI") {
+    String src = (actor ?: "UI").toString()
+    Map denied = checkMcpWriteAllowed(src, "resetFlowState")
+    if (denied != null) return denied
+    def child = findFlowChildApp(flowId)
+    if (child == null) return [success: false, flowId: flowId, error: "Flow #${flowId} not found."]
+    Map res = child.resetFlowRuntimeState(resetLocalVars == true, src, false)
+    bumpFlowStateRevision()
+    infoLog("Reset runtime state on Flow #${flowId} '${res.name}' (resetLocalVars=${resetLocalVars == true}, via ${src})")
+    Map summary = mcpListFlowsSummary()
+    return res + [summary: summary]
+}
+
+synchronized Map mcpResetAllFlowsState(Boolean resetLocalVars = false, String actor = "UI") {
+    String src = (actor ?: "UI").toString()
+    Map denied = checkMcpWriteAllowed(src, "resetAllFlowsState")
+    if (denied != null) return denied
+    Boolean doVars = (resetLocalVars == true)
+    int resetCnt = 0
+    int totalWaits = 0
+    int totalRepeats = 0
+    int totalStays = 0
+    int totalVars = 0
+    getFlowChildAppsSorted().each { child ->
+        try {
+            Map r = child.resetFlowRuntimeState(doVars, src, true)
+            resetCnt++
+            totalWaits += ((r.clearedWaits ?: 0) as int)
+            totalRepeats += ((r.clearedRepeats ?: 0) as int)
+            totalStays += ((r.clearedStays ?: 0) as int)
+            totalVars += ((r.resetVarsCount ?: 0) as int)
+        } catch (Exception e) {
+            warnLog("Failed resetting runtime state on Flow #${child?.id}: ${e.message}")
+        }
+    }
+    bumpFlowStateRevision()
+    infoLog("Reset All executed across ${resetCnt} Flow(s): cleared ${totalWaits} wait(s), ${totalRepeats} repeat(s), ${totalStays} stays timer(s)${doVars ? ', reset ' + totalVars + ' local variable(s)' : ''} (via ${src})")
+    Map summary = mcpListFlowsSummary()
+    return [
+        success       : true,
+        resetCount    : resetCnt,
+        clearedWaits  : totalWaits,
+        clearedRepeats: totalRepeats,
+        clearedStays  : totalStays,
+        resetVarsCount: totalVars,
+        summary       : summary
+    ]
+}
+
 synchronized Map mcpDeleteFlow(Long flowId, String actor = "UI") {
     String src = (actor ?: "UI").toString()
     Map denied = checkMcpWriteAllowed(src, "deleteFlow")
@@ -1601,6 +2107,7 @@ synchronized Map mcpDeleteFlow(Long flowId, String actor = "UI") {
     String deletedName = child.getCleanFlowName()
     deleteChildApp(flowId)
     deleteFlowHistoryFile(flowId)
+    bumpFlowStateRevision()
     infoLog("Deleted Flow #${flowId} '${deletedName}' (via ${src})")
     scheduleDeferredBackup(4)
     Map summary = mcpListFlowsSummary(null, flowId)
@@ -1608,6 +2115,9 @@ synchronized Map mcpDeleteFlow(Long flowId, String actor = "UI") {
 }
 
 Map mcpGetFlowHistory(Long flowId, String actor = "UI") {
+    if (!isFlowHistoryEnabled()) {
+        return [success: false, flowId: flowId, historyDisabled: true, error: "Flow Version History is disabled in Flow Engine Settings."]
+    }
     String src = (actor ?: "UI").toString()
     def child = findFlowChildApp(flowId)
     if (child == null) {
@@ -1633,6 +2143,9 @@ Map mcpGetFlowHistory(Long flowId, String actor = "UI") {
 }
 
 synchronized Map mcpRevertFlowVersion(Long flowId, Integer targetVersion, String actor = "UI") {
+    if (!isFlowHistoryEnabled()) {
+        return [success: false, flowId: flowId, historyDisabled: true, error: "Flow Version History is disabled in Flow Engine Settings."]
+    }
     String src = (actor ?: "UI").toString()
     Map denied = checkMcpWriteAllowed(src, "revertFlowVersion")
     if (denied != null) return denied
@@ -1672,6 +2185,7 @@ synchronized Map mcpRevertFlowVersion(Long flowId, Integer targetVersion, String
     String revSummary = "Reverted to v${targetVersion}"
     Map updatedMeta = child.configureFromParent(restoredName, restoredDoc, null, true, "Revert to v${targetVersion} (${src})", null, null, nextVer)
     appendFlowHistorySnapshot(flowId, nextVer, updatedMeta.name as String, child.getFlowDocument(), src, revSummary, entries)
+    bumpFlowStateRevision()
     infoLog("Reverted Flow #${flowId} '${updatedMeta.name}' to v${targetVersion} -> v${nextVer} (via ${src})")
     scheduleDeferredBackup(4)
     return [
@@ -1715,16 +2229,17 @@ Map mcpExecuteFlowStep(Long flowId, String nodeId, Map overrideNode = null, Map 
     return res
 }
 
-Map mcpSimulateFlow(Long flowId, String actor = "UI") {
+Map mcpSimulateFlow(Long flowId, String actor = "UI", Map reqBody = null) {
     String src = (actor ?: "UI").toString()
     def child = findFlowChildApp(flowId)
     if (child == null) return [success: false, flowId: flowId, error: "Flow #${flowId} not found."]
+    String op = (reqBody?.op ?: "full").toString()
     if (src == "MCP" && isMcpReadLoggingEnabled()) {
-        infoLog("Simulated Flow #${flowId} '${child.getCleanFlowName()}' dry-run (via MCP)")
+        infoLog("Simulated Flow #${flowId} '${child.getCleanFlowName()}' dry-run (${op}, via MCP)")
     } else {
-        debugLog("Dry-run simulation requested for Flow #${flowId} (via ${src})")
+        debugLog("Dry-run simulation (${op}) requested for Flow #${flowId} (via ${src})")
     }
-    return child.simulateFlowDryRun()
+    return (reqBody instanceof Map) ? child.simulateFlowInteractive(reqBody) : child.simulateFlowDryRun()
 }
 
 void cancelWaitsOnChildFlow(Long flowId) {
@@ -1819,15 +2334,32 @@ void clearAllBackupFiles() {
     infoLog("Cleared ${known.size()} backup archive date(s) from File Manager")
 }
 
+Boolean isReservedInternalHubFileName(String rawFileName) {
+    String low = (rawFileName ?: "").toString().trim().toLowerCase()
+    if (!low) return false
+    return low.startsWith("rc_battery_") ||
+           low.startsWith("rc_bulk_updater") ||
+           low.startsWith("rc_device_metrics") ||
+           low.startsWith("rc_flow_builder") ||
+           low.startsWith("rc_hub_metrics")
+}
+
 synchronized Boolean appendTextToHubFile(String rawFileName, String textToAppend, Boolean addNewline = true) {
     String fn = (rawFileName ?: "").toString().trim()
-    if (!fn || !SAFE_APPEND_FILE_PATTERN.matcher(fn).matches() || fn.contains("..") || fn == "." || fn.toLowerCase().startsWith("rc_flow_builder")) {
+    if (!fn || !SAFE_APPEND_FILE_PATTERN.matcher(fn).matches() || fn.contains("..") || fn == "." || isReservedInternalHubFileName(fn)) {
         warnLog("Rejected appendTextToHubFile for unsafe fileName '${fn}'")
         return false
     }
     try {
         byte[] existing = null
-        try { existing = downloadHubFile(fn) } catch (Exception ignored) { existing = null }
+        try {
+            existing = downloadHubFile(fn)
+        } catch (java.nio.file.NoSuchFileException ignored) {
+            existing = null
+        } catch (Exception e) {
+            debugLog("appendTextToHubFile initial read note for '${fn}': ${e.message}")
+            existing = null
+        }
         String prevStr = (existing != null && existing.length > 0) ? new String(existing, "UTF-8") : ""
         String suffix = (addNewline != false) ? "\n" : ""
         String combined = prevStr + (textToAppend ?: "") + suffix
@@ -1917,7 +2449,10 @@ List<Map> readFlowHistoryEntries(Long flowId, def seedFromChild = null, Boolean 
         byte[] rawFile = null
         try {
             rawFile = downloadHubFile(fn)
-        } catch (Exception ignored) {
+        } catch (java.nio.file.NoSuchFileException ignored) {
+            rawFile = null
+        } catch (Exception e) {
+            debugLog("Could not read history file ${fn}: ${e.message}")
             rawFile = null
         }
         if (rawFile != null && rawFile.length > 0) {
@@ -2001,7 +2536,7 @@ Boolean writeFlowHistoryEntries(Long flowId, List<Map> entries) {
 }
 
 void appendFlowHistorySnapshot(Long flowId, int versionNum, String flowName, Map doc, String actor, String changeSummary, List<Map> baseEntries = null) {
-    if (flowId == null || doc == null) return
+    if (flowId == null || doc == null || !isFlowHistoryEnabled()) return
     List<Map> list = (baseEntries != null) ? new ArrayList<Map>(baseEntries) : readFlowHistoryEntries(flowId, null, false)
     list.removeIf { Map m -> ((m.flowVersion ?: 0) as Number).intValue() == versionNum }
     list << [
@@ -2019,7 +2554,10 @@ void deleteFlowHistoryFile(Long flowId) {
     if (flowId == null) return
     try {
         deleteHubFile(flowHistoryFileName(flowId))
-    } catch (Exception ignored) {}
+    } catch (java.nio.file.NoSuchFileException ignored) {
+    } catch (Exception e) {
+        debugLog("deleteFlowHistoryFile note for Flow #${flowId}: ${e.message}")
+    }
 }
 
 String summarizeFlowVersionDiff(String oldName, Map oldDoc, String newName, Map newDoc, String fallbackSummary = "Updated flow") {
@@ -2087,7 +2625,7 @@ String summarizeFlowVersionDiff(String oldName, Map oldDoc, String newName, Map 
     if (addedCnt == 0 && removedCnt == 0 && JsonOutput.toJson(dOld.edges ?: []) != JsonOutput.toJson(dNew.edges ?: [])) {
         parts << "Connections updated"
     }
-    if (dOld.retriggerMode != dNew.retriggerMode || JsonOutput.toJson(dOld.logging ?: []) != JsonOutput.toJson(dNew.logging ?: []) || JsonOutput.toJson(dOld.localVariables ?: []) != JsonOutput.toJson(dNew.localVariables ?: [])) {
+    if (dOld.retriggerMode != dNew.retriggerMode || (dOld.rebootPolicy ?: "default") != (dNew.rebootPolicy ?: "default") || JsonOutput.toJson(dOld.logging ?: []) != JsonOutput.toJson(dNew.logging ?: []) || JsonOutput.toJson(dOld.localVariables ?: []) != JsonOutput.toJson(dNew.localVariables ?: [])) {
         parts << "Settings updated"
     }
     if (parts.isEmpty() && layoutMoved) {
@@ -2098,7 +2636,7 @@ String summarizeFlowVersionDiff(String oldName, Map oldDoc, String newName, Map 
 
 def handleApiStaticAsset() {
     if (!isConstantTimeTokenValid(extractProvidedOAuthToken())) {
-        return render(status: 401, text: "Unauthorized")
+        return render(status: 401, contentType: "text/plain; charset=utf-8", data: "Unauthorized")
     }
     String k = (params?.k ?: "").toString().trim()
     Map<String, String> immHeaders = ["Cache-Control": "private, max-age=31536000, immutable"]
@@ -2120,7 +2658,7 @@ def handleApiStaticAsset() {
         case "canvas_js":
             return render(contentType: "application/javascript; charset=utf-8", headers: immHeaders, data: getCanvasJs())
         default:
-            return render(status: 404, text: "Not found")
+            return render(status: 404, contentType: "text/plain; charset=utf-8", data: "Not found")
     }
 }
 
@@ -2151,13 +2689,73 @@ private Map requireAuthJson(String endpointName = "api") {
     return null
 }
 
+private String extractProvidedEditorKey(Map body = null) {
+    String qp = (params?.editor_key ?: "").toString().trim()
+    if (qp) return qp
+    Map hdrs = (request?.headers instanceof Map) ? (Map) request.headers : [:]
+    for (Map.Entry entry : hdrs.entrySet()) {
+        if (entry.key != null && entry.key.toString().equalsIgnoreCase("X-Editor-Key")) {
+            def rawVal = entry.value
+            String hVal = (rawVal instanceof Collection)
+                ? (((Collection) rawVal).find { it != null }?.toString() ?: "")
+                : (rawVal?.toString() ?: "")
+            hVal = hVal.trim()
+            if (hVal) return hVal
+        }
+    }
+    if (body != null && body.editor_key != null) {
+        String bp = body.editor_key.toString().trim()
+        if (bp) return bp
+    }
+    return ""
+}
+
+private def requireEditorAuthJson(String routeLabel = "api", Map preParsedBody = null) {
+    if (requireAuthJson(routeLabel)) {
+        return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Unauthorized"}')
+    }
+    Map bodyMap = (preParsedBody != null) ? preParsedBody : ((request?.JSON instanceof Map) ? (Map) request.JSON : null)
+    if (!isConstantTimeEditorKeyValid(extractProvidedEditorKey(bodyMap))) {
+        warnLog("Rejected request with missing or invalid editor_key to ${routeLabel}")
+        return render(status: 403, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Forbidden: missing or invalid editor_key"}')
+    }
+    return null
+}
+
 private Long parseRequestFlowId(Map body = null) {
     def raw = (body != null) ? body.flowId : params.flowId
     return (raw != null && raw.toString().trim().isLong()) ? raw.toString().trim().toLong() : null
 }
 
+Map getTodaySolarHHmmMap() {
+    TimeZone tz = location?.timeZone ?: TimeZone.getDefault()
+    String dayKey = new Date().format("yyyy-MM-dd", tz)
+    Object rawCached = RUNTIME_META_CACHE.get("solarHHmm")
+    if (rawCached instanceof Map && ((Map) rawCached).day == dayKey) {
+        return (Map) rawCached
+    }
+    Date sr = null
+    Date ss = null
+    try {
+        Map sun = getSunriseAndSunset()
+        sr = sun?.sunrise as Date
+        ss = sun?.sunset as Date
+    } catch (Exception ignored) {}
+    if (sr == null) sr = location?.sunrise
+    if (ss == null) ss = location?.sunset
+    Map res = [
+        day        : dayKey,
+        sunriseHHmm: (sr != null) ? sr.format("HH:mm", tz) : null,
+        sunsetHHmm : (ss != null) ? ss.format("HH:mm", tz) : null
+    ]
+    if (res.sunriseHHmm || res.sunsetHHmm) {
+        RUNTIME_META_CACHE.put("solarHHmm", res)
+    }
+    return res
+}
+
 def handleApiBootstrap() {
-    if (requireAuthJson("/api/bootstrap")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
+    if (requireAuthJson("/api/bootstrap")) return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Unauthorized"}')
     long t0 = now()
     Map<Long, Object> authMap = getAuthorizedDeviceMap()
     Map summary = mcpListFlowsSummary(authMap)
@@ -2166,13 +2764,22 @@ def handleApiBootstrap() {
         initialFlowId = ((Map) ((List) summary.flows)[0]).id as Long
     }
     Map selectedFlow = (initialFlowId != null) ? mcpReadFlow(initialFlowId) : null
+    Map solarMap = getTodaySolarHHmmMap()
     Map payload = [
         success       : true,
         appId         : (app.id as Long),
         hubName       : (location?.name ?: "Hubitat"),
         curMode       : (location?.mode ?: ""),
         hsmStatus     : (location?.hsmStatus ?: "disarmed"),
-        showLiveValues: isShowCanvasLiveValues(),
+        hubTimeFormat : getHubTimeFormat(),
+        hubTimeZone   : getHubTimeZoneId(),
+        sunriseHHmm   : solarMap.sunriseHHmm,
+        sunsetHHmm    : solarMap.sunsetHHmm,
+        showLiveValues     : isShowCanvasLiveValues(),
+        verboseStatusLabels : isVerboseStatusLabels(),
+        singleLaneCanvasMode: isSingleLaneCanvasMode(),
+        flowHistoryEnabled  : isFlowHistoryEnabled(),
+        globalRebootPolicy : getGlobalRebootStatePolicy(),
         devices       : buildDeviceCatalogForUi(),
         modes         : buildModesCatalog(),
         hubVariables  : buildHubVariablesCatalog(),
@@ -2181,170 +2788,286 @@ def handleApiBootstrap() {
         activeFlow    : selectedFlow
     ]
     debugLog("Served /api/bootstrap (flowId=${initialFlowId}, flows=${summary.flowCount}, devs=${authMap.size()}) in ${now() - t0}ms")
-    return render(contentType: "application/json", data: JsonOutput.toJson(payload))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(payload))
 }
 
 def handleApiListFlows() {
-    if (requireAuthJson("/api/flows/list")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpListFlowsSummary()))
+    if (requireAuthJson("/api/flows/list")) return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Unauthorized"}')
+    String clientRev = (params?.rev ?: "").toString().trim()
+    Long curRev = getFlowStateRevision()
+    if (clientRev && clientRev == curRev.toString()) {
+        return render(contentType: "application/json; charset=utf-8", headers: ["Cache-Control": "no-store"], data: JsonOutput.toJson([success: true, unchanged: true, rev: curRev]))
+    }
+    return render(contentType: "application/json; charset=utf-8", headers: ["Cache-Control": "no-store"], data: JsonOutput.toJson(mcpListFlowsSummary()))
 }
 
 def handleApiGetFlow() {
-    if (requireAuthJson("/api/flows/get")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
+    if (requireAuthJson("/api/flows/get")) return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Unauthorized"}')
     Long flowId = parseRequestFlowId(null)
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpReadFlow(flowId)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpReadFlow(flowId)))
 }
 
 def handleApiFlowStatus() {
-    if (requireAuthJson("/api/flows/status")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
+    if (requireAuthJson("/api/flows/status")) return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Unauthorized"}')
     Long flowId = parseRequestFlowId(null)
+    String curMode = (location?.mode ?: "").toString()
+    String curHsm = (location?.hsmStatus ?: "disarmed").toString()
+    String statusRev = "${getFlowStateRevision()}_${curMode}_${curHsm}"
+    Boolean isLite = (params?.lite?.toString() == "1")
+    String clientRev = isLite ? (params?.rev ?: "").toString().trim() : ""
+    if (isLite && clientRev && (clientRev == statusRev || clientRev.startsWith(statusRev + "_"))) {
+        return render(contentType: "application/json; charset=utf-8", headers: ["Cache-Control": "no-store"], data: JsonOutput.toJson([success: true, id: flowId, unchanged: true, rev: clientRev]))
+    }
     def child = findFlowChildApp(flowId)
     if (child == null) {
-        return render(status: 404, contentType: "application/json", data: JsonOutput.toJson([success: false, flowId: flowId, error: "Flow #${flowId} not found"]))
+        return render(status: 404, contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([success: false, flowId: flowId, error: "Flow #${flowId} not found"]))
+    }
+    Long childLastMod = child.resolveLastModifiedAt()
+    String fullStatusRev = "${statusRev}_${child.resolveFlowVersion()}_${childLastMod ?: 0}"
+    if (isLite) {
+        if (clientRev && clientRev == fullStatusRev) {
+            return render(contentType: "application/json; charset=utf-8", headers: ["Cache-Control": "no-store"], data: JsonOutput.toJson([success: true, id: flowId, unchanged: true, rev: fullStatusRev]))
+        }
+        Map litePayload = [
+            success          : true,
+            id               : flowId,
+            rev              : fullStatusRev,
+            flowVersion      : child.resolveFlowVersion(),
+            lastModifiedAt   : childLastMod,
+            lastModifiedActor: child.resolveLastModifiedActor(),
+            paused           : child.isFlowPaused(),
+            lastExecSeq      : child.getLastExecSeq(),
+            executionState   : child.buildExecutionStateSummary()
+        ]
+        return render(contentType: "application/json; charset=utf-8", headers: ["Cache-Control": "no-store"], data: JsonOutput.toJson(litePayload))
     }
     Map statusPayload = child.getLiveStatusPayload()
+    Map solarSt = getTodaySolarHHmmMap()
+    statusPayload.rev = fullStatusRev
+    statusPayload.hubTimeFormat = getHubTimeFormat()
+    statusPayload.hubTimeZone = getHubTimeZoneId()
+    statusPayload.sunriseHHmm = solarSt.sunriseHHmm
+    statusPayload.sunsetHHmm = solarSt.sunsetHHmm
     statusPayload.allFlowsPaused = getAllFlowsPausedMap()
-    return render(contentType: "application/json", data: JsonOutput.toJson(statusPayload))
+    return render(contentType: "application/json; charset=utf-8", headers: ["Cache-Control": "no-store"], data: JsonOutput.toJson(statusPayload))
 }
 
 def handleApiFlowHistory() {
-    if (requireAuthJson("/api/flows/history")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
+    if (requireAuthJson("/api/flows/history")) return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Unauthorized"}')
     Long flowId = parseRequestFlowId(null)
     Map res = mcpGetFlowHistory(flowId, "UI")
-    return render(status: (res.success == false ? 404 : 200), contentType: "application/json", data: JsonOutput.toJson(res))
+    return render(status: (res.success == false ? 404 : 200), contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(res))
 }
 
 def handleApiRevertFlow() {
-    if (requireAuthJson("/api/flows/revert")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/revert", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
     Integer targetVer = (body.targetVersion != null && body.targetVersion.toString().trim().isInteger())
         ? body.targetVersion.toString().trim().toInteger()
         : null
     Map res = mcpRevertFlowVersion(fId, targetVer, "UI")
-    return render(contentType: "application/json", data: JsonOutput.toJson(res))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(res))
 }
 
 def handleApiValidateFlow() {
-    if (requireAuthJson("/api/flows/validate")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/validate", body)
+    if (authErr) return authErr
     Map doc = (body.document instanceof Map) ? (Map) body.document : body
     Long fId = parseRequestFlowId(body)
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpValidateFlowDocument(doc, fId)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpValidateFlowDocument(doc, fId)))
 }
 
 def handleApiCreateFlow() {
-    if (requireAuthJson("/api/flows/create")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/create", body)
+    if (authErr) return authErr
     String name = (body.name ?: "").toString()
     Boolean paused = (body.paused == true)
     Map doc = (body.document instanceof Map) ? (Map) body.document : buildStarterFlowDocument()
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpCreateFlow(name, doc, paused)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpCreateFlow(name, doc, paused)))
+}
+
+def handleApiDuplicateFlow() {
+    Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/duplicate", body)
+    if (authErr) return authErr
+    Long srcId = (body.sourceFlowId != null && body.sourceFlowId.toString().trim().isLong())
+        ? body.sourceFlowId.toString().trim().toLong()
+        : parseRequestFlowId(body)
+    String name = (body.name ?: "").toString()
+    Boolean paused = (body.paused != null) ? (body.paused == true) : null
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpDuplicateFlow(srcId, name, paused, "UI")))
 }
 
 def handleApiSaveFlow() {
-    if (requireAuthJson("/api/flows/save")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/save", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
     Map doc = (body.document instanceof Map) ? (Map) body.document : null
     String optName = (body.name != null) ? body.name.toString() : null
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpUpdateFlow(fId, doc, optName)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpUpdateFlow(fId, doc, optName)))
 }
 
 def handleApiRenameFlow() {
-    if (requireAuthJson("/api/flows/rename")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/rename", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpRenameFlow(fId, (body.name ?: "").toString())))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpRenameFlow(fId, (body.name ?: "").toString())))
 }
 
 def handleApiPauseFlow() {
-    if (requireAuthJson("/api/flows/pause")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/pause", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpSetFlowPaused(fId, body.paused == true)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpSetFlowPaused(fId, body.paused == true)))
 }
 
 def handleApiPauseAllFlows() {
-    if (requireAuthJson("/api/flows/pause-all")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpSetAllFlowsPaused(body.paused == true, "UI")))
+    def authErr = requireEditorAuthJson("/api/flows/pause-all", body)
+    if (authErr) return authErr
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpSetAllFlowsPaused(body.paused == true, "UI")))
+}
+
+def handleApiResetFlow() {
+    Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/reset", body)
+    if (authErr) return authErr
+    Long fId = parseRequestFlowId(body)
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpResetFlowState(fId, body.resetLocalVars == true, "UI")))
+}
+
+def handleApiResetAllFlows() {
+    Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/reset-all", body)
+    if (authErr) return authErr
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpResetAllFlowsState(body.resetLocalVars == true, "UI")))
 }
 
 def handleApiToggleEnabled() {
-    if (requireAuthJson("/api/toggleEnabled")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/toggleEnabled", body)
+    if (authErr) return authErr
     Boolean hubDisabled = (app.hasProperty("disabled") && app.disabled == true)
     Boolean curEnabled = (settings?.enableEngine != false) && !hubDisabled
     Boolean nextEnabled = (body.enabled != null) ? (body.enabled == true) : !curEnabled
     app.updateSetting("enableEngine", [value: nextEnabled ? "true" : "false", type: "bool"])
     Boolean effectiveEnabled = nextEnabled && !hubDisabled
     state.lastEngineDisabled = !effectiveEnabled
+    bumpFlowStateRevision()
     infoLog(effectiveEnabled
         ? "Automation Engine enabled (active Flows armed, via UI)."
         : "Automation Engine disabled (all Flow execution suspended, via UI).")
-    return render(contentType: "application/json", data: JsonOutput.toJson([
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([
         success    : true,
         enabled    : effectiveEnabled,
         paused     : !effectiveEnabled,
-        hubDisabled: hubDisabled
+        hubDisabled: hubDisabled,
+        summary    : mcpListFlowsSummary()
     ]))
 }
 
 def handleApiDeleteFlow() {
-    if (requireAuthJson("/api/flows/delete")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/delete", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpDeleteFlow(fId)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpDeleteFlow(fId)))
 }
 
 def handleApiRunFlow() {
-    if (requireAuthJson("/api/flows/run")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/run", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpRunFlowActions(fId, body.bypassConditions == true)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpRunFlowActions(fId, body.bypassConditions == true)))
 }
 
 def handleApiExecuteStep() {
-    if (requireAuthJson("/api/flows/execute-step")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/execute-step", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
     String nId = (body.nodeId ?: "").toString().trim()
     Map ovNode = (body.node instanceof Map) ? (Map) body.node : null
     Map ovReq = (body.requiredExpression instanceof Map) ? (Map) body.requiredExpression : null
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpExecuteFlowStep(fId, nId, ovNode, ovReq, "UI")))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpExecuteFlowStep(fId, nId, ovNode, ovReq, "UI")))
 }
 
 def handleApiSimulateFlow() {
-    if (requireAuthJson("/api/flows/simulate")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/flows/simulate", body)
+    if (authErr) return authErr
     Long fId = parseRequestFlowId(body)
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpSimulateFlow(fId)))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpSimulateFlow(fId, "UI", body)))
 }
 
 def handleApiExportBundle() {
-    if (requireAuthJson("/api/backup/export")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
+    if (requireAuthJson("/api/backup/export")) return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"success":false,"error":"Unauthorized"}')
     infoLog("Exported Flows JSON bundle (via UI)")
-    return render(contentType: "application/json", data: JsonOutput.prettyPrint(JsonOutput.toJson(buildExportBundleMap())))
+    String todayStr = new Date().format("yyyy-MM-dd", location?.timeZone ?: TimeZone.getDefault())
+    return render(
+        contentType: "application/json; charset=utf-8",
+        headers: ["Content-Disposition": "attachment; filename=\"rc_flow_builder_flows_${todayStr}.json\""],
+        data: JsonOutput.prettyPrint(JsonOutput.toJson(buildExportBundleMap()))
+    )
 }
 
 def handleApiBackupNow() {
-    if (requireAuthJson("/api/backup/now")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
-    return render(contentType: "application/json", data: JsonOutput.toJson(mcpBackupAllFlowsNow("UI")))
+    def authErr = requireEditorAuthJson("/api/backup/now")
+    if (authErr) return authErr
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpBackupAllFlowsNow("UI")))
 }
 
 def handleApiClearBackups() {
-    if (requireAuthJson("/api/backup/clear")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
+    def authErr = requireEditorAuthJson("/api/backup/clear")
+    if (authErr) return authErr
     clearAllBackupFiles()
-    return render(contentType: "application/json", data: JsonOutput.toJson([success: true]))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([success: true]))
 }
 
 def handleApiImportBundle() {
-    if (requireAuthJson("/api/backup/import")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/backup/import", body)
+    if (authErr) return authErr
+    if (!(body.flows instanceof List)) {
+        List<Map> exportedRules = normalizeHubitatExportJsonToStatusList(body)
+        if (!exportedRules.isEmpty()) {
+            if (exportedRules.size() > 250) {
+                return render(status: 400, contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([success: false, error: "Export file exceeds 250 rules limit"]))
+            }
+            int impCnt = 0
+            int skipCnt = 0
+            List<String> expErrs = []
+            exportedRules.each { Map stData ->
+                Map res = importSingleSourceAppToFlow("exportImportClone", stData, true, false)
+                if (res.skipped == true) skipCnt++
+                else if (res.success == true) impCnt++
+                else expErrs << "${res.name ?: 'Exported Rule'}: ${res.error ?: 'Validation failed'}"
+            }
+            if (impCnt > 0) {
+                backupAllFlowsToFileManager(false, "Export/Import/Clone JSON Import")
+            }
+            Map summary = mcpListFlowsSummary()
+            infoLog("Imported ${impCnt} Flow(s) from Hubitat Export/Import/Clone JSON (${skipCnt} already imported, ${expErrs.size()} error(s), via UI)")
+            return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([
+                success    : expErrs.isEmpty(),
+                importedCnt: impCnt,
+                skippedCnt : skipCnt,
+                errors     : expErrs,
+                summary    : summary
+            ]))
+        }
+    }
     List flowsIn = (body.flows instanceof List) ? (List) body.flows : []
     if (flowsIn.size() > 250) {
-        return render(status: 400, contentType: "application/json", data: JsonOutput.toJson([success: false, error: "Import bundle exceeds 250 flows limit"]))
+        return render(status: 400, contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([success: false, error: "Import bundle exceeds 250 flows limit"]))
     }
     int createdCnt = 0
     List<String> errs = []
@@ -2354,7 +3077,9 @@ def handleApiImportBundle() {
         Boolean paused = (item.paused != false)
         Map doc = (item.document instanceof Map) ? new LinkedHashMap((Map) item.document) : null
         if (doc != null) {
-            doc.origin = "Import from JSON"
+            String itemOrig = (item.origin ?: "").toString().trim()
+            String docOrig = (doc.origin ?: "").toString().trim()
+            doc.origin = (itemOrig && itemOrig != "Manually") ? itemOrig : ((docOrig && docOrig != "Manually") ? docOrig : "Import from JSON")
             doc.remove("createdAt")
             Map res = mcpCreateFlow(fName, doc, paused, true, "JSON Bundle Import")
             if (res.success == true) {
@@ -2375,7 +3100,7 @@ def handleApiImportBundle() {
     }
     Map summary = mcpListFlowsSummary()
     infoLog("Imported ${createdCnt} Flow(s) from JSON bundle (${errs.size()} error(s), via UI)")
-    return render(contentType: "application/json", data: JsonOutput.toJson([
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([
         success    : errs.isEmpty(),
         importedCnt: createdCnt,
         errors     : errs,
@@ -2384,36 +3109,47 @@ def handleApiImportBundle() {
 }
 
 def handleApiImportSourceFlow() {
-    if (requireAuthJson("/api/import/source-flow")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/import/source-flow", body)
+    if (authErr) return authErr
     Map statusData = (body.statusData instanceof Map) ? (Map) body.statusData : null
     if (statusData == null) {
-        return render(status: 400, contentType: "application/json", data: JsonOutput.toJson([success: false, error: "Missing statusData payload."]))
+        return render(status: 400, contentType: "application/json; charset=utf-8", data: JsonOutput.toJson([success: false, error: "Missing statusData payload."]))
     }
     Boolean skipExisting = (body.skipExisting != false)
     Boolean enableImportedFlow = (body.enableImportedFlow == true)
     String srcType = (body.sourceType ?: "").toString()
     Map result = importSingleSourceAppToFlow(srcType, statusData, skipExisting, enableImportedFlow)
-    return render(contentType: "application/json", data: JsonOutput.toJson(result))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(result))
 }
 
 def handleApiAnalyzeSourceFlows() {
-    if (requireAuthJson("/api/import/source-flows/analyze")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/import/source-flows/analyze", body)
+    if (authErr) return authErr
     List items = (body.items instanceof List) ? (List) body.items : []
     String srcType = (body.sourceType ?: "").toString()
     Map result = analyzeSourceAppsBatch(srcType, items)
-    return render(contentType: "application/json", data: JsonOutput.toJson(result))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(result))
+}
+
+def handleApiParseExportJson() {
+    Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/import/export-json/parse", body)
+    if (authErr) return authErr
+    Map result = parseHubitatExportJsonCandidates(body)
+    return render(status: (result.success == true ? 200 : 400), contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(result))
 }
 
 def handleApiSetVariable() {
-    if (requireAuthJson("/api/variables/set")) return render(status: 401, contentType: "application/json", data: '{"success":false,"error":"Unauthorized"}')
     Map body = (request.JSON instanceof Map) ? (Map) request.JSON : [:]
+    def authErr = requireEditorAuthJson("/api/variables/set", body)
+    if (authErr) return authErr
     String scope = (body.scope ?: "local").toString()
     String varName = (body.name ?: body.varName ?: "").toString()
     Long fId = parseRequestFlowId(body)
     Map res = mcpSetVariable(scope, varName, body.value, fId, "UI")
-    return render(contentType: "application/json", data: JsonOutput.toJson(res))
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(res))
 }
 
 Map buildStarterFlowDocument() {
@@ -2427,6 +3163,7 @@ Map buildStarterFlowDocument() {
         version           : 1,
         origin            : "Manually",
         retriggerMode     : "restart",
+        rebootPolicy      : "default",
         logging           : ["triggers", "actions"],
         requiredExpression: [
             enabled             : false,
@@ -2452,12 +3189,14 @@ Map buildStarterFlowDocument() {
 
 String escapeHtml(String s) {
     if (!s) return ""
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 }
 
 #include rcHubFlowBuilder.HubFlowBuilderCanvas
+#include rcHubFlowBuilder.HubFlowBuilderCanvasHistory
 #include rcHubFlowBuilder.HubFlowBuilderCanvasInspector
 #include rcHubFlowBuilder.HubFlowBuilderCanvasRenderer
+#include rcHubFlowBuilder.HubFlowBuilderCanvasSimulator
 #include rcHubFlowBuilder.HubFlowBuilderImporter
 #include rcHubFlowBuilder.HubFlowBuilderImporterBasicRules
 #include rcHubFlowBuilder.HubFlowBuilderImporterButtonLighting

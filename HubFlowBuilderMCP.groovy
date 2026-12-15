@@ -15,6 +15,7 @@ Set<String> getMcpMutatingToolNames() {
         "backup_flows_now",
         "create_flow",
         "delete_flow",
+        "duplicate_flow",
         "rename_flow",
         "revert_flow_version",
         "run_flow_actions",
@@ -40,36 +41,36 @@ List<String> getMcpAllowedToolNames() {
     }
     List<String> allTools = new ArrayList<String>(readTools)
     allTools.addAll(getMcpMutatingToolNames())
-    allTools.sort { String a, String b -> a.toLowerCase() <=> b.toLowerCase() }
+    allTools.sort { String a, String b -> nordicSortKey(a) <=> nordicSortKey(b) }
     return allTools
 }
 
 def handleMcpHttpGet() {
     if (requireAuthJson("/mcp")) {
-        return render(status: 401, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Unauthorized"}}')
+        return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Unauthorized"}}')
     }
     if (!isMcpServerEnabled()) {
         warnLog("[MCP] Rejected GET /mcp: MCP Server is disabled in Configuration.")
-        return render(status: 403, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32003,"message":"Hub Flow Builder MCP Server is disabled in Configuration."}}')
+        return render(status: 403, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32003,"message":"Hub Flow Builder MCP Server is disabled in Configuration."}}')
     }
     // Per MCP Streamable HTTP (2025-03-26), return 405 on GET when standalone SSE streaming is not offered
-    return render(status: 405, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32601,"message":"SSE stream not offered; send JSON-RPC 2.0 POST requests."}}')
+    return render(status: 405, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32601,"message":"SSE stream not offered; send JSON-RPC 2.0 POST requests."}}')
 }
 
 def handleMcpHttpDelete() {
     if (requireAuthJson("/mcp")) {
-        return render(status: 401, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Unauthorized"}}')
+        return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Unauthorized"}}')
     }
-    return render(status: 200, contentType: "application/json", data: '{"ok":true}')
+    return render(status: 200, contentType: "application/json; charset=utf-8", data: '{"ok":true}')
 }
 
 def handleMcpHttpPost() {
     if (requireAuthJson("/mcp")) {
-        return render(status: 401, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Unauthorized"}}')
+        return render(status: 401, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Unauthorized"}}')
     }
     if (!isMcpServerEnabled()) {
         warnLog("[MCP] Rejected POST /mcp: MCP Server is disabled in Configuration.")
-        return render(status: 403, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32003,"message":"Hub Flow Builder MCP Server is disabled. Enable MCP Server in Hub Flow Builder Configuration."}}')
+        return render(status: 403, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32003,"message":"Hub Flow Builder MCP Server is disabled. Enable MCP Server in Hub Flow Builder Configuration."}}')
     }
 
     Object parsedBody = null
@@ -77,13 +78,13 @@ def handleMcpHttpPost() {
         parsedBody = request?.JSON
     } catch (Exception e) {
         warnLog("[MCP] Invalid JSON-RPC payload: ${e.message}")
-        return render(status: 400, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error: invalid JSON payload"}}')
+        return render(status: 400, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error: invalid JSON payload"}}')
     }
 
     if (parsedBody instanceof List) {
         List batchIn = (List) parsedBody
         if (batchIn.isEmpty()) {
-            return render(status: 400, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request: empty batch"}}')
+            return render(status: 400, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request: empty batch"}}')
         }
         List<Map> responses = []
         batchIn.each { def item ->
@@ -95,21 +96,21 @@ def handleMcpHttpPost() {
             }
         }
         if (responses.isEmpty()) {
-            return render(status: 202, contentType: "application/json", data: "")
+            return render(status: 202, contentType: "application/json; charset=utf-8", data: "")
         }
-        return render(status: 200, contentType: "application/json", data: JsonOutput.toJson(responses))
+        return render(status: 200, contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(responses))
     }
 
     if (!(parsedBody instanceof Map)) {
         warnLog("[MCP] Rejected non-object JSON-RPC payload")
-        return render(status: 400, contentType: "application/json", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request: expected JSON-RPC object"}}')
+        return render(status: 400, contentType: "application/json; charset=utf-8", data: '{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request: expected JSON-RPC object"}}')
     }
 
     Map singleResp = dispatchSingleMcpJsonRpc((Map) parsedBody)
     if (singleResp == null) {
-        return render(status: 202, contentType: "application/json", data: "")
+        return render(status: 202, contentType: "application/json; charset=utf-8", data: "")
     }
-    return render(status: 200, contentType: "application/json", data: JsonOutput.toJson(singleResp))
+    return render(status: 200, contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(singleResp))
 }
 
 Map dispatchSingleMcpJsonRpc(Map msg) {
@@ -151,7 +152,7 @@ Map dispatchSingleMcpJsonRpc(Map msg) {
                         ],
                         serverInfo     : [
                             name   : "hub-flow-builder",
-                            version: "1.1.1"
+                            version: (this.definitionData?.version ?: "1.2.0").toString()
                         ],
                         instructions   : "Hub Flow Builder native MCP server (${modeLabel} mode). Call get_flow_schema and list_hub_devices to inspect valid node types and device/mode IDs before creating or updating Flow DAG documents."
                     ]
@@ -335,6 +336,18 @@ Map executeMcpToolCall(String toolName, Map args) {
                 if (res?.name) opDetail = "-> '${res.name}'"
                 break
 
+            case "duplicate_flow":
+                def rawSrcId = (args.sourceFlowId != null) ? args.sourceFlowId : args.flowId
+                Long srcFlowId = (rawSrcId != null && rawSrcId.toString().trim().isLong()) ? rawSrcId.toString().trim().toLong() : null
+                String dupName = (args.name ?: "").toString()
+                Boolean dupPaused = (args.paused != null) ? (args.paused == true || args.paused?.toString()?.equalsIgnoreCase("true")) : null
+                res = (srcFlowId != null)
+                    ? mcpDuplicateFlow(srcFlowId, dupName, dupPaused, "MCP")
+                    : [success: false, error: "Missing required numeric 'sourceFlowId'."]
+                if (res?.summary instanceof Map) res.remove("summary")
+                if (res?.name) opDetail = "#${srcFlowId} -> '${res.name}'"
+                break
+
             case "revert_flow_version":
                 Integer targetVer = (args.targetVersion != null && args.targetVersion.toString().trim().isInteger())
                     ? args.targetVersion.toString().trim().toInteger()
@@ -466,7 +479,7 @@ List<Map> buildMcpToolDefinitions() {
         ],
         [
             name       : "list_flows",
-            description: "List all installed Flows sorted alphabetically with status badges (Active, Waiting, Paused, Required Expression false), referenced device names, and backup timestamps.",
+            description: "List all installed Flows sorted alphabetically with status badges (Ready, Waiting, Repeating, Gated / Required Expression False, Paused), referenced device names, and backup timestamps.",
             inputSchema: [
                 type                : "object",
                 properties          : [:],
@@ -574,6 +587,20 @@ List<Map> buildMcpToolDefinitions() {
                 ]
             ],
             [
+                name       : "duplicate_flow",
+                description: "Duplicate an existing Flow into a new Flow with a custom name.",
+                inputSchema: [
+                    type                : "object",
+                    properties          : [
+                        name        : [type: "string", description: "Display name for the duplicated Flow"],
+                        paused      : [type: "boolean", description: "Optional initial Paused state (defaults to copying source Flow state)"],
+                        sourceFlowId: [type: "integer", description: "Numeric Flow ID of the existing Flow to duplicate"]
+                    ],
+                    required            : ["sourceFlowId", "name"],
+                    additionalProperties: false
+                ]
+            ],
+            [
                 name       : "rename_flow",
                 description: "Rename an existing Flow.",
                 inputSchema: [
@@ -657,6 +684,6 @@ List<Map> buildMcpToolDefinitions() {
         ])
     }
 
-    tools.sort { Map a, Map b -> (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() }
+    tools.sort { Map a, Map b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) }
     return tools
 }

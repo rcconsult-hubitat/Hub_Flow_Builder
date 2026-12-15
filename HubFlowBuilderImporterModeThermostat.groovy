@@ -447,7 +447,7 @@ Map translateModeManagerStatusToFlow(Map statusData) {
         return [success: false, sourceAppId: sourceAppId, name: cleanName, error: "Mode Manager #${sourceAppId} has no configured Time, Presence, Button, or Switch mode triggers yet."]
     }
 
-    List<String> loggingList = brParseBool(valMap.logging, false) ? ["events", "triggers", "actions"] : ["triggers", "actions"]
+    List<String> loggingList = ["triggers", "actions"]
     Map flowDoc = [
         version           : 1,
         origin            : "Import from Mode Manager",
@@ -792,7 +792,7 @@ Map translateThermostatSchedulerStatusToFlow(Map statusData) {
     }
 
     reqConds << [id: "req_therm_hold", type: "variable", config: [scope: "local", varName: "thermostatHold", operator: "eq", compareSource: "constant", value: "false"]]
-    List<String> loggingList = brParseBool(valMap.logging, false) ? ["events", "triggers", "actions"] : ["triggers", "actions"]
+    List<String> loggingList = ["triggers", "actions"]
     Map flowDoc = [
         version           : 1,
         origin            : "Import from Thermostat Scheduler",

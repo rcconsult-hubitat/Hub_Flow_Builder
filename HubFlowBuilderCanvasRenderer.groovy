@@ -133,6 +133,8 @@ String getCanvasRendererJs() {
           }
         } else if (type === 'periodic') {
           docSchedules.push(cfg.cronExpression ? ('Cron ' + cfg.cronExpression) : ('Every ' + (cfg.everyValue || 5) + ' ' + (cfg.everyUnit || 'minutes')));
+        } else if (type === 'deviceHealth') {
+          if (docSchedules.indexOf('Device Health Check (every 15m)') === -1) docSchedules.push('Device Health Check (every 15m)');
         } else if (type === 'sunriseSunset') {
           docSchedules.push(formatTimePointVerbose(cfg.anchor || 'sunset', '00:00', cfg.offsetMinutes));
         }
@@ -145,6 +147,11 @@ String getCanvasRendererJs() {
           scanTokens(cfg.value);
         } else if (type === 'setMode') {
           addModeRef(cfg.modeId !== undefined && cfg.modeId !== null && cfg.modeId !== '' ? cfg.modeId : cfg.modeName);
+        } else if (type === 'setModeLighting' && cfg.presets && typeof cfg.presets === 'object') {
+          Object.keys(cfg.presets).forEach(function(mk) {
+            var pe = cfg.presets[mk];
+            if (mk !== 'default' && pe && (pe.action === 'on' || pe.action === 'off')) addModeRef(mk);
+          });
         } else if (type === 'setHsm') {
           addHsmRef('HSM', cfg.operation || 'disarm');
         } else if (type === 'runFlow') {
@@ -159,6 +166,9 @@ String getCanvasRendererJs() {
       });
       if (kind === 'wait' && type === 'waitUntilTime' && cfg.timeVariable) {
         addVar('global', cfg.timeVariable);
+      }
+      if (kind === 'wait' && type === 'waitForEvent') {
+        inspectNodeCfg('trigger', cfg.eventType || 'switch', cfg);
       }
       scanTokens(cfg.message);
       scanTokens(cfg.text);
@@ -175,6 +185,16 @@ String getCanvasRendererJs() {
       if (!n || typeof n !== 'object') return;
       var cfg = (n.config && typeof n.config === 'object') ? n.config : {};
       inspectNodeCfg(n.kind, n.type, cfg);
+      if (n.kind === 'trigger' && Array.isArray(cfg.additionalTriggers)) {
+        cfg.additionalTriggers.forEach(function(sub) {
+          if (sub && typeof sub === 'object') inspectNodeCfg('trigger', sub.type, sub.config || {});
+        });
+      }
+      if (n.kind === 'action' && Array.isArray(cfg.additionalActions)) {
+        cfg.additionalActions.forEach(function(sub) {
+          if (sub && typeof sub === 'object') inspectNodeCfg('action', sub.type, sub.config || {});
+        });
+      }
       walkCondGrp(cfg);
       if (Array.isArray(cfg.branches)) {
         cfg.branches.forEach(walkCondGrp);
@@ -235,7 +255,7 @@ String getCanvasRendererJs() {
     if (hdrBtn) hdrBtn.setAttribute('aria-expanded', state.attrPanelOpen ? 'true' : 'false');
 
     if (!state.activeFlowId || !state.doc) {
-      bodyEl.innerHTML = '<div style="color:var(--hfb-muted);font-size:12px;">Select a Flow above to view its attributes.</div>';
+      bodyEl.innerHTML = '<div style="color:var(--hfb-muted);font-size:0.875rem;">Select a Flow above to view its attributes.</div>';
       var listEmpty = document.getElementById('flowListEl');
       if (listEmpty) listEmpty.style.paddingBottom = Math.max(panelEl.offsetHeight + 10, 48) + 'px';
       return;
@@ -243,36 +263,71 @@ String getCanvasRendererJs() {
 
     var usage = collectActiveDocUsage(state.doc);
     var createdTs = state.activeFlowCreatedAt || state.doc.createdAt || null;
-    var createdTxt = createdTs ? new Date(Number(createdTs)).toLocaleString() : '--';
+    var createdTxt = createdTs ? formatDateTimeForHub(createdTs) : '--';
     var lastModTs = state.activeFlowLastModifiedAt || createdTs || null;
-    var lastModTxt = lastModTs ? new Date(Number(lastModTs)).toLocaleString() : '--';
+    var lastModTxt = lastModTs ? formatDateTimeForHub(lastModTs) : '--';
     var originTxt = state.activeFlowOrigin || state.doc.origin || 'Manually';
 
     var trigTs = state.activeFlowLastTriggeredAt || null;
     var runCnt = Number(state.activeFlowRunCount || 0);
-    var trigTxt = (trigTs ? new Date(Number(trigTs)).toLocaleString() : 'Never') + ' · ' + runCnt + ' run' + (runCnt === 1 ? '' : 's');
+    var trigTxt = (trigTs ? formatDateTimeForHub(trigTs) : 'Never') + ' · ' + runCnt + ' run' + (runCnt === 1 ? '' : 's');
+
+    var lsExecAttr = (state.liveStatus && state.liveStatus.executionState) ? state.liveStatus.executionState : null;
+    var isVerbAttr = Boolean(state.verboseStatusLabels || (lsExecAttr && lsExecAttr.verbose));
+    var stToneAttr = state.paused ? 'muted' : (lsExecAttr && lsExecAttr.tone ? lsExecAttr.tone : 'ok');
+    var stLblAttr = state.paused ? 'Paused' : (lsExecAttr && lsExecAttr.label ? lsExecAttr.label : 'Ready');
+    var stPillClsAttr = stToneAttr === 'ok' ? 'hfb-pill-ok' : (stToneAttr === 'info' ? 'hfb-pill-info' : (stToneAttr === 'warn' ? 'hfb-pill-warn' : 'hfb-pill-muted'));
+    var stDetBaseAttr = (!state.paused && lsExecAttr && lsExecAttr.detail) ? String(lsExecAttr.detail) : '';
+    var stCountdownHtmlAttr = '';
+    if (!state.paused && lsExecAttr && lsExecAttr.nextDueEpoch) {
+      var stRemAttr = Math.max(Math.ceil((Number(lsExecAttr.nextDueEpoch) - Date.now()) / 1000), 0);
+      stCountdownHtmlAttr = ' <span data-hfb-due="' + Number(lsExecAttr.nextDueEpoch) + '" data-hfb-mode="paren">(' + stRemAttr + 's)</span>';
+    }
+    var stateAttrHtml = isVerbAttr
+      ? ('<span class="hfb-pill is-verbose ' + stPillClsAttr + '"><span>' + esc(stLblAttr) + stCountdownHtmlAttr + '</span></span>' +
+          (stDetBaseAttr && stDetBaseAttr !== stLblAttr ? ('<div style="color:var(--hfb-muted);font-size:0.875rem;margin-top:3px;">' + esc(stDetBaseAttr) + '</div>') : ''))
+      : ('<span class="hfb-pill ' + stPillClsAttr + '">' + esc(stLblAttr) + '</span>' +
+          (stDetBaseAttr ? (' <span style="color:var(--hfb-muted);font-size:0.875rem;">&middot; ' + esc(stDetBaseAttr) + stCountdownHtmlAttr + '</span>') : stCountdownHtmlAttr));
 
     var retrigLbl = RETRIGGER_LABELS[state.doc.retriggerMode || 'restart'] || humanizeCamel(state.doc.retriggerMode || 'restart');
     var pWaits = (state.liveStatus && Array.isArray(state.liveStatus.pendingWaits)) ? state.liveStatus.pendingWaits : [];
+    var tStays = (state.liveStatus && Array.isArray(state.liveStatus.triggerStaysTimers)) ? state.liveStatus.triggerStaysTimers : [];
     var aRepeats = (state.liveStatus && state.liveStatus.activeRepeats && typeof state.liveStatus.activeRepeats === 'object') ? Object.keys(state.liveStatus.activeRepeats).length : 0;
-    var waitSummary = '0 active waits';
+    var waitSummaryHtml = '0 active waits';
+    var summaryParts = [];
     if (pWaits.length > 0) {
-      var firstRem = (pWaits[0].remainingSeconds !== null && pWaits[0].remainingSeconds !== undefined) ? (' (' + pWaits[0].remainingSeconds + 's)') : '';
-      waitSummary = pWaits.length + ' waiting' + firstRem;
+      var pwDue = pWaits[0].resumeEpoch || pWaits[0].holdDeadlineEpoch || pWaits[0].timeoutEpoch || null;
+      if (pwDue) {
+        var pwRem = Math.max(Math.ceil((Number(pwDue) - Date.now()) / 1000), 0);
+        summaryParts.push(pWaits.length + ' waiting <span data-hfb-due="' + Number(pwDue) + '" data-hfb-mode="paren">(' + pwRem + 's)</span>');
+      } else {
+        var firstRem = (pWaits[0].remainingSeconds !== null && pWaits[0].remainingSeconds !== undefined) ? (' (' + pWaits[0].remainingSeconds + 's)') : '';
+        summaryParts.push(esc(pWaits.length + ' waiting' + firstRem));
+      }
+    }
+    if (tStays.length > 0) {
+      var tsDue = tStays[0].deadlineEpoch || null;
+      if (tsDue) {
+        var tsRem = Math.max(Math.ceil((Number(tsDue) - Date.now()) / 1000), 0);
+        summaryParts.push(tStays.length + ' trigger wait <span data-hfb-due="' + Number(tsDue) + '" data-hfb-mode="paren">(' + tsRem + 's)</span>');
+      } else {
+        summaryParts.push(esc(tStays.length + ' trigger wait'));
+      }
     }
     if (aRepeats > 0) {
-      waitSummary += ' · ' + aRepeats + ' repeat' + (aRepeats === 1 ? '' : 's');
+      summaryParts.push(esc(aRepeats + ' repeat' + (aRepeats === 1 ? '' : 's')));
     }
+    if (summaryParts.length > 0) waitSummaryHtml = summaryParts.join(' &middot; ');
 
     var schedTxt = 'None';
     if (!state.paused && state.activeFlowNextScheduleEpoch) {
-      var nxtStr = new Date(Number(state.activeFlowNextScheduleEpoch)).toLocaleString();
+      var nxtStr = formatDateTimeForHub(state.activeFlowNextScheduleEpoch);
       schedTxt = (state.activeFlowNextScheduleLabel ? (state.activeFlowNextScheduleLabel + ' · ') : '') + nxtStr;
     } else if (usage.docSchedules.length > 0) {
       schedTxt = usage.docSchedules.join(', ') + (state.paused ? ' (Paused)' : '');
     }
 
-    var mutedNone = '<span style="color:var(--hfb-muted);font-size:11.5px;">None</span>';
+    var mutedNone = '<span style="color:var(--hfb-muted);font-size:0.875rem;">None</span>';
 
     var devHtml = usage.devices.length === 0
       ? mutedNone
@@ -302,12 +357,22 @@ String getCanvasRendererJs() {
         }).join('') + '</div>');
 
     var verNum = Number(state.activeFlowVersion || 1);
-    bodyEl.innerHTML =
-      '<div class="hfb-attr-group">' +
-        '<div class="hfb-attr-row">' +
+    var histBtnEl = document.getElementById('historyDrawerBtn');
+    if (histBtnEl) {
+      histBtnEl.style.display = state.flowHistoryEnabled ? '' : 'none';
+      if (histBtnEl.parentElement && histBtnEl.parentElement.classList.contains('hfb-attr-ftr-grid')) {
+        histBtnEl.parentElement.style.gridTemplateColumns = state.flowHistoryEnabled ? '1fr 1fr' : '1fr';
+      }
+    }
+    var verRowHtml = state.flowHistoryEnabled
+      ? ('<div class="hfb-attr-row">' +
           '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-rotate-left"></i><span>Version</span></span></div>' +
           '<div class="hfb-attr-val"><button type="button" id="attrVersionHistBtn" class="hfb-attr-chip" title="Open Version History &amp; Revert">v' + verNum + ' &middot; History</button></div>' +
-        '</div>' +
+        '</div>')
+      : '';
+    bodyEl.innerHTML =
+      '<div class="hfb-attr-group">' +
+        verRowHtml +
         '<div class="hfb-attr-row">' +
           '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-circle-info"></i><span>Origin</span></span></div>' +
           '<div class="hfb-attr-val">' + esc(originTxt) + '</div>' +
@@ -323,12 +388,16 @@ String getCanvasRendererJs() {
       '</div>' +
       '<div class="hfb-attr-group">' +
         '<div class="hfb-attr-row">' +
+          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-circle-play"></i><span>State</span></span></div>' +
+          '<div class="hfb-attr-val" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">' + stateAttrHtml + '</div>' +
+        '</div>' +
+        '<div class="hfb-attr-row">' +
           '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-bolt"></i><span>Last triggered &amp; runs</span></span></div>' +
           '<div class="hfb-attr-val">' + esc(trigTxt) + '</div>' +
         '</div>' +
         '<div class="hfb-attr-row">' +
           '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-hourglass-half"></i><span>Re-trigger &amp; active waits</span></span></div>' +
-          '<div class="hfb-attr-val">' + esc(retrigLbl + ' · ' + waitSummary) + '</div>' +
+          '<div class="hfb-attr-val">' + esc(retrigLbl) + ' &middot; ' + waitSummaryHtml + '</div>' +
         '</div>' +
         '<div class="hfb-attr-row">' +
           '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-stopwatch"></i><span>Schedules &amp; timers</span></span></div>' +
@@ -337,19 +406,19 @@ String getCanvasRendererJs() {
       '</div>' +
       '<div class="hfb-attr-group">' +
         '<div class="hfb-attr-row">' +
-          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-lightbulb"></i><span>Devices in use</span></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:10px;">' + usage.devices.length + '</span></div>' +
+          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-lightbulb"></i><span>Devices in use</span></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:0.75rem;">' + usage.devices.length + '</span></div>' +
           devHtml +
         '</div>' +
         '<div class="hfb-attr-row">' +
-          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-brackets-curly"></i><span>Variables in use</span><button type="button" id="attrManageVarsBtn" class="hfb-attr-plus-btn" title="Manage Flow Local Variables &amp; Hubitat Global Variables" aria-label="Manage Variables"><i class="fa-regular fa-plus"></i></button></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:10px;">' + usage.variables.length + '</span></div>' +
+          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-brackets-curly"></i><span>Variables in use</span><button type="button" id="attrManageVarsBtn" class="hfb-attr-plus-btn" title="Manage Flow Local Variables &amp; Hubitat Global Variables" aria-label="Manage Variables"><i class="fa-regular fa-plus"></i></button></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:0.75rem;">' + usage.variables.length + '</span></div>' +
           varHtml +
         '</div>' +
         '<div class="hfb-attr-row">' +
-          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-shield-halved"></i><span>Modes &amp; HSM in use</span></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:10px;">' + usage.modesAndHsm.length + '</span></div>' +
+          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-shield-halved"></i><span>Modes &amp; HSM in use</span></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:0.75rem;">' + usage.modesAndHsm.length + '</span></div>' +
           modeHsmHtml +
         '</div>' +
         '<div class="hfb-attr-row">' +
-          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-diagram-project"></i><span>Linked flows</span></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:10px;">' + usage.linkedFlows.length + '</span></div>' +
+          '<div class="hfb-attr-lbl"><span class="hfb-attr-lbl-grp"><i class="fa-regular fa-diagram-project"></i><span>Linked flows</span></span><span class="hfb-pill hfb-pill-muted" style="padding:0 6px;font-size:0.75rem;">' + usage.linkedFlows.length + '</span></div>' +
           linkedHtml +
         '</div>' +
       '</div>';
@@ -378,16 +447,7 @@ String getCanvasRendererJs() {
       b.onclick = function() {
         var targetRid = Number(b.getAttribute('data-link-fid'));
         if (!targetRid || targetRid === state.activeFlowId) return;
-        var doSwitch = function() {
-          apiGet('/api/flows/get', { flowId: targetRid }).then(function(res) {
-            if (res && res.success) applyLoadedFlow(res);
-          });
-        };
-        if (state.dirty) {
-          openConfirmModal('Discard Unsaved Changes', 'Switch flows and discard unsaved changes to <strong>' + esc(state.activeFlowName) + '</strong>?', 'Discard Changes', true, doSwitch);
-          return;
-        }
-        doSwitch();
+        requestSwitchToFlow(targetRid);
       };
     });
 
@@ -412,14 +472,14 @@ String getCanvasRendererJs() {
     nameEl.disabled = !hasFlow;
     nameEl.value = state.activeFlowName || '';
     syncTitleInputSize();
-    ['jsonEditorBtn', 'runNowBtn', 'simulateBtn', 'historyDrawerBtn', 'traceDrawerBtn', 'deleteFlowBtn', 'saveFlowBtn'].forEach(function(btnId) {
+    ['jsonEditorBtn', 'runNowBtn', 'simulateBtn', 'resetFlowStateBtn', 'historyDrawerBtn', 'traceDrawerBtn', 'deleteFlowBtn', 'saveFlowBtn'].forEach(function(btnId) {
       var bEl = document.getElementById(btnId);
       if (bEl) bEl.disabled = !hasFlow;
     });
     var verBadge = document.getElementById('toolbarVersionBadge');
     var verTxt = document.getElementById('toolbarVersionText');
     if (verBadge) {
-      verBadge.style.display = hasFlow ? 'inline-flex' : 'none';
+      verBadge.style.display = (hasFlow && state.flowHistoryEnabled) ? 'inline-flex' : 'none';
       verBadge.disabled = !hasFlow;
       if (verTxt) verTxt.textContent = 'v' + Number(state.activeFlowVersion || 1);
     }
@@ -439,85 +499,261 @@ String getCanvasRendererJs() {
     document.getElementById('layoutDirLabel').textContent = state.layoutDir === 'TB' ? 'Top-Down' : 'Left-Right';
   }
 
-  function renderFlowSidebar() {
-    var box = document.getElementById('flowListEl');
-    var q = (state.searchQuery || '').toLowerCase();
-    var clrBtn = document.getElementById('flowSearchClearBtn');
-    if (clrBtn) clrBtn.style.display = q ? 'inline-flex' : 'none';
-    var filtered = state.flows
-      .filter(function(r) { return !q || String(r.name || '').toLowerCase().indexOf(q) !== -1; })
-      .sort(function(a, b) {
-        return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }) || ((Number(a.id) || 0) - (Number(b.id) || 0));
+''' + "\n" + '''
+  function closeInspectorPaneImmediate() {
+    document.querySelectorAll('.p-dropdown.hfb-pv-dropdown.p-overlay-open').forEach(function(dd) {
+      if (dd._pvClose) dd._pvClose();
+    });
+    var insBody = document.getElementById('inspectorBody');
+    cleanupCanvasPrimeDropdowns(insBody);
+    state.selectedNodeId = null;
+    var insDrw = document.getElementById('inspectorDrawer');
+    if (insDrw) insDrw.style.display = 'none';
+  }
+
+  function requestSwitchToFlow(targetRid) {
+    var rid = Number(targetRid);
+    if (!rid || rid === Number(state.activeFlowId)) return;
+    var insDrw = document.getElementById('inspectorDrawer');
+    if (document.activeElement && insDrw && insDrw.contains(document.activeElement)) {
+      try { document.activeElement.blur(); } catch (eBlur) {}
+    }
+    var executeSwitch = function() {
+      closeInspectorPaneImmediate();
+      apiGet('/api/flows/get', { flowId: rid }).then(function(res) {
+        if (res && res.success) applyLoadedFlow(res);
       });
-    if (filtered.length === 0) {
-      box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--hfb-muted);font-size:12.5px;">No matching flows</div>';
+    };
+    if (state.dirty) {
+      document.querySelectorAll('.p-dropdown.hfb-pv-dropdown.p-overlay-open').forEach(function(dd) {
+        if (dd._pvClose) dd._pvClose();
+      });
+      openConfirmModal('Discard Unsaved Changes', 'Close the step editor, discard unsaved changes to <strong>' + esc(state.activeFlowName) + '</strong>, and switch flows?', 'Discard & Switch', true, executeSwitch);
       return;
     }
-    box.innerHTML = filtered.map(function(r) {
-      var isPaused = Boolean(r.paused);
-      var pIcon = isPaused ? 'fa-pause' : 'fa-play';
-      var pTitle = isPaused ? 'Paused - click to Resume' : 'Active - click to Pause';
-      var waitTag = (!isPaused && (r.pendingWaitCount || 0) > 0)
-        ? ('<span class="hfb-pill hfb-pill-info">Waiting (' + r.pendingWaitCount + ')</span>')
-        : '';
-      var act = (r.id === state.activeFlowId) ? ' active' : '';
-      return '<div class="hfb-flow-item' + act + '" data-fid="' + r.id + '">' +
-        '<div class="hfb-flow-item-hdr">' +
-          '<button type="button" class="hfb-flow-status-btn ' + (isPaused ? 'is-paused' : 'is-active') + '" data-pause-fid="' + r.id + '" data-paused="' + isPaused + '" title="' + pTitle + '" aria-label="' + pTitle + '"><i class="fa-regular ' + pIcon + '"></i></button>' +
-          '<div class="hfb-flow-item-title" title="' + esc(r.name) + '">' + esc(r.name) + '</div>' +
-          waitTag +
-        '</div>' +
-      '</div>';
-    }).join('');
-    box.querySelectorAll('button[data-pause-fid]').forEach(function(pBtn) {
-      pBtn.addEventListener('click', function(e) {
+    executeSwitch();
+  }
+
+  var sidebarSeenSigById = {};
+  var sidebarFlashUntilById = {};
+  var sidebarFlashTimer = null;
+  var sidebarSeededOnce = false;
+
+  function scheduleSidebarFlashCleanup() {
+    if (sidebarFlashTimer) clearTimeout(sidebarFlashTimer);
+    var nowMs = Date.now();
+    var earliest = null;
+    Object.keys(sidebarFlashUntilById).forEach(function(fid) {
+      var u = Number(sidebarFlashUntilById[fid] || 0);
+      if (u <= nowMs) delete sidebarFlashUntilById[fid];
+      else if (earliest === null || u < earliest) earliest = u;
+    });
+    if (earliest !== null) {
+      sidebarFlashTimer = setTimeout(function() {
+        sidebarFlashTimer = null;
+        renderFlowSidebar();
+        scheduleSidebarFlashCleanup();
+      }, Math.max(earliest - nowMs + 40, 80));
+    }
+  }
+
+  function computeSidebarItemModel(r) {
+    var fidStr = String(r.id);
+    var isPaused = Boolean(r.paused);
+    var pIcon = isPaused ? 'fa-pause' : 'fa-play';
+    var pTitle = isPaused ? 'Paused - click to Resume' : 'Active - click to Pause';
+    var es = r.executionState || {};
+    var isVerbSb = Boolean(state.verboseStatusLabels || es.verbose);
+    var isEngineOffSb = (es.code === 'enginePaused');
+    var isSelfExecuting = Boolean(r.id === state.activeFlowId && state.liveExecAnimNodeId && !isPaused && !isEngineOffSb);
+    var baseLbl = isSelfExecuting ? 'Executing' : ((isVerbSb ? (es.label || es.shortLabel) : es.shortLabel) || (isPaused ? 'Paused' : ((r.pendingWaitCount || 0) > 0 ? ('Waiting (' + r.pendingWaitCount + ')') : 'Ready')));
+    var dueEpSb = (!isPaused && !isSelfExecuting && isVerbSb && es.nextDueEpoch) ? Number(es.nextDueEpoch) : 0;
+    var shortLbl = baseLbl;
+    if (dueEpSb > 0) {
+      var remSb = Math.max(Math.ceil((dueEpSb - Date.now()) / 1000), 0);
+      shortLbl = baseLbl + ' \u00b7 ' + remSb + 's';
+    }
+    var tone = isSelfExecuting ? 'info' : (es.tone || (isPaused ? 'muted' : ((r.pendingWaitCount || 0) > 0 ? 'info' : 'ok')));
+    var pillCls = tone === 'ok' ? 'hfb-pill-ok' : (tone === 'info' ? 'hfb-pill-info' : (tone === 'warn' ? 'hfb-pill-warn' : 'hfb-pill-muted'));
+    var pillTitle = String(es.detail ? (baseLbl + ' \u00b7 ' + es.detail) : (es.label || baseLbl));
+    var curSig = String(isPaused) + '|' + String(isVerbSb) + '|' + baseLbl + '|' + pillTitle + '|' + String(r.lastExecSeq || 0);
+    if (!sidebarSeededOnce || sidebarSeenSigById[fidStr] === undefined) {
+      sidebarSeenSigById[fidStr] = curSig;
+    } else if (sidebarSeenSigById[fidStr] !== curSig) {
+      sidebarSeenSigById[fidStr] = curSig;
+      sidebarFlashUntilById[fidStr] = Date.now() + 1150;
+      scheduleSidebarFlashCleanup();
+    }
+    var sbFlashCls = (sidebarFlashUntilById[fidStr] && sidebarFlashUntilById[fidStr] > Date.now()) ? ' hfb-pill-flash-once' : '';
+    return {
+      isPaused: isPaused,
+      isVerbose: isVerbSb,
+      pIcon: pIcon,
+      pTitle: pTitle,
+      baseLbl: baseLbl,
+      shortLbl: shortLbl,
+      dueEpoch: dueEpSb,
+      pillFullCls: 'hfb-pill' + (isVerbSb ? ' is-verbose ' : ' ') + pillCls + sbFlashCls,
+      pillTitle: pillTitle,
+      isActive: (Number(r.id) === Number(state.activeFlowId))
+    };
+  }
+
+  function ensureFlowSidebarDelegation(box) {
+    if (!box || box._hfbSidebarBound) return;
+    box._hfbSidebarBound = true;
+    var pendingDownFid = null;
+    var pendingDownTs = 0;
+
+    box.addEventListener('mousedown', function(e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('button[data-pause-fid]')) {
+        pendingDownFid = null;
+        return;
+      }
+      var itemEl = e.target && e.target.closest ? e.target.closest('.hfb-flow-item') : null;
+      if (!itemEl) {
+        pendingDownFid = null;
+        return;
+      }
+      pendingDownFid = Number(itemEl.getAttribute('data-fid'));
+      pendingDownTs = Date.now();
+    });
+
+    box.addEventListener('mouseup', function(e) {
+      if (!pendingDownFid) return;
+      var fid = pendingDownFid;
+      var dt = Date.now() - pendingDownTs;
+      pendingDownFid = null;
+      if (e.target && e.target.closest && e.target.closest('button[data-pause-fid]')) return;
+      if (dt < 1200) {
+        box._lastHandledSwitchFid = fid;
+        box._lastHandledSwitchTs = Date.now();
+        requestSwitchToFlow(fid);
+      }
+    });
+
+    box.addEventListener('click', function(e) {
+      var pauseBtn = e.target && e.target.closest ? e.target.closest('button[data-pause-fid]') : null;
+      if (pauseBtn) {
         e.preventDefault();
         e.stopPropagation();
-        var rid = Number(pBtn.getAttribute('data-pause-fid'));
-        var curPaused = pBtn.getAttribute('data-paused') === 'true';
-        pBtn.disabled = true;
-        apiPost('/api/flows/pause', { flowId: rid, paused: !curPaused }).then(function(res) {
+        var prid = Number(pauseBtn.getAttribute('data-pause-fid'));
+        var curPaused = pauseBtn.getAttribute('data-paused') === 'true';
+        pauseBtn.disabled = true;
+        apiPost('/api/flows/pause', { flowId: prid, paused: !curPaused }).then(function(res) {
+          pauseBtn.disabled = false;
           if (res && res.success) {
             if (res.summary && Array.isArray(res.summary.flows)) {
               state.flows = res.summary.flows;
             }
-            if (Number(rid) === Number(state.activeFlowId)) {
+            if (Number(prid) === Number(state.activeFlowId)) {
               state.paused = Boolean(res.paused);
               syncToolbar();
               renderFlowAttributesPanel();
               pollLiveFlowStatus();
             }
             renderFlowSidebar();
-            broadcastFlowPauseSync({ flowId: rid, paused: Boolean(res.paused) });
-            showBanner(res.paused ? 'Flow paused' : 'Flow resumed', 'info', 2200);
-          } else {
-            pBtn.disabled = false;
+            broadcastFlowPauseSync({ flowId: prid, paused: Boolean(res.paused) });
           }
-        }).catch(function() { pBtn.disabled = false; });
-      });
+        }).catch(function() { pauseBtn.disabled = false; });
+        return;
+      }
+      var itemEl = e.target && e.target.closest ? e.target.closest('.hfb-flow-item') : null;
+      if (!itemEl) return;
+      var rid = Number(itemEl.getAttribute('data-fid'));
+      if (box._lastHandledSwitchFid === rid && (Date.now() - (box._lastHandledSwitchTs || 0)) < 450) return;
+      requestSwitchToFlow(rid);
     });
-    box.querySelectorAll('.hfb-flow-item').forEach(function(el) {
-      el.addEventListener('click', function(e) {
-        if (e.target && e.target.closest && e.target.closest('button[data-pause-fid]')) return;
-        var rid = Number(el.getAttribute('data-fid'));
-        if (rid === state.activeFlowId) return;
-        var loadTarget = function() {
-          apiGet('/api/flows/get', { flowId: rid }).then(function(res) {
-            if (res && res.success) applyLoadedFlow(res);
-          });
-        };
-        if (state.dirty) {
-          openConfirmModal('Discard Unsaved Changes', 'Switch flows and discard unsaved changes to <strong>' + esc(state.activeFlowName) + '</strong>?', 'Discard Changes', true, loadTarget);
-          return;
-        }
-        loadTarget();
+  }
+
+  function renderFlowSidebar() {
+    var box = document.getElementById('flowListEl');
+    if (!box) return;
+    ensureFlowSidebarDelegation(box);
+    var q = (state.searchQuery || '').toLowerCase();
+    var clrBtn = document.getElementById('flowSearchClearBtn');
+    if (clrBtn) clrBtn.style.display = q ? 'inline-flex' : 'none';
+    var filtered = state.flows
+      .filter(function(r) { return !q || String(r.name || '').toLowerCase().indexOf(q) !== -1; })
+      .sort(function(a, b) {
+        return String(a.name || '').localeCompare(String(b.name || ''), 'da', { numeric: true, sensitivity: 'base' }) || ((Number(a.id) || 0) - (Number(b.id) || 0));
       });
-    });
+    if (filtered.length === 0) {
+      box.removeAttribute('data-flow-ids');
+      box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--hfb-muted);font-size:0.875rem;">No matching flows</div>';
+      return;
+    }
+''' + "\n" + '''
+    var sigIds = filtered.map(function(r) { return String(r.id); }).join(',');
+    if (box.getAttribute('data-flow-ids') === sigIds) {
+      var byId = {};
+      filtered.forEach(function(r) { byId[String(r.id)] = r; });
+      var existingEls = box.querySelectorAll('.hfb-flow-item');
+      if (existingEls.length === filtered.length) {
+        existingEls.forEach(function(el) {
+          var fidStr = el.getAttribute('data-fid');
+          var rObj = byId[fidStr];
+          if (!rObj) return;
+          var m = computeSidebarItemModel(rObj);
+          el.classList.toggle('active', m.isActive);
+          el.classList.toggle('is-verbose', m.isVerbose);
+          var pBtn = el.querySelector('button[data-pause-fid]');
+          if (pBtn) {
+            pBtn.className = 'hfb-flow-status-btn ' + (m.isPaused ? 'is-paused' : 'is-active');
+            pBtn.setAttribute('data-paused', String(m.isPaused));
+            pBtn.setAttribute('title', m.pTitle);
+            pBtn.setAttribute('aria-label', m.pTitle);
+            var pIco = pBtn.querySelector('i');
+            if (pIco) pIco.className = 'fa-regular ' + m.pIcon;
+          }
+          var tEl = el.querySelector('.hfb-flow-item-title');
+          if (tEl && tEl.textContent !== String(rObj.name || '')) {
+            tEl.textContent = String(rObj.name || '');
+            tEl.setAttribute('title', String(rObj.name || ''));
+          }
+          var pillEl = el.querySelector('.hfb-pill');
+          if (pillEl) {
+            pillEl.className = m.pillFullCls;
+            pillEl.setAttribute('title', m.pillTitle);
+            if (m.dueEpoch > 0) {
+              pillEl.setAttribute('data-hfb-due', String(m.dueEpoch));
+              pillEl.setAttribute('data-hfb-mode', 'label-due');
+              pillEl.setAttribute('data-hfb-prefix', m.baseLbl);
+            } else {
+              pillEl.removeAttribute('data-hfb-due');
+              pillEl.removeAttribute('data-hfb-mode');
+              pillEl.removeAttribute('data-hfb-prefix');
+            }
+            if (pillEl.textContent !== m.shortLbl) pillEl.textContent = m.shortLbl;
+          }
+        });
+        sidebarSeededOnce = true;
+        return;
+      }
+    }
+    box.setAttribute('data-flow-ids', sigIds);
+    box.innerHTML = filtered.map(function(r) {
+      var m = computeSidebarItemModel(r);
+      var dueAttrsSb = m.dueEpoch > 0
+        ? (' data-hfb-due="' + m.dueEpoch + '" data-hfb-mode="label-due" data-hfb-prefix="' + esc(m.baseLbl) + '"')
+        : '';
+      var stateTag = '<span class="' + m.pillFullCls + '" title="' + esc(m.pillTitle) + '"' + dueAttrsSb + '>' + esc(m.shortLbl) + '</span>';
+      var act = (m.isActive ? ' active' : '') + (m.isVerbose ? ' is-verbose' : '');
+      return '<div class="hfb-flow-item' + act + '" data-fid="' + r.id + '">' +
+        '<div class="hfb-flow-item-hdr">' +
+          '<button type="button" class="hfb-flow-status-btn ' + (m.isPaused ? 'is-paused' : 'is-active') + '" data-pause-fid="' + r.id + '" data-paused="' + m.isPaused + '" title="' + m.pTitle + '" aria-label="' + m.pTitle + '"><i class="fa-regular ' + m.pIcon + '"></i></button>' +
+          '<div class="hfb-flow-item-title" title="' + esc(r.name) + '">' + esc(r.name) + '</div>' +
+          stateTag +
+        '</div>' +
+      '</div>';
+    }).join('');
+    sidebarSeededOnce = true;
   }
 
   function renderEmptyCanvas() {
     document.getElementById('edgesSvg').innerHTML = '';
-    document.getElementById('nodesLayer').innerHTML = '<div style="padding:80px;color:var(--hfb-muted);font-size:15px;">Select a flow on the left or click <strong>+ New Flow</strong> to begin.</div>';
+    document.getElementById('nodesLayer').innerHTML = '<div style="padding:80px;color:var(--hfb-muted);font-size:1.25rem;">Select a flow on the left or click <strong><i class="fa-regular fa-plus"></i> New Flow</strong> to begin.</div>';
     if (!CFG.embed) renderFlowAttributesPanel();
   }
 
@@ -561,7 +797,7 @@ String getCanvasRendererJs() {
     });
 
     var pos = {};
-    var reqDim = sizes['__req__'] || { w: 280, h: 96 };
+    var reqDim = sizes['__req__'] || { w: 450, h: 96 };
 
     if (state.layoutDir === 'TB') {
       var CENTER_X = 360;
@@ -580,13 +816,13 @@ String getCanvasRendererJs() {
         var totalW = 0;
         var rowMaxH = 0;
         row.forEach(function(n, idx) {
-          var d = sizes[n.id] || { w: 240, h: 92 };
+          var d = sizes[n.id] || { w: 450, h: 92 };
           totalW += d.w + (idx > 0 ? GAP_X : 0);
           if (d.h > rowMaxH) rowMaxH = d.h;
         });
         var curX = CENTER_X - totalW / 2;
         row.forEach(function(n) {
-          var d = sizes[n.id] || { w: 240, h: 92 };
+          var d = sizes[n.id] || { w: 450, h: 92 };
           pos[n.id] = { x: Math.round(curX), y: Math.round(curY + (rowMaxH - d.h) / 2), w: d.w, h: d.h };
           curX += d.w + GAP_X;
         });
@@ -609,13 +845,13 @@ String getCanvasRendererJs() {
         var totalH = 0;
         var colMaxW = 0;
         col.forEach(function(n, idx) {
-          var d = sizes[n.id] || { w: 240, h: 92 };
+          var d = sizes[n.id] || { w: 450, h: 92 };
           totalH += d.h + (idx > 0 ? GAP_COL_Y : 0);
           if (d.w > colMaxW) colMaxW = d.w;
         });
         var curColY = CENTER_Y - totalH / 2;
         col.forEach(function(n) {
-          var d = sizes[n.id] || { w: 240, h: 92 };
+          var d = sizes[n.id] || { w: 450, h: 92 };
           pos[n.id] = { x: Math.round(curColX + (colMaxW - d.w) / 2), y: Math.round(curColY), w: d.w, h: d.h };
           curColY += d.h + GAP_COL_Y;
         });
@@ -640,6 +876,81 @@ String getCanvasRendererJs() {
 
 String getCanvasJsPart2() {
     return '''
+  function computeActiveLiveGlowMap() {
+    var glowMap = {};
+    if (state.simSession && state.simSession.active) return glowMap;
+    if (!state.doc || state.paused) return glowMap;
+    var ls = state.liveStatus;
+    if (ls && ls.executionState && ls.executionState.code === 'enginePaused') return glowMap;
+
+    if (state.liveExecAnimNodeId) {
+      glowMap[state.liveExecAnimNodeId] = (state.liveExecAnimNodeId === '__req__') ? 'gate' : 'exec';
+      return glowMap;
+    }
+
+    var req = state.doc.requiredExpression || { enabled: false };
+    var reqLive = (ls && ls.requiredExpression) ? ls.requiredExpression : null;
+    if (req.enabled && reqLive && reqLive.passed === false) {
+      glowMap['__req__'] = 'gate';
+      return glowMap;
+    }
+
+    var hasMidFlowWaitOrRepeat = false;
+    var hasHoldingTrigger = false;
+    if (ls) {
+      (ls.pendingWaits || []).forEach(function(w) {
+        if (w && w.nodeId) { glowMap[w.nodeId] = 'wait'; hasMidFlowWaitOrRepeat = true; }
+      });
+      if (ls.activeRepeats && typeof ls.activeRepeats === 'object') {
+        Object.keys(ls.activeRepeats).forEach(function(rk) {
+          var rObj = ls.activeRepeats[rk];
+          var rnid = (rObj && rObj.nodeId) ? rObj.nodeId : rk;
+          if (rnid) { glowMap[rnid] = 'repeat'; hasMidFlowWaitOrRepeat = true; }
+        });
+      }
+      (ls.triggerStaysTimers || []).forEach(function(t) {
+        if (t && t.nodeId) { glowMap[t.nodeId] = 'hold'; hasHoldingTrigger = true; }
+      });
+    }
+    if (hasMidFlowWaitOrRepeat) {
+      var retrigMode = (state.doc.retriggerMode || 'restart');
+      if (retrigMode === 'restart' || retrigMode === 'parallel') {
+        (state.doc.nodes || []).forEach(function(n) {
+          if (n && n.kind === 'trigger' && !n.disabled && !glowMap[n.id]) {
+            glowMap[n.id] = 'retriggerArmed';
+          }
+        });
+      }
+      return glowMap;
+    }
+    if (hasHoldingTrigger) return glowMap;
+
+    (state.doc.nodes || []).forEach(function(n) {
+      if (n && n.kind === 'trigger' && !n.disabled) {
+        glowMap[n.id] = 'armed';
+      }
+    });
+    return glowMap;
+  }
+
+  function syncLiveGlowClassesInDom() {
+    var nodesEl = document.getElementById('nodesLayer');
+    if (!nodesEl) return;
+    var glowMap = computeActiveLiveGlowMap();
+    nodesEl.querySelectorAll('.hfb-node').forEach(function(el) {
+      var nid = el.getAttribute('data-nid');
+      var gKind = nid ? glowMap[nid] : null;
+      el.classList.toggle('live-running-node', Boolean(gKind && gKind !== 'gate' && gKind !== 'retriggerArmed'));
+      el.classList.toggle('live-gate-blocked-node', gKind === 'gate');
+      el.classList.toggle('live-retrigger-armed-node', gKind === 'retriggerArmed');
+      var execDecPill = el.querySelector('.hfb-exec-dec-pill');
+      if (execDecPill) {
+        var showExecBranch = Boolean(!state.simSession && state.liveExecAnimNodeId === nid && state.liveExecAnimPort);
+        execDecPill.style.display = showExecBranch ? '' : 'none';
+      }
+    });
+  }
+
   function renderCanvas() {
     if (!state.doc) return renderEmptyCanvas();
     var doc = state.doc;
@@ -651,21 +962,30 @@ String getCanvasJsPart2() {
     var curDiff = (state.dirty && state.savedDoc) ? (state.cachedDiff || computeFlowDiff()) : null;
     var nodeDiffMap = curDiff ? curDiff.nodeDiffStatus : {};
 
+    var simEval = (state.simSession && state.simSession.active && state.simSession.evaluation) ? state.simSession.evaluation : null;
+    var activeEvalSource = simEval || state.liveStatus;
+    var isEffectivePaused = simEval
+      ? Boolean(state.simSession && state.simSession.sandbox && state.simSession.sandbox.simPaused)
+      : Boolean(state.paused || (state.liveStatus && state.liveStatus.executionState && state.liveStatus.executionState.code === 'enginePaused'));
+    var liveGlowMap = computeActiveLiveGlowMap();
     var req = doc.requiredExpression || { enabled: false, operator: 'all', cancelPendingOnFalse: false, conditions: [] };
-    var reqLive = (state.liveStatus && state.liveStatus.requiredExpression) ? state.liveStatus.requiredExpression : null;
+    var reqLive = (activeEvalSource && activeEvalSource.requiredExpression) ? activeEvalSource.requiredExpression : null;
     var reqPill = !req.enabled
       ? '<span class="hfb-pill hfb-pill-muted">Disabled</span>'
-      : ((reqLive && reqLive.passed === false) ? '<span class="hfb-pill hfb-pill-err">FALSE</span>' : '<span class="hfb-pill hfb-pill-ok">TRUE</span>');
+      : (isEffectivePaused
+          ? '<span class="hfb-pill hfb-pill-muted">Paused</span>'
+          : ((reqLive && reqLive.passed === false) ? '<span class="hfb-pill hfb-pill-err">FALSE</span>' : '<span class="hfb-pill hfb-pill-ok">TRUE</span>'));
+    var reqSimCls = (state.simulatedIds && state.simulatedIds['__req__'] ? ' sim-hit' : '') + (state.simCursorId === '__req__' ? ' sim-cursor' : '');
+    var reqLiveGlowCls = liveGlowMap['__req__'] === 'gate' ? ' live-gate-blocked-node' : (liveGlowMap['__req__'] ? ' live-running-node' : '');
     var reqDiffBadge = nodeDiffMap['__req__'] ? '<span class="hfb-pill hfb-pill-warn">EDITED</span>' : '';
     var reqDiffCls = nodeDiffMap['__req__'] ? ' diff-modified' : '';
-    var reqOpVerbose = GROUP_OP_LABELS[req.operator || 'all'] || 'All True';
-    var retrigVerbose = RETRIGGER_LABELS[doc.retriggerMode || 'restart'] || humanizeCamel(doc.retriggerMode || 'restart');
+    var showReqItemEvals = Boolean(req.enabled && !isEffectivePaused && reqLive && Array.isArray(reqLive.details) && (!nodeDiffMap['__req__'] || simEval));
 
     cardHtmlParts.push(
-      '<div class="hfb-node hfb-node-req' + reqDiffCls + (state.selectedNodeId === '__req__' ? ' selected' : '') + '" data-nid="__req__" style="left:0px;top:0px;">' +
+      '<div class="hfb-node hfb-node-req' + reqDiffCls + reqSimCls + reqLiveGlowCls + (state.selectedNodeId === '__req__' ? ' selected' : '') + '" data-nid="__req__" style="left:0px;top:0px;">' +
         '<div class="hfb-node-hdr"><span class="hfb-node-kind kind-req"><i class="fa-regular fa-shield-halved"></i> <span>Gate &amp; Settings</span></span><span style="display:inline-flex;gap:4px;align-items:center;">' + reqDiffBadge + reqPill + '</span></div>' +
-        '<div class="hfb-node-title"><i class="hfb-node-title-ico fa-regular fa-shield-halved"></i><span>Required Expression (' + esc(reqOpVerbose) + ') &middot; ' + esc(retrigVerbose) + '</span></div>' +
-        '<div class="hfb-node-sub">' + renderReqCardBodyHtml(doc) + '</div>' +
+        '<div class="hfb-node-title"><i class="hfb-node-title-ico fa-regular fa-shield-halved"></i><span>Required Expression</span></div>' +
+        '<div class="hfb-node-sub">' + renderReqCardBodyHtml(doc, showReqItemEvals ? reqLive.details : null) + '</div>' +
       '</div>'
     );
 
@@ -673,36 +993,91 @@ String getCanvasJsPart2() {
     (doc.nodes || []).forEach(function(n) {
       nodeByIdMap[n.id] = n;
       var selCls = (state.selectedNodeId === n.id) ? ' selected' : '';
-      var simCls = state.simulatedIds[n.id] ? ' sim-hit' : '';
+      var simCls = (state.simulatedIds[n.id] ? ' sim-hit' : '') + (state.simCursorId === n.id ? ' sim-cursor' : '') + (state.simWaitingId === n.id ? ' sim-waiting' : '');
       var dStat = nodeDiffMap[n.id] || '';
       var diffCls = dStat === 'added' ? ' diff-added' : (dStat === 'modified' ? ' diff-modified' : '');
       var diffPill = dStat === 'added'
         ? '<span class="hfb-pill hfb-pill-ok">NEW</span>'
         : (dStat === 'modified' ? '<span class="hfb-pill hfb-pill-warn">EDITED</span>' : '');
+      var simStepBadge = '';
+      if (state.simWaitingId === n.id) {
+        simStepBadge = '<span class="hfb-pill hfb-pill-warn"><i class="fa-regular fa-pause" aria-hidden="true"></i> WAITING</span>';
+      } else if (state.simCursorId === n.id) {
+        simStepBadge = '<span class="hfb-pill hfb-pill-info"><i class="fa-regular fa-play" aria-hidden="true"></i> NEXT</span>';
+      } else if (state.simStepNums && state.simStepNums[n.id]) {
+        simStepBadge = '<span class="hfb-pill hfb-pill-ok">#' + esc(String(state.simStepNums[n.id])) + '</span>';
+      }
       var liveBadge = '';
-      if (state.liveStatus) {
-        var waits = (state.liveStatus.pendingWaits || []).filter(function(w) { return w.nodeId === n.id; });
+      var gKindNode = liveGlowMap[n.id] || null;
+      var liveRunningCls = (gKindNode === 'retriggerArmed') ? ' live-retrigger-armed-node' : (gKindNode ? ' live-running-node' : '');
+      if (activeEvalSource) {
+        var waits = (!simEval && activeEvalSource.pendingWaits ? activeEvalSource.pendingWaits : []).filter(function(w) { return w.nodeId === n.id; });
+        var repRec = (!simEval && activeEvalSource.activeRepeats && activeEvalSource.activeRepeats[n.id]) ? activeEvalSource.activeRepeats[n.id] : null;
+        var staysList = (!simEval && Array.isArray(activeEvalSource.triggerStaysTimers) ? activeEvalSource.triggerStaysTimers : []).filter(function(t) { return t.nodeId === n.id; });
         if (waits.length > 0) {
-          var rem = waits[0].remainingSeconds !== null && waits[0].remainingSeconds !== undefined ? (waits[0].remainingSeconds + 's') : 'Active';
-          liveBadge = '<span class="hfb-pill hfb-pill-info">&#9203; ' + esc(rem) + '</span>';
-        } else if (state.liveStatus.nodeEvaluations && state.liveStatus.nodeEvaluations[n.id]) {
-          var ne = state.liveStatus.nodeEvaluations[n.id];
-          if (n.kind === 'decision') {
-            var pLbl = ne.selectedPort ? portDisplayLabel(n, ne.selectedPort) : 'None';
-            liveBadge = '<span class="hfb-pill hfb-pill-info">&rarr; ' + esc(pLbl) + '</span>';
-          } else if (ne.passed !== undefined) {
-            liveBadge = ne.passed ? '<span class="hfb-pill hfb-pill-ok">TRUE</span>' : '<span class="hfb-pill hfb-pill-warn">FALSE</span>';
+          var w0 = waits[0];
+          if (w0.type === 'waitForConditions') {
+            if (w0.holdDeadlineEpoch) {
+              var remHold = Math.max(Math.ceil((Number(w0.holdDeadlineEpoch) - Date.now()) / 1000), 0);
+              liveBadge = '<span class="hfb-pill hfb-pill-info" data-hfb-due="' + Number(w0.holdDeadlineEpoch) + '" data-hfb-mode="wait"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> WAITING &middot; ' + remHold + 's</span>';
+            } else if (w0.timeoutEpoch) {
+              var remTo = Math.max(Math.ceil((Number(w0.timeoutEpoch) - Date.now()) / 1000), 0);
+              liveBadge = '<span class="hfb-pill hfb-pill-warn" data-hfb-due="' + Number(w0.timeoutEpoch) + '" data-hfb-mode="timeout"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> TIMEOUT &middot; ' + remTo + 's</span>';
+            } else {
+              liveBadge = '<span class="hfb-pill hfb-pill-info"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> WAITING</span>';
+            }
+          } else {
+            var wDue = w0.resumeEpoch || w0.holdDeadlineEpoch || w0.timeoutEpoch || null;
+            if (wDue) {
+              var remSecW = Math.max(Math.ceil((Number(wDue) - Date.now()) / 1000), 0);
+              liveBadge = '<span class="hfb-pill hfb-pill-info" data-hfb-due="' + Number(wDue) + '" data-hfb-mode="wait"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> WAITING &middot; ' + remSecW + 's</span>';
+            } else {
+              var remFallback = (w0.remainingSeconds !== null && w0.remainingSeconds !== undefined) ? (' &middot; ' + esc(String(w0.remainingSeconds)) + 's') : '';
+              liveBadge = '<span class="hfb-pill hfb-pill-info"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> WAITING' + remFallback + '</span>';
+            }
+          }
+        } else if (repRec) {
+          var rDue = repRec.nextTickEpoch || null;
+          var rIter = String(repRec.iterations || 1);
+          if (rDue) {
+            var rRemSec = Math.max(Math.ceil((Number(rDue) - Date.now()) / 1000), 0);
+            liveBadge = '<span class="hfb-pill hfb-pill-info" data-hfb-due="' + Number(rDue) + '" data-hfb-mode="repeat" data-hfb-iter="' + esc(rIter) + '"><i class="fa-regular fa-arrows-repeat" aria-hidden="true"></i> REPEAT #' + esc(rIter) + ' &middot; ' + rRemSec + 's</span>';
+          } else {
+            liveBadge = '<span class="hfb-pill hfb-pill-info"><i class="fa-regular fa-arrows-repeat" aria-hidden="true"></i> REPEAT #' + esc(rIter) + '</span>';
+          }
+        } else if (staysList.length > 0) {
+          var sDue = staysList[0].deadlineEpoch || null;
+          if (sDue) {
+            var sRemSec = Math.max(Math.ceil((Number(sDue) - Date.now()) / 1000), 0);
+            liveBadge = '<span class="hfb-pill hfb-pill-info" data-hfb-due="' + Number(sDue) + '" data-hfb-mode="wait"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> WAITING &middot; ' + sRemSec + 's</span>';
+          } else {
+            liveBadge = '<span class="hfb-pill hfb-pill-info"><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> WAITING</span>';
+          }
+        } else if (n.kind === 'decision') {
+          if (simEval && activeEvalSource.nodeEvaluations && activeEvalSource.nodeEvaluations[n.id]) {
+            var neSim = activeEvalSource.nodeEvaluations[n.id];
+            var pLblSim = neSim.selectedPort ? portDisplayLabel(n, neSim.selectedPort) : 'None';
+            liveBadge = '<span class="hfb-pill hfb-pill-info">&rarr; ' + esc(pLblSim) + '</span>';
+          } else if (!simEval && !isEffectivePaused) {
+            var execPort = (state.liveExecAnimNodeId === n.id && state.liveExecAnimPort)
+              ? state.liveExecAnimPort
+              : ((activeEvalSource.nodeEvaluations && activeEvalSource.nodeEvaluations[n.id]) ? activeEvalSource.nodeEvaluations[n.id].selectedPort : null);
+            var pLblLive = execPort ? portDisplayLabel(n, execPort) : 'None';
+            var showLiveDec = (state.liveExecAnimNodeId === n.id);
+            liveBadge = '<span class="hfb-pill hfb-pill-info hfb-exec-dec-pill" style="' + (showLiveDec ? '' : 'display:none;') + '">&rarr; ' + esc(pLblLive) + '</span>';
           }
         }
       }
-      var badgeText = kindLabel(n.kind) + ' · ' + nodeTypeLabel(n.kind, n.type);
+      var orTrigCnt = (n.kind === 'trigger' && n.config && Array.isArray(n.config.additionalTriggers)) ? n.config.additionalTriggers.length : 0;
+      var thenActCnt = (n.kind === 'action' && n.config && Array.isArray(n.config.additionalActions)) ? n.config.additionalActions.length : 0;
+      var badgeText = kindLabel(n.kind) + ' · ' + (orTrigCnt > 0 ? ((1 + orTrigCnt) + ' Events (OR)') : (thenActCnt > 0 ? ((1 + thenActCnt) + ' Steps') : nodeTypeLabel(n.kind, n.type)));
       var kIco = kindIconClass(n.kind);
       var nIco = nodeIconClass(n.kind, n.type);
       var disCls = n.disabled ? ' is-disabled' : '';
       var disPill = n.disabled ? '<span class="hfb-pill hfb-pill-muted">Disabled</span>' : '';
       cardHtmlParts.push(
-        '<div class="hfb-node' + disCls + diffCls + selCls + simCls + '" data-kind="' + esc(n.kind) + '" data-nid="' + esc(n.id) + '" style="left:0px;top:0px;">' +
-          '<div class="hfb-node-hdr"><span class="hfb-node-kind kind-' + esc(n.kind) + '"><i class="' + kIco + '"></i> <span>' + esc(badgeText) + '</span></span><span style="display:inline-flex;gap:4px;align-items:center;">' + disPill + diffPill + liveBadge + '</span></div>' +
+        '<div class="hfb-node' + disCls + diffCls + selCls + simCls + liveRunningCls + '" data-kind="' + esc(n.kind) + '" data-nid="' + esc(n.id) + '" style="left:0px;top:0px;">' +
+          '<div class="hfb-node-hdr"><span class="hfb-node-kind kind-' + esc(n.kind) + '"><i class="' + kIco + '"></i> <span>' + esc(badgeText) + '</span></span><span style="display:inline-flex;gap:4px;align-items:center;">' + simStepBadge + disPill + diffPill + liveBadge + '</span></div>' +
           '<div class="hfb-node-title"><i class="hfb-node-title-ico ' + nIco + '"></i><span>' + esc(n.label || nodeTypeLabel(n.kind, n.type)) + '</span></div>' +
           '<div class="hfb-node-sub">' + renderNodeBodyHtml(n) + '</div>' +
         '</div>'
@@ -710,19 +1085,19 @@ String getCanvasJsPart2() {
     });
 
     nodesEl.innerHTML = cardHtmlParts.join('');
-
-    // Measure natural card widths first, then unify all boxes in the flow to the same width
+''' + "\n" + '''
+    // Default all cards to 450px and only expand (up to 640px) if a card's natural content exceeds 450px
     var measuredSizes = {};
     var nodeDomById = {};
     var nodeEls = nodesEl.querySelectorAll('.hfb-node');
-    var uniformW = 280;
+    var uniformW = 450;
     nodeEls.forEach(function(el) {
       var nid = el.getAttribute('data-nid');
       nodeDomById[nid] = el;
-      var nw = el.offsetWidth || 280;
+      var nw = el.offsetWidth || 450;
       if (nw > uniformW) uniformW = nw;
     });
-    uniformW = Math.min(Math.max(Math.ceil(uniformW), 280), 480);
+    uniformW = Math.min(Math.max(Math.ceil(uniformW), 450), 640);
     nodeEls.forEach(function(el) {
       el.style.width = uniformW + 'px';
     });
@@ -788,20 +1163,25 @@ String getCanvasJsPart2() {
       svgPaths.push('<path d="M ' + gx1 + ' ' + gy1 + ' C ' + gc1x + ' ' + gc1y + ', ' + gc2x + ' ' + gc2y + ', ' + gx2 + ' ' + gy2 + '" fill="none" stroke="' + gateStroke + '" stroke-width="1.8" stroke-dasharray="5 5" opacity="' + gateOpacity + '" />');
     });
 
-    if (!CFG.embed) {
+    if (!CFG.embed && !(state.singleLaneCanvasMode && trigNodes.length > 0)) {
+      var isParallelAdd = (trigNodes.length > 0);
+      var addBtnWidthEst = isParallelAdd ? 156 : 116;
       var addTrigX = rp.x + rp.w + 20;
-      var addTrigY = rp.y + Math.round((rp.h - 32) / 2);
-      if (trigNodes.length > 0 && pos[trigNodes[trigNodes.length - 1].id]) {
+      var addTrigY = rp.y + Math.round((rp.h - 34) / 2);
+      if (isParallelAdd && pos[trigNodes[trigNodes.length - 1].id]) {
         var lp = pos[trigNodes[trigNodes.length - 1].id];
         if (state.layoutDir === 'TB') {
           addTrigX = lp.x + lp.w + 18;
-          addTrigY = lp.y + Math.round((lp.h - 32) / 2);
+          addTrigY = lp.y + Math.round((lp.h - 34) / 2);
         } else {
-          addTrigX = lp.x + Math.round((lp.w - 116) / 2);
+          addTrigX = lp.x + Math.round((lp.w - addBtnWidthEst) / 2);
           addTrigY = lp.y + lp.h + 16;
         }
       }
-      overlayParts.push('<button id="addTriggerQuickBtn" class="hfb-btn" style="position:absolute;left:' + addTrigX + 'px;top:' + addTrigY + 'px;"><i class="fa-regular fa-bolt"></i> <span>+ Add Trigger</span></button>');
+      var addBtnIcon = isParallelAdd ? 'fa-code-branch' : 'fa-bolt';
+      var addBtnText = isParallelAdd ? 'Add Parallel Lane' : 'Add Trigger';
+      var addBtnTitle = isParallelAdd ? 'Add an independent parallel trigger lane (switches Re-Trigger Mode to Parallel Execution)' : 'Add initial Trigger card';
+      overlayParts.push('<button id="addTriggerQuickBtn" class="hfb-btn" title="' + addBtnTitle + '" style="position:absolute;left:' + addTrigX + 'px;top:' + addTrigY + 'px;"><i class="fa-regular ' + addBtnIcon + '"></i> <span>' + addBtnText + '</span></button>');
     }
 
     // Solid Flow Edges — anchored to exact measured card borders, with '+' button at exact Bezier t=0.5 midpoint
@@ -828,8 +1208,13 @@ String getCanvasJsPart2() {
         var dx = Math.max(Math.abs(x2 - x1) * 0.5, 34);
         c1x = x1 + dx; c1y = y1; c2x = x2 - dx; c2y = y2;
       }
-      var strokeCol = (state.simulatedIds[e.from] && state.simulatedIds[e.to]) ? 'var(--hfb-ok)' : 'var(--hfb-edge)';
-      svgPaths.push('<path d="M ' + x1 + ' ' + y1 + ' C ' + c1x + ' ' + c1y + ', ' + c2x + ' ' + c2y + ', ' + x2 + ' ' + y2 + '" fill="none" stroke="' + strokeCol + '" stroke-width="2.2" />');
+      var edgeKey = e.from + '->' + e.to;
+      var hasExplicitEdges = state.simulatedEdges && Object.keys(state.simulatedEdges).length > 0;
+      var isTraversedEdge = hasExplicitEdges ? Boolean(state.simulatedEdges[edgeKey]) : Boolean(state.simulatedIds[e.from] && state.simulatedIds[e.to]);
+      var isNextCursorEdge = Boolean(state.simCursorId && state.simulatedIds[e.from] && state.simCursorId === e.to);
+      var strokeCol = isTraversedEdge ? 'var(--hfb-ok)' : (isNextCursorEdge ? 'var(--hfb-accent)' : 'var(--hfb-edge)');
+      var strokeW = (isTraversedEdge || isNextCursorEdge) ? '3' : '2.2';
+      svgPaths.push('<path d="M ' + x1 + ' ' + y1 + ' C ' + c1x + ' ' + c1y + ', ' + c2x + ' ' + c2y + ', ' + x2 + ' ' + y2 + '" fill="none" stroke="' + strokeCol + '" stroke-width="' + strokeW + '" />');
       var mx = Math.round(0.125 * x1 + 0.375 * c1x + 0.375 * c2x + 0.125 * x2);
       var my = Math.round(0.125 * y1 + 0.375 * c1y + 0.375 * c2y + 0.125 * y2);
       if (e.port && e.port !== 'next') {
@@ -837,10 +1222,10 @@ String getCanvasJsPart2() {
         overlayParts.push('<div class="hfb-edge-lbl" style="left:' + mx + 'px;top:' + (my - 20) + 'px;">' + esc(edgeLbl) + '</div>');
       }
       if (!CFG.embed) {
-        overlayParts.push('<button class="hfb-edge-btn" data-edge-idx="' + eIdx + '" title="Insert step on this connection" style="left:' + mx + 'px;top:' + my + 'px;">+</button>');
+        overlayParts.push('<button class="hfb-edge-btn" data-edge-idx="' + eIdx + '" title="Insert step on this connection" aria-label="Insert step on this connection" style="left:' + mx + 'px;top:' + my + 'px;"><i class="fa-regular fa-plus"></i></button>');
       }
     });
-
+''' + "\n" + '''
     // Open Tail '+' buttons with short dashed stem connecting to the card border
     if (!CFG.embed) {
       (doc.nodes || []).forEach(function(n) {
@@ -851,9 +1236,13 @@ String getCanvasJsPart2() {
         if (n.kind === 'decision') {
           var brs = (n.config && n.config.branches) ? n.config.branches : [];
           wantedPorts = brs.map(function(b, i) { return b.port || ('b' + i); });
-          if (!n.config || n.config.hasElse !== false) wantedPorts.push('else');
+          var bAddX = (state.layoutDir === 'TB') ? Math.round(p.x + p.w / 2) : Math.round(p.x + p.w);
+          var bAddY = (state.layoutDir === 'TB') ? Math.round(p.y + p.h) : Math.round(p.y + p.h / 2);
+          overlayParts.push('<button class="hfb-edge-btn hfb-branch-add-btn" data-branch-add="' + esc(n.id) + '" title="Add ELSE or ELSE-IF branch" aria-label="Add ELSE or ELSE-IF branch" style="left:' + bAddX + 'px;top:' + bAddY + 'px;"><i class="fa-regular fa-plus"></i></button>');
         } else if (n.kind === 'action' && n.type === 'repeatAction' && ((n.config && n.config.useLoopPort) || existing.indexOf('loop') !== -1)) {
           wantedPorts = ['loop', 'next'];
+        } else if (n.kind === 'wait' && (n.type === 'waitForConditions' || n.type === 'waitForEvent') && ((n.config && Number(n.config.timeoutSeconds || 0) > 0) || existing.indexOf('timeout') !== -1)) {
+          wantedPorts = ['next', 'timeout'];
         }
         wantedPorts.forEach(function(portName, pIdx) {
           if (existing.indexOf(portName) !== -1) return;
@@ -876,7 +1265,7 @@ String getCanvasJsPart2() {
           if (portName !== 'next') {
             overlayParts.push('<div class="hfb-edge-lbl" style="left:' + Math.round((sx + bx) / 2) + 'px;top:' + Math.round((sy + by) / 2 - 14) + 'px;">' + esc(tailLbl) + '</div>');
           }
-          overlayParts.push('<button class="hfb-edge-btn" data-tail-from="' + esc(n.id) + '" data-tail-port="' + esc(portName) + '" title="Append step (' + esc(tailLbl) + ')" style="left:' + Math.round(bx) + 'px;top:' + Math.round(by) + 'px;">+</button>');
+          overlayParts.push('<button class="hfb-edge-btn" data-tail-from="' + esc(n.id) + '" data-tail-port="' + esc(portName) + '" title="Append step (' + esc(tailLbl) + ')" aria-label="Append step (' + esc(tailLbl) + ')" style="left:' + Math.round(bx) + 'px;top:' + Math.round(by) + 'px;"><i class="fa-regular fa-plus"></i></button>');
         });
       });
     }
@@ -904,7 +1293,12 @@ String getCanvasJsPart2() {
       nodesEl.querySelectorAll('.hfb-node').forEach(function(el) {
         el.addEventListener('click', function(ev) {
           ev.stopPropagation();
-          state.selectedNodeId = el.getAttribute('data-nid');
+          var clickedId = el.getAttribute('data-nid');
+          if (state.simSession && state.simSession.active && typeof handleSimNodeClick === 'function') {
+            handleSimNodeClick(clickedId);
+            return;
+          }
+          state.selectedNodeId = clickedId;
           renderCanvas();
           openInspector(state.selectedNodeId);
         });
@@ -921,6 +1315,11 @@ String getCanvasJsPart2() {
       nodesEl.querySelectorAll('.hfb-edge-btn').forEach(function(btn) {
         btn.addEventListener('click', function(ev) {
           ev.stopPropagation();
+          var branchAddFrom = btn.getAttribute('data-branch-add');
+          if (branchAddFrom) {
+            promptAddDecisionBranchModal(branchAddFrom);
+            return;
+          }
           var eIdx = btn.getAttribute('data-edge-idx');
           var tailFrom = btn.getAttribute('data-tail-from');
           var tailPort = btn.getAttribute('data-tail-port');
@@ -934,7 +1333,17 @@ String getCanvasJsPart2() {
   function applyTransform() {
     var stage = document.getElementById('canvasStage');
     stage.style.transform = 'translate(' + state.panX + 'px,' + state.panY + 'px) scale(' + state.zoom + ')';
-    document.getElementById('zoomPctLabel').textContent = Math.round(state.zoom * 100) + '%';
+    var curPct = Math.round(state.zoom * 100);
+    var zIn = document.getElementById('zoomPctInput');
+    if (zIn && document.activeElement !== zIn) {
+      zIn.value = curPct + '%';
+    }
+    var zMenu = document.getElementById('zoomPresetMenu');
+    if (zMenu) {
+      zMenu.querySelectorAll('.hfb-zoom-opt').forEach(function(opt) {
+        opt.classList.toggle('is-active', Number(opt.getAttribute('data-zpct')) === curPct);
+      });
+    }
   }
 
   function centerFlowInViewport(autoFitZoom) {
@@ -948,7 +1357,8 @@ String getCanvasJsPart2() {
     var pad = CFG.embed ? 48 : 96;
     if (autoFitZoom) {
       var fitZ = Math.min(1.0, (vpW - pad) / flowW, (vpH - pad) / flowH);
-      state.zoom = Math.max(0.4, Math.round(fitZ * 100) / 100);
+      var minFitZ = CFG.embed ? 0.35 : 0.50;
+      state.zoom = Math.max(minFitZ, Math.round(fitZ * 100) / 100);
     }
     var minMargin = CFG.embed ? 18 : 24;
     var cx = (b.minX + b.maxX) / 2;
@@ -970,28 +1380,90 @@ String getCanvasJsPart2() {
   }
 
   function addNewTriggerNode() {
+    if (!state.doc) return;
+    var existingTrigs = (state.doc.nodes || []).filter(function(n) { return n && n.kind === 'trigger'; });
+    if (existingTrigs.length > 0 && state.singleLaneCanvasMode) return;
+    var isParallelLane = (existingTrigs.length > 0);
     var newId = genId('trig');
     var firstAction = (state.doc.nodes || []).find(function(n) { return n.kind !== 'trigger'; });
     var newTrig = {
       id: newId,
       kind: 'trigger',
       type: 'motion',
-      label: 'Motion Trigger',
+      label: isParallelLane ? ('Lane ' + (existingTrigs.length + 1) + ' Trigger') : 'Motion Trigger',
       config: { deviceIds: defaultDeviceIdsForCap('MotionSensor'), event: 'active', staysSeconds: 0 }
     };
     state.doc.nodes.push(newTrig);
-    if (firstAction) {
-      var existingTrigEdge = (state.doc.edges || []).find(function(e) {
-        var fn = state.doc.nodes.find(function(x) { return x.id === e.from; });
-        return fn && fn.kind === 'trigger';
-      });
-      var entryId = existingTrigEdge ? existingTrigEdge.to : firstAction.id;
-      state.doc.edges.push({ from: newId, to: entryId, port: 'next' });
+    if (!isParallelLane && firstAction) {
+      state.doc.edges.push({ from: newId, to: firstAction.id, port: 'next' });
+    }
+    if (isParallelLane && state.doc.retriggerMode !== 'parallel') {
+      state.doc.retriggerMode = 'parallel';
     }
     setDirty(true);
     state.selectedNodeId = newId;
     renderCanvas();
     openInspector(newId);
+  }
+
+''' + "\n" + '''
+  function promptAddDecisionBranchModal(decNodeId) {
+    if (!state.doc) return;
+    var decNode = (state.doc.nodes || []).find(function(n) { return n.id === decNodeId; });
+    if (!decNode || decNode.kind !== 'decision') return;
+    decNode.config = decNode.config || {};
+    if (!Array.isArray(decNode.config.branches)) {
+      decNode.config.branches = [{ port: 'b0', label: 'IF', operator: 'all', conditions: [] }];
+    }
+    var hasElseEdge = (state.doc.edges || []).some(function(e) { return e.from === decNodeId && e.port === 'else'; });
+    var usedPorts = {};
+    decNode.config.branches.forEach(function(b) { if (b && b.port) usedPorts[String(b.port)] = true; });
+    var nextIdx = decNode.config.branches.length;
+    while (usedPorts['b' + nextIdx]) nextIdx++;
+
+    openModal('Add Branch — ' + (decNode.label || 'Condition Branch'),
+      '<div style="display:flex;flex-direction:column;gap:10px;">' +
+        '<button id="btnAddDecElse" type="button" class="hfb-btn"' + (hasElseEdge ? ' disabled' : '') + ' style="height:auto;padding:12px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;text-align:left;align-items:flex-start;gap:10px;' + (hasElseEdge ? 'opacity:0.55;cursor:not-allowed;' : '') + '">' +
+          '<i class="fa-regular fa-code-branch" style="margin-top:3px;"></i>' +
+          '<span style="display:flex;flex-direction:column;gap:2px;">' +
+            '<span class="font-bold">Add ELSE Branch Step...</span>' +
+            '<span style="font-size:0.875rem;font-weight:400;color:var(--hfb-muted);">' +
+              (hasElseEdge ? 'ELSE branch already connected — use + on the ELSE wire to insert more steps.' : 'Choose a step to run when none of the IF / ELSE-IF conditions match.') +
+            '</span>' +
+          '</span>' +
+        '</button>' +
+        '<button id="btnAddDecElseIf" type="button" class="hfb-btn" style="height:auto;padding:12px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;text-align:left;align-items:flex-start;gap:10px;">' +
+          '<i class="fa-regular fa-plus" style="margin-top:3px;"></i>' +
+          '<span style="display:flex;flex-direction:column;gap:2px;">' +
+            '<span class="font-bold">Add ELSE-IF Condition Branch (ELSE-IF #' + nextIdx + ')</span>' +
+            '<span style="font-size:0.875rem;font-weight:400;color:var(--hfb-muted);">Add another condition branch to this card and configure its conditions.</span>' +
+          '</span>' +
+        '</button>' +
+      '</div>', '');
+
+    var elseBtn = document.getElementById('btnAddDecElse');
+    if (elseBtn && !hasElseEdge) {
+      elseBtn.onclick = function() {
+        closeModal();
+        promptInsertNodeModal(null, decNodeId, 'else');
+      };
+    }
+    var elseIfBtn = document.getElementById('btnAddDecElseIf');
+    if (elseIfBtn) {
+      elseIfBtn.onclick = function() {
+        decNode.config.branches.push({
+          port: 'b' + nextIdx,
+          label: 'ELSE-IF #' + nextIdx,
+          operator: 'all',
+          conditions: [{ id: genId('c'), type: 'switch', config: { deviceIds: defaultDeviceIdsForCap('Switch'), state: 'on', matchMode: 'any' } }]
+        });
+        setDirty(true);
+        closeModal();
+        state.selectedNodeId = decNodeId;
+        renderCanvas();
+        openInspector(decNodeId);
+      };
+    }
   }
 
   function promptInsertNodeModal(edgeIdx, tailFrom, tailPort) {
@@ -1017,6 +1489,7 @@ String getCanvasJsPart2() {
         '<button class="hfb-btn" data-pick="action:httpRequest" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-file-code"></i> Send HTTP Request</button>' +
         '<button class="hfb-btn" data-pick="action:setCircadianCT" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-sun-bright"></i> Set Circadian Solar CT</button>' +
         '<button class="hfb-btn" data-pick="action:setHsm" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-shield-halved"></i> Set HSM Arm State</button>' +
+        '<button class="hfb-btn" data-pick="action:setModeLighting" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-palette"></i> Set Lighting by Mode</button>' +
         '<button class="hfb-btn" data-pick="action:setColor" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-palette"></i> Set RGB Color</button>' +
         '<button class="hfb-btn" data-pick="action:setVariable" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-brackets-curly"></i> Set Variable (Local / Global)</button>' +
         '<button class="hfb-btn" data-pick="action:speak" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-volume-high"></i> Speak TTS (with Volume)</button>' +
@@ -1024,6 +1497,7 @@ String getCanvasJsPart2() {
         '<button class="hfb-btn" data-pick="action:turnOff" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-power-off"></i> Turn Off</button>' +
         '<button class="hfb-btn" data-pick="action:turnOn" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-power-off"></i> Turn On</button>' +
         '<button class="hfb-btn" data-pick="wait:waitForConditions" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-hourglass-half"></i> Wait for Conditions (Stays)</button>' +
+        '<button class="hfb-btn" data-pick="wait:waitForEvent" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-bolt"></i> Wait for Event</button>' +
         '<button class="hfb-btn" data-pick="wait:waitUntilTime" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-clock"></i> Wait Until Time / Sunset</button>' +
         '<button class="hfb-btn" data-pick="action:logMessage" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-list-timeline"></i> Write to Hubitat Logs</button>' +
       '</div>', '');
@@ -1059,6 +1533,14 @@ String getCanvasJsPart2() {
       else if (type === 'turnOn') { newNode.label = 'Turn On'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Switch') }; }
       else if (type === 'turnOff') { newNode.label = 'Turn Off'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Switch') }; }
       else if (type === 'setColor') { newNode.label = 'Set Color'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ColorControl'), hue: 11, saturation: 100, level: 40 }; }
+      else if (type === 'setModeLighting') {
+        var initPresets = {};
+        (state.modes || []).forEach(function(m, mIdx) {
+          initPresets[String(m.id)] = (mIdx === 0) ? { action: 'on', level: 80 } : { action: 'skip' };
+        });
+        newNode.label = 'Set Lighting by Mode';
+        newNode.config = { deviceIds: defaultDeviceIdsForCap('SwitchLevel'), presets: initPresets };
+      }
       else if (type === 'controlGarageDoor') { newNode.label = 'Open Garage Door'; newNode.config = { deviceIds: defaultDeviceIdsForCap('GarageDoorControl'), command: 'open' }; }
       else if (type === 'controlValve') { newNode.label = 'Close Valve'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Valve'), command: 'close' }; }
       else if (type === 'controlSiren') { newNode.label = 'Siren & Strobe'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Alarm'), command: 'both' }; }
@@ -1078,6 +1560,9 @@ String getCanvasJsPart2() {
       if (type === 'waitForConditions') {
         newNode.label = 'Wait for Inactivity';
         newNode.config = { operator: 'all', staysSeconds: 240, conditions: [{ id: genId('c'), type: 'motion', config: { deviceIds: defaultDeviceIdsForCap('MotionSensor'), state: 'inactive', matchMode: 'all' } }] };
+      } else if (type === 'waitForEvent') {
+        newNode.label = 'Wait for Event';
+        newNode.config = { eventType: 'switch', deviceIds: defaultDeviceIdsForCap('Switch'), event: 'off', timeoutSeconds: 0 };
       } else if (type === 'waitUntilTime') {
         newNode.label = 'Wait Until 23:00';
         newNode.config = { timeType: 'clock', time: '23:00', offsetMinutes: 0 };
@@ -1088,7 +1573,7 @@ String getCanvasJsPart2() {
     } else if (kind === 'decision') {
       newNode.label = 'IF Condition';
       newNode.config = {
-        hasElse: true,
+        hasElse: false,
         branches: [{ port: 'b0', label: 'IF', operator: 'all', conditions: [{ id: genId('c'), type: 'switch', config: { deviceIds: defaultDeviceIdsForCap('Switch'), state: 'off', matchMode: 'all' } }] }]
       };
     }
@@ -1101,7 +1586,15 @@ String getCanvasJsPart2() {
       var outPort = (kind === 'decision') ? 'b0' : 'next';
       state.doc.edges.push({ from: id, to: oldTarget, port: outPort });
     } else if (tailFrom) {
-      state.doc.edges.push({ from: tailFrom, to: id, port: tailPort || 'next' });
+      var effTailPort = tailPort || 'next';
+      state.doc.edges.push({ from: tailFrom, to: id, port: effTailPort });
+      if (effTailPort === 'else') {
+        var tailSrcNode = (state.doc.nodes || []).find(function(n) { return n.id === tailFrom; });
+        if (tailSrcNode && tailSrcNode.kind === 'decision') {
+          tailSrcNode.config = tailSrcNode.config || {};
+          tailSrcNode.config.hasElse = true;
+        }
+      }
     }
     setDirty(true);
     state.selectedNodeId = id;
@@ -1120,6 +1613,11 @@ String getCanvasJsPart2() {
       });
     }
     state.doc.nodes = state.doc.nodes.filter(function(n) { return n.id !== nodeId; });
+    (state.doc.nodes || []).forEach(function(dn) {
+      if (dn && dn.kind === 'decision' && dn.config) {
+        dn.config.hasElse = (state.doc.edges || []).some(function(e) { return e.from === dn.id && e.port === 'else'; });
+      }
+    });
     state.selectedNodeId = null;
     document.getElementById('inspectorDrawer').style.display = 'none';
     setDirty(true);
@@ -1129,16 +1627,30 @@ String getCanvasJsPart2() {
   function renderDevicePickerHtml(fieldKey, selectedIds, filterCap) {
     var selSet = {};
     (selectedIds || []).forEach(function(x) { selSet[String(x)] = true; });
-    var list = state.devices.filter(function(d) {
-      if (!filterCap) return true;
-      return (d.capabilities || []).indexOf(filterCap) !== -1 || selSet[String(d.id)];
+    var capsArr = Array.isArray(filterCap) ? filterCap : (filterCap ? [filterCap] : []);
+    var showAll = Boolean(state.devPickerShowAll && state.devPickerShowAll[fieldKey]);
+    var matchingList = state.devices.filter(function(d) {
+      if (capsArr.length === 0) return true;
+      if (selSet[String(d.id)]) return true;
+      var dCaps = Array.isArray(d.capabilities) ? d.capabilities : [];
+      return capsArr.some(function(c) { return dCaps.indexOf(c) !== -1; });
     });
-    if (list.length === 0) list = state.devices;
+    var hasSubset = (capsArr.length > 0 && matchingList.length > 0 && matchingList.length < state.devices.length);
+    var list = (!hasSubset || showAll) ? state.devices : matchingList;
     list = sortByAlphaLabel(list, function(d) { return d.name; });
-    return '<div class="hfb-dev-box" data-dev-picker="' + esc(fieldKey) + '">' +
+    var hdrBar = '';
+    if (hasSubset) {
+      hdrBar = '<div class="hfb-picker-filter-bar">' +
+        '<span>' + (showAll ? ('Showing all ' + state.devices.length + ' devices') : ('Showing ' + matchingList.length + ' matching of ' + state.devices.length)) + '</span>' +
+        '<button type="button" class="hfb-picker-toggle-link" data-picker-toggle="' + esc(fieldKey) + '">' +
+          (showAll ? ('Filter matching (' + matchingList.length + ')') : ('Show all (' + state.devices.length + ')')) +
+        '</button>' +
+      '</div>';
+    }
+    return hdrBar + '<div class="hfb-dev-box" data-dev-picker="' + esc(fieldKey) + '">' +
       list.map(function(d) {
         var chk = selSet[String(d.id)] ? ' checked' : '';
-        var rm = d.room ? (' <span style="color:var(--hfb-muted);font-size:11px;">(' + esc(d.room) + ')</span>') : '';
+        var rm = d.room ? (' <span style="color:var(--hfb-muted);font-size:0.75rem;">(' + esc(d.room) + ')</span>') : '';
         return '<label class="hfb-dev-row"><input type="checkbox" value="' + d.id + '"' + chk + '> <span>' + esc(d.name) + rm + '</span></label>';
       }).join('') +
     '</div>';
@@ -1154,23 +1666,27 @@ String getCanvasJsPart2() {
       var t = c.type || 'motion';
       var body = '';
       if (t === 'timeBetween') {
+        var stIsSol = Boolean(cfg.startType && cfg.startType !== 'clock');
+        var enIsSol = Boolean(cfg.endType && cfg.endType !== 'clock');
+        var stCalc = stIsSol ? calcSolarPointHHmm(cfg.startType, cfg.startOffsetMinutes || 0) : '';
+        var enCalc = enIsSol ? calcSolarPointHHmm(cfg.endType, cfg.endOffsetMinutes || 0) : '';
         body =
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<div><label>Start Reference</label><select class="hfb-input" data-cfield="startType" data-cidx="' + idx + '">' +
-              ['clock','sunrise','sunset'].map(function(o) { return '<option value="' + o + '"' + ((cfg.startType || 'clock') === o ? ' selected' : '') + '>' + esc(timeRefLabel(o)) + '</option>'; }).join('') +
+              ['clock','sunrise','sunset'].map(function(o) { return '<option value="' + o + '"' + ((cfg.startType || 'clock') === o ? ' selected' : '') + '>' + esc(timeRefOptionLabel(o)) + '</option>'; }).join('') +
             '</select></div>' +
-            '<div><label>' + (cfg.startType && cfg.startType !== 'clock' ? 'Offset (Minutes)' : 'Clock Time (HH:mm)') + '</label>' +
-              (cfg.startType && cfg.startType !== 'clock'
+            '<div><label>' + (stIsSol ? ('Offset (Minutes)' + (stCalc ? (' (' + esc(stCalc) + ')') : '')) : 'Clock Time') + '</label>' +
+              (stIsSol
                 ? '<input type="number" class="hfb-input" data-cfield="startOffsetMinutes" data-cidx="' + idx + '" value="' + (cfg.startOffsetMinutes || 0) + '">'
-                : '<input type="text" class="hfb-input" data-cfield="startTime" data-cidx="' + idx + '" value="' + esc(cfg.startTime || '07:00') + '">') +
+                : '<input type="time" class="hfb-input" data-cfield="startTime" data-cidx="' + idx + '" value="' + esc(cfg.startTime || '07:00') + '">') +
             '</div>' +
             '<div><label>End Reference</label><select class="hfb-input" data-cfield="endType" data-cidx="' + idx + '">' +
-              ['clock','sunrise','sunset'].map(function(o) { return '<option value="' + o + '"' + ((cfg.endType || 'clock') === o ? ' selected' : '') + '>' + esc(timeRefLabel(o)) + '</option>'; }).join('') +
+              ['clock','sunrise','sunset'].map(function(o) { return '<option value="' + o + '"' + ((cfg.endType || 'clock') === o ? ' selected' : '') + '>' + esc(timeRefOptionLabel(o)) + '</option>'; }).join('') +
             '</select></div>' +
-            '<div><label>' + (cfg.endType && cfg.endType !== 'clock' ? 'Offset (Minutes)' : 'Clock Time (HH:mm)') + '</label>' +
-              (cfg.endType && cfg.endType !== 'clock'
+            '<div><label>' + (enIsSol ? ('Offset (Minutes)' + (enCalc ? (' (' + esc(enCalc) + ')') : '')) : 'Clock Time') + '</label>' +
+              (enIsSol
                 ? '<input type="number" class="hfb-input" data-cfield="endOffsetMinutes" data-cidx="' + idx + '" value="' + (cfg.endOffsetMinutes || 0) + '">'
-                : '<input type="text" class="hfb-input" data-cfield="endTime" data-cidx="' + idx + '" value="' + esc(cfg.endTime || '22:00') + '">') +
+                : '<input type="time" class="hfb-input" data-cfield="endTime" data-cidx="' + idx + '" value="' + esc(cfg.endTime || '22:00') + '">') +
             '</div>' +
           '</div>';
       } else if (t === 'daysOfWeek') {
@@ -1181,25 +1697,65 @@ String getCanvasJsPart2() {
             return '<label class="hfb-dev-row"><input type="checkbox" value="' + pair[0] + '"' + ck + '> <span>' + esc(pair[1]) + '</span></label>';
           }).join('') + '</div>';
       } else if (NUMERIC_TYPES_LIST.indexOf(t) !== -1) {
-        body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], null) +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+        body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], capFilterForStep(t)) +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="operator" data-cidx="' + idx + '">' +
               OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.operator || 'lte') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
             '</select>' +
             '<input type="number" step="any" class="hfb-input" data-cfield="value" data-cidx="' + idx + '" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '>' +
           '</div>';
       } else if (t === 'button') {
-        var bOpts = sortByAlphaLabel(['pushed','held','doubleTapped','released'], stateValueLabel);
-        body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], null) +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+        var bOpts = getDeviceSupportedButtonEvents(cfg.deviceIds, false);
+        if (cfg.event && bOpts.indexOf(cfg.event) === -1) bOpts = sortByAlphaLabel(bOpts.concat([cfg.event]), stateValueLabel);
+        body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], capFilterForStep('button')) +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="event" data-cidx="' + idx + '">' +
               bOpts.map(function(ev) { return '<option value="' + ev + '"' + ((cfg.event || 'pushed') === ev ? ' selected' : '') + '>' + esc(stateValueLabel(ev)) + '</option>'; }).join('') +
             '</select>' +
-            '<input type="number" min="0" class="hfb-input" data-cfield="buttonNumber" data-cidx="' + idx + '" placeholder="Btn # (0=Any)" value="' + (cfg.buttonNumber || 0) + '">' +
+            renderButtonNumberSelectHtml('data-cfield="buttonNumber" data-cidx="' + idx + '"', cfg.deviceIds, cfg.buttonNumber || 0, true) +
+          '</div>';
+      } else if (t === 'customAttribute') {
+        var caAttrs = getDevicesUnionAttributes(cfg.deviceIds);
+        var curCaAttr = cfg.attribute || caAttrs[0] || 'switch';
+        if (curCaAttr && caAttrs.indexOf(curCaAttr) === -1) caAttrs = sortByAlphaLabel(caAttrs.concat([curCaAttr]), function(x) { return x; });
+        var caSpec = getDeviceAttributeSpec(cfg.deviceIds, curCaAttr);
+        var caOps = VAR_OP_SELECT_OPTIONS.concat([['changes', 'Changes (Any new reading)']]);
+        var curCaOp = cfg.operator || 'eq';
+        var caValCtrl = '';
+        if (curCaOp === 'changes') {
+          caValCtrl = '<input type="text" class="hfb-input" disabled value="" placeholder="(Any change)">';
+        } else if (caSpec.values.length > 0 && (curCaOp === 'eq' || curCaOp === 'neq')) {
+          var caEnumVals = caSpec.values.slice();
+          var curCaStr = String(cfg.value !== undefined ? cfg.value : caEnumVals[0]);
+          if (curCaStr && caEnumVals.indexOf(curCaStr) === -1) caEnumVals = sortByAlphaLabel(caEnumVals.concat([curCaStr]), function(x) { return x; });
+          caValCtrl = '<select class="hfb-input" data-cfield="value" data-cidx="' + idx + '">' +
+            caEnumVals.map(function(ev) { return '<option value="' + esc(ev) + '"' + (curCaStr === ev ? ' selected' : '') + '>' + esc(ev) + '</option>'; }).join('') +
+          '</select>';
+        } else if (caSpec.dataType === 'BOOLEAN' && (curCaOp === 'eq' || curCaOp === 'neq')) {
+          var curBoolStr = String(cfg.value) === 'true' ? 'true' : 'false';
+          caValCtrl = '<select class="hfb-input" data-cfield="value" data-cidx="' + idx + '"><option value="false"' + (curBoolStr !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (curBoolStr === 'true' ? ' selected' : '') + '>true</option></select>';
+        } else {
+          caValCtrl = '<input type="text" class="hfb-input" placeholder="Target value..." data-cfield="value" data-cidx="' + idx + '" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '">';
+        }
+        body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], null) +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+            '<select class="hfb-input" data-cfield="attribute" data-cidx="' + idx + '">' +
+              caAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (curCaAttr === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
+            '</select>' +
+            '<select class="hfb-input" data-cfield="operator" data-cidx="' + idx + '">' +
+              caOps.map(function(p) { return '<option value="' + p[0] + '"' + (curCaOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+            caValCtrl +
+            '<select class="hfb-input" data-cfield="matchMode" data-cidx="' + idx + '">' +
+              '<option value="all"' + (cfg.matchMode === 'all' ? ' selected' : '') + '>All selected devices</option>' +
+              '<option value="any"' + (cfg.matchMode !== 'all' ? ' selected' : '') + '>Any selected device</option>' +
+            '</select>' +
           '</div>';
       } else if (t === 'deviceActivity') {
         body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], null) +
-          '<div style="display:grid;grid-template-columns:1.2fr 0.8fr 0.8fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1.2fr 0.8fr 0.8fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="operator" data-cidx="' + idx + '">' +
               '<option value="activeWithin"' + (cfg.operator === 'activeWithin' ? ' selected' : '') + '>Active Within</option>' +
               '<option value="inactiveFor"' + (cfg.operator !== 'activeWithin' ? ' selected' : '') + '>Inactive For &gt;=</option>' +
@@ -1241,7 +1797,7 @@ String getCanvasJsPart2() {
         var sortedDevs = sortByAlphaLabel(state.devices || [], function(d) { return d.name; });
         var rhsHtml = '';
         if (cmpSrc === 'variable') {
-          rhsHtml = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          rhsHtml = '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="compareScope" data-cidx="' + idx + '">' +
               '<option value="global"' + (cmpSc === 'global' ? ' selected' : '') + '>Global Variable</option>' +
               '<option value="local"' + (cmpSc !== 'global' ? ' selected' : '') + '>Local Variable</option>' +
@@ -1251,18 +1807,23 @@ String getCanvasJsPart2() {
               cmpPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.compareVarName === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
             '</select></div>';
         } else if (cmpSrc === 'device') {
-          rhsHtml = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          var cmpDevAttrs = getDevicesUnionAttributes(cfg.compareDeviceId || (sortedDevs[0] && sortedDevs[0].id));
+          if (cfg.compareAttribute && cmpDevAttrs.indexOf(cfg.compareAttribute) === -1) cmpDevAttrs = sortByAlphaLabel(cmpDevAttrs.concat([cfg.compareAttribute]), function(x) { return x; });
+          rhsHtml = '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="compareDeviceId" data-cidx="' + idx + '">' +
               sortedDevs.map(function(d) { return '<option value="' + d.id + '"' + (Number(cfg.compareDeviceId) === Number(d.id) ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
             '</select>' +
             '<select class="hfb-input" data-cfield="compareAttribute" data-cidx="' + idx + '">' +
-              COMMON_DEVICE_ATTRS.map(function(a) { return '<option value="' + a + '"' + ((cfg.compareAttribute || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
+              cmpDevAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + ((cfg.compareAttribute || cmpDevAttrs[0] || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
             '</select></div>';
+        } else if (getVarDataType(vSc, cfg.varName) === 'boolean') {
+          var curVarBool = String(cfg.value) === 'true' ? 'true' : 'false';
+          rhsHtml = '<select class="hfb-input" data-cfield="value" data-cidx="' + idx + '"><option value="false"' + (curVarBool !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (curVarBool === 'true' ? ' selected' : '') + '>true</option></select>';
         } else {
-          rhsHtml = '<input type="text" class="hfb-input" placeholder="Target value (e.g. true, 25, home)" data-cfield="value" data-cidx="' + idx + '" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '">';
+          rhsHtml = '<input type="text" class="hfb-input" placeholder="Target value (e.g. 25, home)" data-cfield="value" data-cidx="' + idx + '" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '">';
         }
         body =
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="scope" data-cidx="' + idx + '">' +
               '<option value="global"' + (vSc === 'global' ? ' selected' : '') + '>Global Variable</option>' +
               '<option value="local"' + (vSc !== 'global' ? ' selected' : '') + '>Local Variable</option>' +
@@ -1291,8 +1852,8 @@ String getCanvasJsPart2() {
           valve: ['closed','open'], water: ['dry','wet'], windowShade: ['closed','closing','open','opening','partially open']
         };
         var opts = sortByAlphaLabel(statesByType[t] || ['off','on'], stateValueLabel);
-        body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], null) +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+        body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], capFilterForStep(t)) +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="state" data-cidx="' + idx + '">' +
               opts.map(function(s) { return '<option value="' + s + '"' + (cfg.state === s ? ' selected' : '') + '>' + esc(stateValueLabel(s)) + '</option>'; }).join('') +
             '</select>' +
@@ -1310,11 +1871,11 @@ String getCanvasJsPart2() {
               return '<option value="' + ct + '"' + (t === ct ? ' selected' : '') + '>' + esc(conditionTypeLabel(ct)) + '</option>';
             }).join('') +
           '</select>' +
-          '<button class="hfb-icon-btn" data-del-cond="' + idx + '" title="Remove Condition">&times;</button>' +
+          '<button class="hfb-icon-btn" data-del-cond="' + idx + '" title="Remove Condition"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button>' +
         '</div>' + body +
       '</div>';
     }).join('');
-    return items + '<button class="hfb-btn w-full" data-add-cond="' + esc(groupKey) + '">+ Add Condition</button>';
+    return items + '<button class="hfb-btn w-full" data-add-cond="' + esc(groupKey) + '"><i class="fa-regular fa-plus"></i> <span>Add Condition</span></button>';
   }
 ''' + "\n" + '''
   function renderConditionGroupEditorHtml(grpObj, groupKey) {
@@ -1324,15 +1885,15 @@ String getCanvasJsPart2() {
       sg.conditions = sg.conditions || [];
       var sgKey = groupKey + '_sg_' + gIdx;
       return '<div class="hfb-cond-card" style="margin-top:8px;border-left:3px solid var(--hfb-accent);">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">' +
-          '<span class="font-bold" style="font-size:12px;">Sub-Group #' + (gIdx + 1) + '</span>' +
-          '<div style="display:flex;align-items:center;gap:6px;">' +
-            '<label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" data-sg-neg="' + gIdx + '"' + (sg.negate ? ' checked' : '') + '> NOT</label>' +
-            '<select class="hfb-input" style="width:auto;" data-sg-op="' + gIdx + '">' +
+        '<div class="hfb-sg-hdr hfb-compact-checks" style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;flex-wrap:wrap;">' +
+          '<span class="font-bold" style="font-size:0.875rem;">Sub-Group #' + (gIdx + 1) + '</span>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+            '<label style="font-size:0.875rem;display:inline-flex;align-items:center;gap:6px;"><input type="checkbox" data-sg-neg="' + gIdx + '"' + (sg.negate ? ' checked' : '') + '> <span>NOT</span></label>' +
+            '<select class="hfb-input hfb-input-cell" style="width:auto;" data-sg-op="' + gIdx + '">' +
               '<option value="all"' + (sg.operator !== 'any' ? ' selected' : '') + '>All True (AND)</option>' +
               '<option value="any"' + (sg.operator === 'any' ? ' selected' : '') + '>Any True (OR)</option>' +
             '</select>' +
-            '<button type="button" class="hfb-icon-btn" title="Remove Sub-Group" data-del-sg="' + gIdx + '">&times;</button>' +
+            '<button type="button" class="hfb-icon-btn" title="Remove Sub-Group" data-del-sg="' + gIdx + '"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button>' +
           '</div>' +
         '</div>' +
         '<div data-sg-conds="' + gIdx + '">' + renderConditionsEditorHtml(sg.conditions, sgKey) + '</div>' +
@@ -1340,13 +1901,14 @@ String getCanvasJsPart2() {
     }).join('');
     return '<div data-main-conds="' + esc(groupKey) + '">' + renderConditionsEditorHtml(grpObj.conditions, groupKey) + '</div>' +
       subHtml +
-      '<button type="button" class="hfb-btn w-full" style="margin-top:6px;" data-add-sg="' + esc(groupKey) + '">+ Add Condition Sub-Group (AND / OR)</button>';
+      '<button type="button" class="hfb-btn w-full" style="margin-top:6px;" data-add-sg="' + esc(groupKey) + '"><i class="fa-regular fa-plus"></i> <span>Add Condition Sub-Group (AND / OR)</span></button>';
   }
 
   function bindConditionGroupEditorEvents(containerEl, grpObj, refreshFn) {
     if (!containerEl || !grpObj) return;
-    grpObj.conditions = grpObj.conditions || [];
-    grpObj.groups = grpObj.groups || [];
+    initCanvasPrimeDropdowns(containerEl);
+    initCanvasPrimeSwitches(containerEl);
+    if (!Array.isArray(grpObj.conditions)) grpObj.conditions = [];
     var mainBox = containerEl.querySelector('[data-main-conds]');
     if (mainBox) {
       bindConditionEditorEvents(mainBox, grpObj.conditions, refreshFn);
@@ -1354,6 +1916,7 @@ String getCanvasJsPart2() {
     var addSgBtn = containerEl.querySelector('[data-add-sg]');
     if (addSgBtn) {
       addSgBtn.onclick = function() {
+        if (!Array.isArray(grpObj.groups)) grpObj.groups = [];
         grpObj.groups.push({ operator: (grpObj.operator === 'any' ? 'all' : 'any'), conditions: [{ id: genId('c'), type: 'switch', config: { deviceIds: defaultDeviceIdsForCap('Switch'), state: 'on', matchMode: 'any' } }] });
         setDirty(true);
         refreshFn();
@@ -1363,7 +1926,7 @@ String getCanvasJsPart2() {
     containerEl.querySelectorAll('[data-sg-op]').forEach(function(sel) {
       sel.onchange = function() {
         var gi = Number(sel.getAttribute('data-sg-op'));
-        if (grpObj.groups[gi]) grpObj.groups[gi].operator = sel.value;
+        if (Array.isArray(grpObj.groups) && grpObj.groups[gi]) grpObj.groups[gi].operator = sel.value;
         setDirty(true);
         renderCanvas();
       };
@@ -1371,7 +1934,7 @@ String getCanvasJsPart2() {
     containerEl.querySelectorAll('[data-sg-neg]').forEach(function(cb) {
       cb.onchange = function() {
         var gi = Number(cb.getAttribute('data-sg-neg'));
-        if (grpObj.groups[gi]) grpObj.groups[gi].negate = cb.checked;
+        if (Array.isArray(grpObj.groups) && grpObj.groups[gi]) grpObj.groups[gi].negate = cb.checked;
         setDirty(true);
         renderCanvas();
       };
@@ -1379,7 +1942,10 @@ String getCanvasJsPart2() {
     containerEl.querySelectorAll('[data-del-sg]').forEach(function(btn) {
       btn.onclick = function() {
         var gi = Number(btn.getAttribute('data-del-sg'));
-        grpObj.groups.splice(gi, 1);
+        if (Array.isArray(grpObj.groups)) {
+          grpObj.groups.splice(gi, 1);
+          if (grpObj.groups.length === 0) delete grpObj.groups;
+        }
         setDirty(true);
         refreshFn();
         renderCanvas();
@@ -1387,7 +1953,7 @@ String getCanvasJsPart2() {
     });
     containerEl.querySelectorAll('[data-sg-conds]').forEach(function(sgBox) {
       var gi = Number(sgBox.getAttribute('data-sg-conds'));
-      if (grpObj.groups[gi]) {
+      if (Array.isArray(grpObj.groups) && grpObj.groups[gi]) {
         bindConditionEditorEvents(sgBox, grpObj.groups[gi].conditions, refreshFn);
       }
     });
@@ -1420,13 +1986,22 @@ String getCanvasJsPart2() {
           smoke: 'detected', sound: 'detected', switch: 'off', thermostatMode: 'heat',
           thermostatOperatingState: 'heating', valve: 'open', water: 'wet', windowShade: 'open'
         };
-        var defCfg = { deviceIds: defaultDeviceIdsForCap(null), state: defStateMap[nt] || 'off', matchMode: 'all' };
+        var ntCaps = capFilterForStep(nt);
+        var defCapName = (Array.isArray(ntCaps) && ntCaps.length > 0) ? ntCaps[0] : null;
+        var defCfg = { deviceIds: defaultDeviceIdsForCap(defCapName), state: defStateMap[nt] || 'off', matchMode: 'all' };
         if (nt === 'motion') defCfg = { deviceIds: defaultDeviceIdsForCap('MotionSensor'), state: 'inactive', matchMode: 'all' };
         else if (nt === 'button') defCfg = { deviceIds: defaultDeviceIdsForCap('PushableButton'), event: 'pushed', buttonNumber: 0 };
+        else if (nt === 'customAttribute') {
+          var caDefDevs = defaultDeviceIdsForCap('Actuator');
+          var caDefAttrs = getDevicesUnionAttributes(caDefDevs);
+          var caFirstAttr = caDefAttrs[0] || 'switch';
+          var caFirstSpec = getDeviceAttributeSpec(caDefDevs, caFirstAttr);
+          defCfg = { deviceIds: caDefDevs, attribute: caFirstAttr, operator: 'eq', value: (caFirstSpec.values[0] || ''), matchMode: 'any' };
+        }
         else if (nt === 'deviceActivity') defCfg = { deviceIds: defaultDeviceIdsForCap(null), operator: 'inactiveFor', hours: 24, minutes: 0, matchMode: 'any' };
         else if (nt === 'timeBetween') defCfg = { startType: 'clock', startTime: '07:00', endType: 'clock', endTime: '22:00' };
         else if (nt === 'daysOfWeek') defCfg = { days: [1,2,3,4,5] };
-        else if (NUMERIC_TYPES_LIST.indexOf(nt) !== -1) defCfg = { deviceIds: defaultDeviceIdsForCap(null), operator: 'lte', value: 50 };
+        else if (NUMERIC_TYPES_LIST.indexOf(nt) !== -1) defCfg = { deviceIds: defaultDeviceIdsForCap(defCapName), operator: 'lte', value: 50 };
         else if (nt === 'systemMode') defCfg = { modeIds: state.modes[0] ? [state.modes[0].id] : [] };
         else if (nt === 'hsmStatus') defCfg = { statuses: ['armedAway'] };
         else if (nt === 'hsmAlert') defCfg = { alerts: ['any'] };
@@ -1448,10 +2023,28 @@ String getCanvasJsPart2() {
         var idx = Number(inp.getAttribute('data-cidx'));
         var f = inp.getAttribute('data-cfield');
         var cfg = condArray[idx].config = condArray[idx].config || {};
-        cfg[f] = (inp.type === 'number' || f === 'compareDeviceId') ? Number(inp.value) : inp.value;
+        cfg[f] = (inp.type === 'number' || f === 'compareDeviceId' || f === 'buttonNumber') ? Number(inp.value) : inp.value;
         setDirty(true);
-        if (f === 'startType' || f === 'endType' || f === 'operator' || f === 'scope' || f === 'compareSource' || f === 'compareScope') refreshFn();
+        if (f === 'attribute' && condArray[idx].type === 'customAttribute') {
+          var newSpec = getDeviceAttributeSpec(cfg.deviceIds, cfg.attribute);
+          if (newSpec.values.length > 0 && newSpec.values.indexOf(String(cfg.value || '')) === -1) cfg.value = newSpec.values[0];
+          else if (newSpec.dataType === 'BOOLEAN' && cfg.value !== 'true' && cfg.value !== 'false') cfg.value = 'false';
+          refreshFn();
+          renderCanvas();
+          return;
+        }
+        if (f === 'startType' || f === 'endType' || f === 'startOffsetMinutes' || f === 'endOffsetMinutes' || f === 'operator' || f === 'scope' || f === 'varName' || f === 'compareSource' || f === 'compareScope' || f === 'compareDeviceId') refreshFn();
         renderCanvas();
+      });
+    });
+    containerEl.querySelectorAll('[data-picker-toggle]').forEach(function(tBtn) {
+      tBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var pk = tBtn.getAttribute('data-picker-toggle');
+        if (!state.devPickerShowAll) state.devPickerShowAll = {};
+        state.devPickerShowAll[pk] = !state.devPickerShowAll[pk];
+        refreshFn();
       });
     });
     containerEl.querySelectorAll('[data-dev-picker^="cond_dev_"]').forEach(function(box) {
@@ -1461,6 +2054,23 @@ String getCanvasJsPart2() {
         box.querySelectorAll('input[type="checkbox"]:checked').forEach(function(cb) { ids.push(Number(cb.value)); });
         condArray[idx].config = condArray[idx].config || {};
         condArray[idx].config.deviceIds = ids;
+        if (condArray[idx].type === 'button' || condArray[idx].type === 'customAttribute') {
+          if (condArray[idx].type === 'button') {
+            var detCondBtns = resolveDeviceButtonCount(ids);
+            if (detCondBtns > 0 && Number(condArray[idx].config.buttonNumber || 0) > detCondBtns) {
+              condArray[idx].config.buttonNumber = 0;
+            }
+          } else {
+            var uAttrs = getDevicesUnionAttributes(ids);
+            if (uAttrs.length > 0 && (!condArray[idx].config.attribute || uAttrs.indexOf(condArray[idx].config.attribute) === -1)) {
+              condArray[idx].config.attribute = uAttrs[0];
+            }
+          }
+          setDirty(true);
+          refreshFn();
+          renderCanvas();
+          return;
+        }
         setDirty(true);
         renderCanvas();
       });

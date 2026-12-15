@@ -37,18 +37,22 @@ Map translateRuleMachine51StatusToFlow(Map statusData) {
     int seq = 0
     Closure<String> nextId = { String pfx -> "${pfx}_${++seq}" }
 
-    // 1. Logging categories
+    // 1. Logging categories (keep steady-state 'events' off to avoid high-frequency DB noise)
     List<String> loggingList = ["triggers", "actions"]
     if (valMap.logging != null) {
-        String logRaw = valMap.logging.toString().toLowerCase()
-        Set<String> mappedLogs = new LinkedHashSet<String>()
-        if (logRaw.contains("trigger")) mappedLogs.add("triggers")
-        if (logRaw.contains("action")) mappedLogs.add("actions")
-        if (logRaw.contains("event")) {
-            mappedLogs.add("conditions")
-            mappedLogs.add("waits")
+        String logRaw = valMap.logging.toString().trim().toLowerCase()
+        if (logRaw in ["[]", "none", "false", "off"]) {
+            loggingList = []
+        } else {
+            Set<String> mappedLogs = new LinkedHashSet<String>()
+            if (logRaw.contains("trigger")) mappedLogs.add("triggers")
+            if (logRaw.contains("action")) mappedLogs.add("actions")
+            if (mappedLogs.isEmpty() && logRaw.contains("event")) {
+                mappedLogs.add("triggers")
+                mappedLogs.add("actions")
+            }
+            loggingList = new ArrayList<String>(mappedLogs)
         }
-        loggingList = new ArrayList<String>(mappedLogs)
     }
 
     // 2. Local Variables & Private Boolean

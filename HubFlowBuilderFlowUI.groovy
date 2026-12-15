@@ -21,7 +21,7 @@ Map collectChildFlowAttributeUsage(Map doc) {
         String dName = (dev != null ? (dev.displayName ?: dev.label ?: dev.name ?: "Device #${dId}") : "Device #${dId}").toString()
         devEntries << [id: dId, name: dName]
     }
-    devEntries.sort { Map a, Map b -> (a.name as String).toLowerCase() <=> (b.name as String).toLowerCase() ?: ((a.id as Long) <=> (b.id as Long)) }
+    devEntries.sort { Map a, Map b -> nordicSortKey(a.name) <=> nordicSortKey(b.name) ?: ((a.id as Long) <=> (b.id as Long)) }
 
     Set<String> localNames = new LinkedHashSet<String>()
     Set<String> globalNames = new LinkedHashSet<String>()
@@ -170,9 +170,18 @@ Map collectChildFlowAttributeUsage(Map doc) {
                 List arr = (cfg.alerts instanceof List) ? (List) cfg.alerts : (cfg.alert != null ? [cfg.alert] : [])
                 arr.each { addHsmRef("HSM Alert", it) }
             }
+            if (cfg.additionalTriggers instanceof List) {
+                ((List) cfg.additionalTriggers).each { def sub ->
+                    if (sub instanceof Map) {
+                        inspectNodeCfg("trigger", (sub.type ?: "").toString(), (sub.config instanceof Map) ? (Map) sub.config : [:])
+                    }
+                }
+            }
         } else if (kind == "wait" && type == "waitUntilTime") {
             String wVar = (cfg.timeVariable ?: "").toString().trim()
             if (wVar) globalNames.add(wVar)
+        } else if (kind == "wait" && type == "waitForEvent") {
+            inspectNodeCfg("trigger", (cfg.eventType ?: "switch").toString(), cfg)
         } else if (kind == "action") {
             if (type == "setVariable") {
                 String vNm = (cfg.varName ?: "").toString().trim()
@@ -191,8 +200,21 @@ Map collectChildFlowAttributeUsage(Map doc) {
             } else if (type == "setMode") {
                 if (cfg.exitAway == true) modeHsmSet.add("Mode: Exit Away")
                 else addModeRef((cfg.modeId != null && cfg.modeId.toString().trim() != "") ? cfg.modeId : cfg.modeName)
+            } else if (type == "setModeLighting" && cfg.presets instanceof Map) {
+                ((Map) cfg.presets).each { def mk, def mv ->
+                    if (mk != null && mk.toString() != "default" && mv instanceof Map && mv.action?.toString() in ["on", "off"]) {
+                        addModeRef(mk)
+                    }
+                }
             } else if (type == "setHsm") {
                 addHsmRef("HSM", cfg.operation ?: "disarm")
+            }
+            if (cfg.additionalActions instanceof List) {
+                ((List) cfg.additionalActions).each { def sub ->
+                    if (sub instanceof Map) {
+                        inspectNodeCfg("action", (sub.type ?: "").toString(), (sub.config instanceof Map) ? (Map) sub.config : [:])
+                    }
+                }
             }
         }
         ["levelVar", "positionVar", "volumeVar", "ctVar", "deltaVar", "valueVar", "secondsVar", "heatingSetpointVar", "coolingSetpointVar"].each { String rk ->
@@ -232,10 +254,10 @@ Map collectChildFlowAttributeUsage(Map doc) {
     localNames.each { String nm -> varEntries << [scope: "local", name: nm, label: "Local: ${nm}" as String] }
     globalNames.each { String nm -> varEntries << [scope: "global", name: nm, label: "Global: ${nm}" as String] }
     varEntries.sort { Map a, Map b ->
-        ("${a.name}_${a.scope}".toLowerCase()) <=> ("${b.name}_${b.scope}".toLowerCase())
+        nordicSortKey(a.name) <=> nordicSortKey(b.name) ?: ((a.scope as String) <=> (b.scope as String))
     }
 
-    List<String> modeHsmList = new ArrayList<String>(modeHsmSet).sort { String a, String b -> a.toLowerCase() <=> b.toLowerCase() }
+    List<String> modeHsmList = new ArrayList<String>(modeHsmSet).sort { String a, String b -> nordicSortKey(a) <=> nordicSortKey(b) }
     List<Map> outgoing = collectOutgoingFlowLinks(doc)
     List<Map> linkedFlows = (parent?.getLinkedFlowsForChild(app?.id as Long, outgoing) ?: [])
 
@@ -251,11 +273,12 @@ String renderChildFlowOverviewHtml() {
     String editorUrl = parent?.getFlowCanvasUrl(app.id as Long) ?: "#"
     String embedUrl = parent?.getFlowCanvasEmbedUrl(app.id as Long) ?: "#"
     String pauseApiUrl = parent?.getFlowPauseApiUrl() ?: ""
+    String resetApiUrl = parent?.getFlowResetApiUrl() ?: ""
     String statusApiUrl = parent?.getFlowStatusApiUrl(app.id as Long) ?: ""
     Long parentAppId = parent?.getParentAppId()
     String parentMainUrl = parent?.getParentMainPageUrl() ?: ""
     String headLinks = parent?.getSharedBootstrapHeadLinks() ?: '<meta name="referrer" content="same-origin"><link rel="stylesheet" href="/ui2/css/vue-hub2.min.css">'
-    String staticVer = parent?.getStaticBundleVersion() ?: "hfb89"
+    String staticVer = parent?.getStaticBundleVersion() ?: "hfb128"
     String childCssUrl = parent?.getStaticAssetApiUrl("child_css") ?: ""
     String childJsUrl = parent?.getStaticAssetApiUrl("child_js") ?: ""
     String headStylesHtml = childCssUrl
@@ -265,12 +288,13 @@ String renderChildFlowOverviewHtml() {
         appId        : (app.id ?: "").toString(),
         flowId       : ((app.id ?: 0) as Long),
         parentAppId  : (parentAppId != null ? parentAppId.toString() : "default"),
-        parentMainUrl: (parentMainUrl ?: "")
+        parentMainUrl: (parentMainUrl ?: ""),
+        editorKey    : (parent?.getEditorKeyForChild() ?: "")
     ]
     String bootJson = parent ? parent.safeInlineJson(bootPayload) : JsonOutput.toJson(bootPayload)
     String mountFn = "_rcMountChildFlow_${staticVer}"
     String childScriptHtml = childJsUrl
-        ? """<script>(function(){var b=${bootJson},fn='${mountFn}',u='${childJsUrl}';try{var pUrl=String((b&&b.parentMainUrl)||'').trim(),bar=document.getElementById('divAppUISettings');if(pUrl&&bar&&!document.getElementById('rcBackToParentWrap')){var w=document.createElement('div'),a=document.createElement('a'),ic=document.createElement('i'),tEl=document.getElementById('divAppUIAppTitle');w.id='rcBackToParentWrap';w.className='p-2';a.id='rcBackToParentLink';a.href=pUrl;a.title='Back to Hub Flow Builder';a.setAttribute('aria-label','Back to Hub Flow Builder');a.addEventListener('click',function(ev){if(ev&&(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||(ev.button!=null&&ev.button!==0)))return;if(ev){ev.preventDefault();ev.stopPropagation();}window.location.href=pUrl;});ic.className='fa-regular fa-arrow-left text-2xl';a.appendChild(ic);w.appendChild(a);if(tEl&&tEl.parentElement===bar)bar.insertBefore(w,tEl.nextSibling);else bar.insertBefore(w,bar.firstChild);}}catch(eB){}if(typeof window[fn]==='function'){window[fn](b);return;}var s=document.createElement('script');s.src=u;s.async=false;s.onload=function(){if(typeof window[fn]==='function')window[fn](b);};document.head.appendChild(s);})();</script>"""
+        ? """<script>(function(){var b=${bootJson},fn='${mountFn}',u='${childJsUrl}';try{var pUrl=String((b&&b.parentMainUrl)||'').trim(),bar=document.getElementById('divAppUISettings');if(pUrl&&bar&&!document.getElementById('rcBackToParentWrap')){var w=document.createElement('div'),a=document.createElement('a'),ic=document.createElement('i'),tEl=document.getElementById('divAppUIAppTitle');w.id='rcBackToParentWrap';w.className='p-1';a.id='rcBackToParentLink';a.className='p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button no-underline';a.href=pUrl;a.title='Back to Hub Flow Builder';a.setAttribute('aria-label','Back to Hub Flow Builder');a.addEventListener('click',function(ev){if(ev&&(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||(ev.button!=null&&ev.button!==0)))return;if(ev){ev.preventDefault();ev.stopPropagation();}window.location.href=pUrl;});ic.className='p-button-icon fa-regular fa-arrow-left';a.appendChild(ic);var lb=document.createElement('span');lb.className='p-button-label';lb.innerHTML='&nbsp;';a.appendChild(lb);w.appendChild(a);if(tEl&&tEl.parentElement===bar)bar.insertBefore(w,tEl.nextSibling);else bar.insertBefore(w,bar.firstChild);}}catch(eB){}if(typeof window[fn]==='function'){window[fn](b);return;}var s=document.createElement('script');s.src=u;s.async=false;s.onload=function(){if(typeof window[fn]==='function')window[fn](b);};document.head.appendChild(s);})();</script>"""
         : """<script>(function(){${parent?.getChildFlowBundleJs() ?: ''}\nif(typeof window['${mountFn}']==='function')window['${mountFn}'](${bootJson});})();</script>"""
 
     Map doc = getFlowDocument()
@@ -291,7 +315,14 @@ String renderChildFlowOverviewHtml() {
     String retrigVerbose = (retrigRaw == "ignore") ? "Ignore While Running" : ((retrigRaw == "parallel") ? "Allow Parallel" : "Restart & Cancel Waits")
     String retrigShort = (retrigRaw == "ignore") ? "Ignore Re-Triggers" : ((retrigRaw == "parallel") ? "Parallel" : "Restart")
 
-    String statusHeadline = paused ? "Paused" : "Active"
+    Map execSt = buildExecutionStateSummary(doc, reqEnabled, reqState)
+    String statusHeadline = (execSt.label ?: (paused ? "Paused" : "Ready")).toString()
+    String execDetailStr = (execSt.detail ?: retrigVerbose).toString()
+    if (execSt.remainingSeconds != null) {
+        execDetailStr = "${execDetailStr} · ${execSt.remainingSeconds}s left"
+    }
+    String effRbPol = (execSt.effectiveRebootPolicy ?: "resume").toString()
+    String rebootPolShort = (effRbPol == "resetAll") ? "Reset All on Reboot" : ((effRbPol == "resetWaits") ? "Reset Waits on Reboot" : "Resume on Reboot")
     String statusBtnTitle = paused ? "Paused - click to Resume" : "Active - click to Pause"
     String statusBtnCls = paused ? "is-paused" : "is-active"
     String statusBtnIcon = paused ? "fa-pause" : "fa-play"
@@ -409,7 +440,7 @@ String renderChildFlowOverviewHtml() {
         ${headLinks}
         ${headStylesHtml}
         <div class="reliability-center w-full">
-            <div class="grid mb-1">
+            <div class="grid mb-2">
                 <div class="col-12 md:col-4">
                     <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
                         <button type="button"
@@ -417,6 +448,8 @@ String renderChildFlowOverviewHtml() {
                                 class="rc-flow-status-circle ${statusBtnCls}"
                                 data-flow-id="${app.id ?: ''}"
                                 data-flow-name="${escapeHtml(getCleanFlowName())}"
+                                data-flow-version="${flowVer}"
+                                data-last-modified="${modifiedTs ?: 0}"
                                 data-paused="${paused}"
                                 data-pause-url="${escapeHtml(pauseApiUrl)}"
                                 data-status-url="${escapeHtml(statusApiUrl)}"
@@ -427,10 +460,11 @@ String renderChildFlowOverviewHtml() {
                             <i id="childFlowStatusToggleIcon" class="fa-regular ${statusBtnIcon}"></i>
                         </button>
                         <div class="flex-1 min-w-0">
-                            <div id="childFlowStatusHeadline" class="text-2xl font-semibold">${escapeHtml(statusHeadline)}</div>
-                            <div class="font-medium">Flow Status</div>
-                            <div class="text-sm text-600 mt-1">${escapeHtml(retrigVerbose)}</div>
+                            <div id="childFlowStatusHeadline" class="text-2xl font-semibold" style="white-space:normal;word-break:break-word;line-height:1.3;">${escapeHtml(statusHeadline)}</div>
+                            <div id="childFlowExecDetail" class="text-sm text-700 font-medium mt-1" style="white-space:normal;word-break:break-word;" data-rc-prefix="${escapeHtml((execSt.detail ?: retrigVerbose).toString())}"${execSt.nextDueEpoch != null ? ' data-rc-due="' + execSt.nextDueEpoch + '"' : ''}>${escapeHtml(execDetailStr)}</div>
+                            <div class="text-xs text-600 mt-1">${escapeHtml(retrigVerbose)} &middot; ${escapeHtml(rebootPolShort)}</div>
                         </div>
+                        <button type="button" id="childFlowResetStateBtn" data-reset-url="${escapeHtml(resetApiUrl)}" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap flex-shrink-0" title="Clear pending waits, active repeats &amp; timers on this Flow"><span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset</span></button>
                     </section>
                 </div>
                 <div class="col-12 md:col-4">
@@ -440,7 +474,7 @@ String renderChildFlowOverviewHtml() {
                         </span>
                         <div class="flex-1 min-w-0">
                             <div class="text-2xl font-semibold">${escapeHtml(gateHeadline)}</div>
-                            <div class="font-medium">Required Expression Gate</div>
+                            <div class="font-medium">Required Expression</div>
                             <div class="text-sm text-600 mt-1">${waits.size()} pending wait${waits.size() == 1 ? '' : 's'} &middot; ${activeRepeatCnt} active repeat${activeRepeatCnt == 1 ? '' : 's'}</div>
                         </div>
                     </section>
@@ -487,10 +521,10 @@ String renderChildFlowOverviewHtml() {
                     <div class="p-card-content" data-pc-section="content">
                         <div class="rc-child-attr-grid">
                             <div class="rc-child-attr-col">
-                                <div class="rc-attr-row">
+                                ${(parent?.isFlowHistoryEnabled() != false) ? """<div class="rc-attr-row">
                                     <div class="rc-attr-lbl"><span>Version</span></div>
                                     <div id="childFlowAttrVersion" class="rc-attr-val" data-version="${flowVer}">v${flowVer}</div>
-                                </div>
+                                </div>""" : ""}
                                 <div class="rc-attr-row">
                                     <div class="rc-attr-lbl"><span>Origin</span></div>
                                     <div class="rc-attr-val">${escapeHtml(originStr)}</div>
@@ -505,6 +539,10 @@ String renderChildFlowOverviewHtml() {
                                 </div>
                             </div>
                             <div class="rc-child-attr-col">
+                                <div class="rc-attr-row">
+                                    <div class="rc-attr-lbl"><span>State</span></div>
+                                    <div id="childFlowAttrState" class="rc-attr-val">${escapeHtml(statusHeadline)}${execDetailStr ? ' &middot; ' + escapeHtml(execDetailStr) : ''}</div>
+                                </div>
                                 <div class="rc-attr-row">
                                     <div class="rc-attr-lbl"><span>Last triggered &amp; runs</span></div>
                                     <div class="rc-attr-val">${escapeHtml(trigRunsStr)}</div>

@@ -3,12 +3,26 @@ library(
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
     category: "Automations",
-    description: "Consolidated Multi-Source Rule Import Overview Table (32 Sources with Compatibility & Documentation Links), Sortable Candidate Detail Table, PrimeVue Multi-Select Filtering, and Batch Importer UI for Hub Flow Builder."
+    description: "Consolidated Multi-Source Rule Import Overview Table (41 Sources with Compatibility & Documentation Links), Sortable Candidate Detail Table, PrimeVue Multi-Select Filtering, Hubitat Export/Import/Clone JSON Loader, and Batch Importer UI for Hub Flow Builder."
 )
 
 String renderImportRulesAccordionHtml() {
     return getCachedStaticString("importAccordionHtml") {
         List<Map> sources = [
+            [
+                key       : "abcButtonController",
+                title     : "Advanced Button Controller (ABC)",
+                icon      : "fa-gamepad",
+                comm      : true,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Community — ABC", url: "https://community.hubitat.com/t/beta-advanced-button-controller-abc/1454"]
+                ],
+                full100   : "Stephack Advanced Button Controller child mappings &mdash; <code>pushed</code> / <code>held</code> / <code>doubleTapped</code> / <code>released</code> triggers, toggle/on/off, dimmer level, step brighten/dim (<code>adjustLevel</code>), hold-to-ramp (<code>startLevelChange</code> / <code>stopLevelChange</code>), fan <code>cycleSpeed</code>, color/CT, locks, shades, notifications, TTS, modes, and restrictions.",
+                not100    : "",
+                workaround: ""
+            ],
             [
                 key       : "autoLock",
                 title     : "Auto Lock",
@@ -21,6 +35,20 @@ String renderImportRulesAccordionHtml() {
                     [label: "GitHub", url: "https://github.com/heidrickla/Hubitat"]
                 ],
                 full100   : "Door contact-closed &amp; unlocked triggers, configurable auto-relock <code>stays</code>/delay timers, jam/failure retry loops (<code>repeatAction</code> stopping automatically when locked), arrival presence unlock, lock switches, failure-only or every-lock notifications &amp; TTS, and mode/day/switch restrictions.",
+                not100    : "",
+                workaround: ""
+            ],
+            [
+                key       : "autoOffTimer",
+                title     : "Auto Off / Smart Switch Timer",
+                icon      : "fa-hourglass-end",
+                comm      : true,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Community — Auto Off", url: "https://community.hubitat.com/t/release-auto-off-app/45081"]
+                ],
+                full100   : "Switch <code>on</code> (or inverted <code>off</code>) triggers, configurable minute/second countdown <code>stays</code> timers, optional motion-inactive &amp; contact-closed reset gates (<code>waitForConditions</code>), automatic <code>turnOff</code> / <code>turnOn</code> actuation, notifications, and mode/switch restrictions.",
                 not100    : "",
                 workaround: ""
             ],
@@ -41,7 +69,7 @@ String renderImportRulesAccordionHtml() {
             [
                 key       : "basicRules",
                 title     : "Basic Rules",
-                icon      : "fa-wand-magic-sparkles",
+                icon      : "fa-wand-sparkles",
                 comm      : false,
                 compat    : 100,
                 remark    : "",
@@ -66,6 +94,21 @@ String renderImportRulesAccordionHtml() {
                 full100   : "All non-ignored monitored battery devices, alert threshold tiers (&le;25% Poor, &le;70% Fair, etc.), Pushover priority prefixes, notification targets, daily/multi-day/weekly check schedules, stale check-in scanning (<code>deviceActivity</code> + <code>%inactiveDevicesSummary%</code>), and dynamic <code>%lowBatterySummary%</code> multi-device battery reports.",
                 not100    : "Battery replacement date logs, historical drain-rate trend math, and AAA/CR2032 cell-type inventory metadata.",
                 workaround: "Creates real-time <code>%device% %value%%</code> low-battery triggers plus scheduled <code>%lowBatterySummary%</code> / <code>%inactiveDevicesSummary%</code> notifications and records any catalog note in Notes."
+            ],
+            [
+                key       : "laundryMonitor",
+                title     : "Better Laundry Monitor / Appliance Cycle Monitor",
+                icon      : "fa-shirt",
+                comm      : true,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Community — Better Laundry Monitor", url: "https://community.hubitat.com/t/release-better-laundry-monitor-port-update/11646"],
+                    [label: "GitHub", url: "https://github.com/HubitatCommunity/Hubitat-BetterLaundryMonitor"]
+                ],
+                full100   : "Power-meter wattage &amp; vibration/acceleration cycle-start thresholds (<code>stays</code> start delays), indicator switches, dead-band / below-threshold hold waits (<code>waitForConditions</code>), and cycle-complete push &amp; TTS notifications with volume and restrictions.",
+                not100    : "",
+                workaround: ""
             ],
             [
                 key       : "buttonControllers",
@@ -124,6 +167,20 @@ String renderImportRulesAccordionHtml() {
                 workaround: ""
             ],
             [
+                key       : "dayLights",
+                title     : "Day Lights",
+                icon      : "fa-sun-cloud",
+                comm      : false,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Docs — Day Lights", url: "https://docs2.hubitat.com/en/apps/day-lights"]
+                ],
+                full100   : "Hubitat built-in Day Lights schedules &mdash; time-of-day &amp; solar offset (<code>sunrise</code> / <code>sunset</code>) periods, per-period dimmer levels &amp; Kelvin color temperatures, immediate switch-on active-period sync, and mode/switch restrictions.",
+                not100    : "",
+                workaround: ""
+            ],
+            [
                 key       : "deviceActivityCheck",
                 title     : "Device Activity Check",
                 icon      : "fa-heart-pulse",
@@ -156,7 +213,7 @@ String renderImportRulesAccordionHtml() {
             [
                 key       : "eventEngine",
                 title     : "Event Engine",
-                icon      : "fa-cog",
+                icon      : "fa-gear",
                 comm      : true,
                 compat    : 100,
                 remark    : "",
@@ -207,6 +264,48 @@ String renderImportRulesAccordionHtml() {
                     [label: "Hubitat Docs — Hubitat Safety Monitor", url: "https://docs2.hubitat.com/en/apps/hubitat-safety-monitor"]
                 ],
                 full100   : "Hubitat Safety Monitor custom child rules &mdash; contact, motion, water, smoke, CO, shock, tamper, lock, temperature, humidity, battery &amp; power thresholds, <code>stays</code> durations, sirens, chimes, alert light presets, pre-alert light capture, flashing light repeats, water-valve shutoff, push &amp; TTS alerts, and restrictions.",
+                not100    : "",
+                workaround: ""
+            ],
+            [
+                key       : "holidayLighting",
+                title     : "Holiday Lighting / Lighting Effects",
+                icon      : "fa-sparkles",
+                comm      : true,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Community — Holiday Lighting", url: "https://community.hubitat.com/t/release-holiday-lighting/79660"]
+                ],
+                full100   : "Solar &amp; clock holiday schedules, activator switches, multi-color RGB palettes &amp; driver light effects (<code>setLightEffect</code> or <code>repeatAction</code> cycling <code>setColor</code>), automatic end-of-window shutoff, and restrictions.",
+                not100    : "",
+                workaround: ""
+            ],
+            [
+                key       : "exportImportClone",
+                title     : "Hubitat Export/Import/Clone (.json)",
+                icon      : "fa-file-export",
+                comm      : false,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Docs — Export/Import/Clone", url: "https://docs2.hubitat.com/en/apps/export-import-clone"]
+                ],
+                full100   : "Offline import of native Hubitat <em>Export/Import/Clone</em> <code>.json</code> rule files (click <strong>Load Export .json</strong> below or <strong>Import from JSON</strong> in File Management) with automatic local device ID &amp; label remapping across all supported Hubitat rule apps.",
+                not100    : "",
+                workaround: ""
+            ],
+            [
+                key       : "hvacContactAutoOff",
+                title     : "HVAC / Window Contact Auto-Off",
+                icon      : "fa-temperature-arrow-down",
+                comm      : true,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Community — Thermostat Contact Shutoff", url: "https://community.hubitat.com/c/custom-apps-and-drivers/custom-apps/66"]
+                ],
+                full100   : "Open window/door contact <code>stays</code> triggers, pre-shutoff thermostat state capture (<code>captureDevices</code>), HVAC <code>off</code> actuation, <code>waitForConditions</code> until all contacts remain closed, automatic HVAC state restore (<code>restoreDevices</code>), notifications, and restrictions.",
                 not100    : "",
                 workaround: ""
             ],
@@ -282,6 +381,20 @@ String renderImportRulesAccordionHtml() {
                 workaround: ""
             ],
             [
+                key       : "oneAtATime",
+                title     : "One At A Time / Mutual-Exclusion Switches",
+                icon      : "fa-toggle-off",
+                comm      : true,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Community — One At A Time", url: "https://community.hubitat.com/c/custom-apps-and-drivers/custom-apps/66"]
+                ],
+                full100   : "Mutual-exclusion switch groups &mdash; turning any member switch <code>on</code> automatically turns all sibling switches in the group <code>off</code> via an acyclic Flow DAG, with mode/day/switch restrictions.",
+                not100    : "",
+                workaround: ""
+            ],
+            [
                 key       : "powerEnergyManager",
                 title     : "Power and Energy Manager",
                 icon      : "fa-plug-circle-bolt",
@@ -292,6 +405,20 @@ String renderImportRulesAccordionHtml() {
                     [label: "Hubitat Docs — Power and Energy Manager", url: "https://docs2.hubitat.com/en/apps/power-and-energy-manager"]
                 ],
                 full100   : "Load Shedding (power threshold <code>stays</code> &rarr; turn off shed devices &rarr; wait until power drops below recovery threshold &rarr; restore) and Maximum Usage / Auto-Off (power <code>W</code>, energy <code>kWh</code>, or max on-duration &rarr; turn off + notifications).",
+                not100    : "",
+                workaround: ""
+            ],
+            [
+                key       : "presencePlus",
+                title     : "Presence Plus",
+                icon      : "fa-user-check",
+                comm      : true,
+                compat    : 100,
+                remark    : "",
+                docs      : [
+                    [label: "Hubitat Community — Presence Plus", url: "https://community.hubitat.com/t/release-presence-plus-creates-a-combined-presence-device/38818"]
+                ],
+                full100   : "Multi-sensor Wi-Fi, GPS, motion &amp; contact arrival/departure quorum logic, departure-delay <code>stays</code> timers, and Virtual Presence output actuation (<code>arrived()</code> / <code>departed()</code>, auto-creating a Virtual Presence device on import when needed).",
                 not100    : "",
                 workaround: ""
             ],
@@ -465,7 +592,7 @@ String renderImportRulesAccordionHtml() {
                 workaround: ""
             ]
         ]
-        sources.sort { Map a, Map b -> (a.title as String).toLowerCase() <=> (b.title as String).toLowerCase() }
+        sources.sort { Map a, Map b -> nordicSortKey(a.title) <=> nordicSortKey(b.title) }
 
         String ovRowsHtml = sources.collect { Map c ->
             int score = (c.compat instanceof Number) ? ((Number) c.compat).intValue() : 100
@@ -476,8 +603,8 @@ String renderImportRulesAccordionHtml() {
                     : '<span class="rc-import-type-badge is-native">Native</span>')
 
             String compatBadgeHtml = (score >= 100)
-                ? '<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap">100%</span>'
-                : """<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap">${score}%</span>"""
+                ? '<span class="p-tag p-tag-success rc-meta-pill">100%</span>'
+                : """<span class="p-tag p-tag-warning rc-meta-pill">${score}%</span>"""
 
             String remarksHtml
             String remarkSortVal = ""
@@ -485,7 +612,7 @@ String renderImportRulesAccordionHtml() {
                 remarksHtml = '<span class="text-500">-</span>'
             } else {
                 int notCoveredPct = Math.max(0, 100 - score)
-                String compatHoverHtml = """<div class="font-semibold text-900 mb-2">${c.title} &mdash; ${score}% Compatibility</div><div class="mb-2"><strong class="text-green-600"><i class="fa-regular fa-circle-check mr-1"></i>Covered (${score}%):</strong> ${c.full100}</div><div class="mb-2"><strong class="text-orange-500"><i class="fa-regular fa-triangle-exclamation mr-1"></i>Not covered (${notCoveredPct}%):</strong> ${c.not100}</div><div><strong class="text-primary"><i class="fa-regular fa-wand-magic-sparkles mr-1"></i>Workaround:</strong> ${c.workaround}</div>"""
+                String compatHoverHtml = """<div class="font-semibold text-900 mb-2">${c.title} &mdash; ${score}% Compatibility</div><div class="mb-2"><strong class="text-green-600"><i class="fa-regular fa-circle-check mr-1"></i>Covered (${score}%):</strong> ${c.full100}</div><div class="mb-2"><strong class="text-orange-500"><i class="fa-regular fa-triangle-exclamation mr-1"></i>Not covered (${notCoveredPct}%):</strong> ${c.not100}</div><div><strong class="text-primary"><i class="fa-regular fa-wand-sparkles mr-1"></i>Workaround:</strong> ${c.workaround}</div>"""
                 String remarkRaw = (c.remark ?: "") as String
                 remarkSortVal = remarkRaw
                 remarksHtml = """<span class="rc-import-remark-text rc-import-badge-hover" tabindex="0" data-hover-html="${escapeHtml(compatHoverHtml)}">${remarkRaw}</span>"""
@@ -493,7 +620,7 @@ String renderImportRulesAccordionHtml() {
 
             List<Map> docLinks = (c.docs instanceof List) ? (List<Map>) c.docs : []
             String docsHtml = docLinks.collect { Map dl ->
-                """<a href="${escapeHtml(dl.url as String)}" target="_blank" rel="noopener noreferrer" class="rc-import-doc-link" title="Open ${escapeHtml(dl.label as String)} in a new window"><span>${escapeHtml(dl.label as String)}</span><i class="fa-regular fa-arrow-up-right-from-square" style="font-size:0.68rem;opacity:0.75;"></i></a>"""
+                """<a href="${escapeHtml(dl.url as String)}" target="_blank" rel="noopener noreferrer" class="rc-import-doc-link" title="Open ${escapeHtml(dl.label as String)} in a new window"><span>${escapeHtml(dl.label as String)}</span><i class="fa-regular fa-arrow-up-right-from-square" style="font-size:0.75rem;opacity:0.75;"></i></a>"""
             }.join('<span class="text-500 mx-1">&middot;</span>')
             String primaryDocSort = docLinks.isEmpty() ? "" : (docLinks[0].label as String)
 
@@ -537,10 +664,10 @@ String renderImportRulesAccordionHtml() {
                 <summary>
                     <div class="hubitat-summary-left flex align-items-center">
                         <span>Import Rules etc.</span>
-                        <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Consolidated read-only importer covering 32 Hubitat Native and Community automation apps, split into Installed Sources and Not Installed Sources. Expanding this section automatically scans installed rules live, checks match levels against existing Flows, and populates Import Candidates for batch import.</span></span>
+                        <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Consolidated read-only importer covering 41 Hubitat Native and Community automation sources (including offline Hubitat Export/Import/Clone .json rule files), split into Installed Sources and Not Installed Sources. Expanding this section automatically scans installed rules live, checks match levels against existing Flows, and populates Import Candidates for batch import.</span></span>
                     </div>
                     <div class="hubitat-summary-right">
-                        <span id="importAccordionSummaryMeta" class="text-sm text-500 font-normal">32 sources</span>
+                        <span id="importAccordionSummaryMeta" class="text-sm text-500 font-normal">41 sources</span>
                         <span id="importAccordionIcon" class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span>
                     </div>
                 </summary>
@@ -569,7 +696,7 @@ String renderImportRulesAccordionHtml() {
                         <summary>
                             <div class="hubitat-summary-left flex align-items-center gap-2">
                                 <span>Not Installed Sources</span>
-                                <span id="importNotInstalledCountBadge" class="rc-sensor-badge">32</span>
+                                <span id="importNotInstalledCountBadge" class="rc-sensor-badge">41</span>
                             </div>
                             <div class="hubitat-summary-right">
                                 <span id="importNotInstalledSubhint" class="text-xs text-500 font-normal">Supported sources not installed on this hub</span>
@@ -599,8 +726,8 @@ String renderImportRulesAccordionHtml() {
                                         <input type="text" id="brImportFilterInput" class="p-inputtext p-component border-round-3xl rc-device-search-input" placeholder="Filter by source, name, or notes..." aria-label="Filter by source, name, or notes" disabled>
                                         <button type="button" id="brImportFilterClearBtn" class="rc-device-search-clear" title="Clear filter" aria-label="Clear filter"><i class="fa-regular fa-xmark"></i></button>
                                     </div>
-                                    <button type="button" id="brImportSelectAllBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-label">Select All</span></button>
-                                    <button type="button" id="brImportSelectNoneBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-label">Clear</span></button>
+                                    <span id="brImportSelectAllBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="Analyze installed sources first to select candidates"><button type="button" id="brImportSelectAllBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-label">Select All</span></button></span>
+                                    <span id="brImportSelectNoneBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="No selected candidates to clear"><button type="button" id="brImportSelectNoneBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-label">Clear</span></button></span>
                                 </div>
                             </div>
 
@@ -642,10 +769,17 @@ String renderImportRulesAccordionHtml() {
 
                         <div class="flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
                             <span id="brImportFooterHint" class="text-xs text-600">Read-only on source rules &mdash; originals are never deleted, and 100% content matches are skipped automatically.</span>
-                            <button id="rcBasicImportRunBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap ml-auto p-disabled" type="button" disabled>
-                                <span class="p-button-icon p-button-icon-left fa-regular fa-file-import"></span>
-                                <span id="rcBasicImportRunBtnLabel" class="p-button-label">Import Selected</span>
-                            </button>
+                            <div class="flex flex-wrap align-items-center gap-2 ml-auto">
+                                <button id="rcLoadExportJsonBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap" type="button" title="Load a Hubitat Export/Import/Clone .json rule export file into Import Candidates">
+                                    <span class="p-button-icon p-button-icon-left fa-regular fa-file-export"></span>
+                                    <span class="p-button-label">Load Export .json</span>
+                                </button>
+                                <input type="file" id="rcLoadExportJsonInput" accept=".json" style="display:none;">
+                                <span id="rcBasicImportRunBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="Select at least one import candidate to import"><button id="rcBasicImportRunBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap p-disabled" type="button" disabled>
+                                    <span class="p-button-icon p-button-icon-left fa-regular fa-file-import"></span>
+                                    <span id="rcBasicImportRunBtnLabel" class="p-button-label">Import Selected</span>
+                                </button></span>
+                            </div>
                         </div>
 
                         <div id="brImportStatusWrap" style="display:none;">
@@ -661,8 +795,19 @@ String renderImportRulesAccordionHtml() {
 
 String getGuidedImportControllerJs() {
     return '''
-  // Consolidated Multi-Source Overview Table (32 Sources), Sortable Candidate Table & PrimeVue Filters
+  // Consolidated Multi-Source Overview Table (41 Sources), Sortable Candidate Table & PrimeVue Filters
   var IMPORT_SOURCE_CATALOG = {
+      abcButtonController: {
+          key: 'abcButtonController',
+          title: 'Advanced Button Controller (ABC)',
+          singular: 'ABC Button Mapping',
+          icon: 'fa-gamepad',
+          comm: true,
+          compat: 100,
+          matchType: function(t) { return /^ABC Button Mapping|^ABC Child|^Advanced Button Controller[- ]Child/i.test(t) || (/Advanced Button Controller/i.test(t) && !/Manager|Parent/i.test(t) && t !== 'Advanced Button Controller'); },
+          matchParent: function(t) { return t === 'Advanced Button Controller' || /^ABC Manager/i.test(t); },
+          matchCode: function(n) { return /Advanced Button Controller|^ABC Manager|^ABC Child/i.test(n); }
+      },
       autoLock: {
           key: 'autoLock',
           title: 'Auto Lock',
@@ -673,6 +818,17 @@ String getGuidedImportControllerJs() {
           matchType: function(t) { return /^Auto Lock/i.test(t) && !/Parent/i.test(t); },
           matchParent: function(t) { return /^Auto Lock.*Parent/i.test(t) || t === 'Auto Lock'; },
           matchCode: function(n) { return /Auto Lock/i.test(n); }
+      },
+      autoOffTimer: {
+          key: 'autoOffTimer',
+          title: 'Auto Off / Smart Switch Timer',
+          singular: 'Auto Off Timer rule',
+          icon: 'fa-hourglass-end',
+          comm: true,
+          compat: 100,
+          matchType: function(t) { return (/^Auto[- ]?Off|^Smart Switch Timer|^Switch Timer/i.test(t)) && !/Parent/i.test(t); },
+          matchParent: function(t) { return /^(Auto[- ]?Off|Smart Switch Timer).*Parent/i.test(t); },
+          matchCode: function(n) { return /^Auto[- ]?Off|Smart Switch Timer|Switch Timer/i.test(n); }
       },
       smarterHumidityFan: {
           key: 'smarterHumidityFan',
@@ -689,7 +845,7 @@ String getGuidedImportControllerJs() {
           key: 'basicRules',
           title: 'Basic Rules',
           singular: 'Basic Rule',
-          icon: 'fa-wand-magic-sparkles',
+          icon: 'fa-wand-sparkles',
           comm: false,
           compat: 100,
           matchType: function(t) { return t === 'Basic Rule-1.0' || /^Basic Rule[- ]/i.test(t); },
@@ -706,6 +862,17 @@ String getGuidedImportControllerJs() {
           matchType: function(t) { return /^Battery Monitor/i.test(t) || /^Battery Notifier/i.test(t) || /^Low Battery/i.test(t); },
           matchParent: function() { return false; },
           matchCode: function(n) { return /Battery Monitor|Battery Notifier/i.test(n); }
+      },
+      laundryMonitor: {
+          key: 'laundryMonitor',
+          title: 'Better Laundry Monitor / Appliance Cycle Monitor',
+          singular: 'Laundry Monitor rule',
+          icon: 'fa-shirt',
+          comm: true,
+          compat: 100,
+          matchType: function(t) { return (/Better Laundry Monitor|Laundry Manager|Appliance Cycle/i.test(t)) && !/Parent/i.test(t) && t !== 'Better Laundry Monitor'; },
+          matchParent: function(t) { return t === 'Better Laundry Monitor' || /Better Laundry Monitor.*Parent/i.test(t); },
+          matchCode: function(n) { return /Better Laundry Monitor|Laundry Manager|Appliance Cycle/i.test(n); }
       },
       buttonControllers: {
           key: 'buttonControllers',
@@ -754,6 +921,17 @@ String getGuidedImportControllerJs() {
           matchParent: function(t) { return t === 'Combined Presence' || t === 'Presence Governor'; },
           matchCode: function(n) { return /Combined Presence|Presence Governor/i.test(n); }
       },
+      dayLights: {
+          key: 'dayLights',
+          title: 'Day Lights',
+          singular: 'Day Lights instance',
+          icon: 'fa-sun-cloud',
+          comm: false,
+          compat: 100,
+          matchType: function(t) { return /^Day Lights[- ]/i.test(t) || t === 'Day Lights Child' || t === 'Day Lights App'; },
+          matchParent: function(t) { return t === 'Day Lights'; },
+          matchCode: null
+      },
       deviceActivityCheck: {
           key: 'deviceActivityCheck',
           title: 'Device Activity Check',
@@ -780,7 +958,7 @@ String getGuidedImportControllerJs() {
           key: 'eventEngine',
           title: 'Event Engine',
           singular: 'Event Engine Cog',
-          icon: 'fa-cog',
+          icon: 'fa-gear',
           comm: true,
           compat: 100,
           matchType: function(t) { return /Event Engine Cog/i.test(t) || /^EE[- ]Cog/i.test(t); },
@@ -819,6 +997,39 @@ String getGuidedImportControllerJs() {
           matchType: function(t) { return t === 'AlertCustom' || /^Custom Monitoring/i.test(t) || /^HSM Custom/i.test(t); },
           matchParent: function(t) { return /Safety Monitor/i.test(t); },
           matchCode: null
+      },
+      holidayLighting: {
+          key: 'holidayLighting',
+          title: 'Holiday Lighting / Lighting Effects',
+          singular: 'Holiday Lighting rule',
+          icon: 'fa-sparkles',
+          comm: true,
+          compat: 100,
+          matchType: function(t) { return (/^Holiday Lighting|^Lighting Effects/i.test(t)) && !/Parent/i.test(t) && t !== 'Lighting Effects'; },
+          matchParent: function(t) { return t === 'Lighting Effects' || /Holiday Lighting.*Parent|Lighting Effects.*Parent/i.test(t); },
+          matchCode: function(n) { return /Holiday Lighting|Lighting Effects/i.test(n); }
+      },
+      exportImportClone: {
+          key: 'exportImportClone',
+          title: 'Hubitat Export/Import/Clone (.json)',
+          singular: 'Exported Hubitat rule',
+          icon: 'fa-file-export',
+          comm: false,
+          compat: 100,
+          matchType: function() { return false; },
+          matchParent: function(t) { return t === 'Export/Import/Clone'; },
+          matchCode: null
+      },
+      hvacContactAutoOff: {
+          key: 'hvacContactAutoOff',
+          title: 'HVAC / Window Contact Auto-Off',
+          singular: 'HVAC Window Auto-Off rule',
+          icon: 'fa-temperature-arrow-down',
+          comm: true,
+          compat: 100,
+          matchType: function(t) { return /(HVAC|Thermostat).*(Contact|Window)|(Window|Door).*(HVAC|Thermostat)/i.test(t) && !/Parent/i.test(t); },
+          matchParent: function(t) { return /(HVAC|Thermostat).*(Contact|Window).*Parent/i.test(t); },
+          matchCode: function(n) { return /(HVAC|Thermostat).*(Contact|Window)|(Window|Door).*(HVAC|Thermostat)/i.test(n); }
       },
       hsmBuiltIn: {
           key: 'hsmBuiltIn',
@@ -880,6 +1091,17 @@ String getGuidedImportControllerJs() {
           matchParent: function(t) { return t === 'Notifications'; },
           matchCode: null
       },
+      oneAtATime: {
+          key: 'oneAtATime',
+          title: 'One At A Time / Mutual-Exclusion Switches',
+          singular: 'One At A Time group',
+          icon: 'fa-toggle-off',
+          comm: true,
+          compat: 100,
+          matchType: function(t) { return (/^One At A Time|^Mutual[- ]Exclusion/i.test(t)) && !/Parent/i.test(t) && t !== 'One At A Time'; },
+          matchParent: function(t) { return t === 'One At A Time' || /One At A Time.*Parent/i.test(t); },
+          matchCode: function(n) { return /One At A Time|Mutual[- ]Exclusion/i.test(n); }
+      },
       powerEnergyManager: {
           key: 'powerEnergyManager',
           title: 'Power and Energy Manager',
@@ -890,6 +1112,17 @@ String getGuidedImportControllerJs() {
           matchType: function(t) { return /Load Shedding|Maximum Usage|Power Auto[- ]?Off/i.test(t); },
           matchParent: function(t) { return t === 'Power and Energy Manager'; },
           matchCode: null
+      },
+      presencePlus: {
+          key: 'presencePlus',
+          title: 'Presence Plus',
+          singular: 'Presence Plus child',
+          icon: 'fa-user-check',
+          comm: true,
+          compat: 100,
+          matchType: function(t) { return /Presence Plus/i.test(t) && !/Parent/i.test(t) && t !== 'Presence Plus'; },
+          matchParent: function(t) { return t === 'Presence Plus' || /Presence Plus.*Parent/i.test(t); },
+          matchCode: function(n) { return /Presence Plus/i.test(n); }
       },
       roomLighting: {
           key: 'roomLighting',
@@ -1027,7 +1260,7 @@ String getGuidedImportControllerJs() {
 ''' + "\n" + '''
 
   var SORTED_IMPORT_SOURCE_KEYS = Object.keys(IMPORT_SOURCE_CATALOG).sort(function(a, b) {
-      return IMPORT_SOURCE_CATALOG[a].title.toLowerCase().localeCompare(IMPORT_SOURCE_CATALOG[b].title.toLowerCase());
+      return IMPORT_SOURCE_CATALOG[a].title.localeCompare(IMPORT_SOURCE_CATALOG[b].title, 'da', { numeric: true, sensitivity: 'base' });
   });
   var TOTAL_IMPORT_SOURCES_CNT = SORTED_IMPORT_SOURCE_KEYS.length;
 
@@ -1042,7 +1275,7 @@ String getGuidedImportControllerJs() {
   var notInstalledTbodyEl = document.getElementById('importNotInstalledTbody');
   if (notInstalledAccEl) notInstalledAccEl.open = false;
 
-  // Cache all 32 overview row DOM nodes and base Type badge HTML so dynamic list splitting never drops a row
+  // Cache all 41 overview row DOM nodes and base Type badge HTML so dynamic list splitting never drops a row
   var overviewRowBySource = {};
   var baseTypeHtmlBySource = {};
   document.querySelectorAll('.rc-import-overview-row').forEach(function(r) {
@@ -1073,6 +1306,7 @@ String getGuidedImportControllerJs() {
   var hubPresenceBySource = {};
   var importSourcesSummary = {};
   var allAnalyzedCandidates = [];
+  var uploadedExportCandidates = [];
   var hasRunFullAnalysis = false;
   var lastAnalysisFinishedAt = 0;
   var brAnalyzing = false;
@@ -1165,12 +1399,21 @@ String getGuidedImportControllerJs() {
       syncTableMaxTenRows('importNotInstalledTable', '.rc-import-overview-row');
       syncTableMaxTenRows('importCandidateTable', '.rc-import-cand-row');
   }
-  window.addEventListener('resize', function() {
+  if (window._rcImportResizeHandler) window.removeEventListener('resize', window._rcImportResizeHandler);
+  window._rcImportResizeHandler = function() {
+      if (!document.getElementById('importAccordion')) {
+          if (window._rcImportResizeHandler) {
+              window.removeEventListener('resize', window._rcImportResizeHandler);
+              window._rcImportResizeHandler = null;
+          }
+          return;
+      }
       if (impAccEl && impAccEl.open) syncAllImportTableHeights();
-  });
+  };
+  window.addEventListener('resize', window._rcImportResizeHandler);
 ''' + "\n" + '''
   function natStrCmp(a, b) {
-      return String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' });
+      return String(a || '').localeCompare(String(b || ''), 'da', { numeric: true, sensitivity: 'base' });
   }
 
   function parseSourceTreeWithPresence(nodes, sc, outRules, stateRef) {
@@ -1492,17 +1735,24 @@ String getGuidedImportControllerJs() {
 ''' + "\n" + '''
   async function fetchSourceItemStatusWithChildren(item) {
       try {
-          var r = await fetch('/installedapp/statusJson/' + encodeURIComponent(item.id), { cache: 'no-store' });
-          if (!r.ok) return null;
-          var mainJson = await r.json();
+          var mainJson = await window.hubitatFetchJson('/installedapp/statusJson/' + encodeURIComponent(item.id));
           if (!mainJson) return null;
           if (Array.isArray(item.childRuleIds) && item.childRuleIds.length > 0) {
-              var childPayloads = await Promise.all(item.childRuleIds.map(function(cid) {
-                  return fetch('/installedapp/statusJson/' + encodeURIComponent(cid), { cache: 'no-store' })
-                      .then(function(cr) { return cr.ok ? cr.json() : null; })
-                      .catch(function() { return null; });
-              }));
-              mainJson.childRules = childPayloads.filter(function(cp) { return cp != null; });
+              var childPayloads = [];
+              for (var cOff = 0; cOff < item.childRuleIds.length; cOff += 5) {
+                  var cBatch = item.childRuleIds.slice(cOff, cOff + 5);
+                  var cRes = await Promise.all(cBatch.map(function(cid) {
+                      return window.hubitatFetchJson('/installedapp/statusJson/' + encodeURIComponent(cid))
+                          .catch(function(err) {
+                              console.warn('[Hub Flow Builder] childRule statusJson failed:', err && err.message ? err.message : err);
+                              return null;
+                          });
+                  }));
+                  for (var bi = 0; bi < cRes.length; bi++) {
+                      if (cRes[bi] != null) childPayloads.push(cRes[bi]);
+                  }
+              }
+              mainJson.childRules = childPayloads;
           }
           if (item.sourceKey === 'sceneTransition' && Array.isArray(mainJson.appSettings)) {
               var findSceneStubId = function(settingNames) {
@@ -1525,8 +1775,8 @@ String getGuidedImportControllerJs() {
               var startScId = findSceneStubId(['scene1', 'startScene', 'firstScene']);
               var endScId = findSceneStubId(['scene2', 'endScene', 'secondScene']);
               var scPromises = [
-                  startScId ? fetch('/installedapp/statusJson/' + encodeURIComponent(startScId), { cache: 'no-store' }).then(function(sr) { return sr.ok ? sr.json() : null; }).catch(function() { return null; }) : Promise.resolve(null),
-                  endScId ? fetch('/installedapp/statusJson/' + encodeURIComponent(endScId), { cache: 'no-store' }).then(function(er) { return er.ok ? er.json() : null; }).catch(function() { return null; }) : Promise.resolve(null)
+                  startScId ? window.hubitatFetchJson('/installedapp/statusJson/' + encodeURIComponent(startScId)).catch(function(err) { console.warn('[Hub Flow Builder] startScene statusJson note:', err && err.message ? err.message : err); return null; }) : Promise.resolve(null),
+                  endScId ? window.hubitatFetchJson('/installedapp/statusJson/' + encodeURIComponent(endScId)).catch(function(err) { console.warn('[Hub Flow Builder] endScene statusJson note:', err && err.message ? err.message : err); return null; }) : Promise.resolve(null)
               ];
               var scResults = await Promise.all(scPromises);
               if (scResults[0]) mainJson.startSceneStatus = scResults[0];
@@ -1534,6 +1784,7 @@ String getGuidedImportControllerJs() {
           }
           return mainJson;
       } catch (e) {
+          console.warn('[Hub Flow Builder] fetchSourceItemStatusWithChildren note:', e && e.message ? e.message : e);
           return null;
       }
   }
@@ -1725,19 +1976,22 @@ String getGuidedImportControllerJs() {
       }
       if (brSelAllBtn) {
           var allDis = !hasRunFullAnalysis || brImporting || brAnalyzing || visibleSelectable.length === 0 || visibleSelectedCnt === visibleSelectable.length;
-          brSelAllBtn.disabled = allDis;
-          brSelAllBtn.classList.toggle('p-disabled', allDis);
+          var allTip = brImporting ? 'Import in progress...' : (brAnalyzing ? 'Analyzing installed sources...' : (visibleSelectable.length === 0 ? 'No selectable candidates match current filter' : (allDis ? 'All visible candidates are already selected' : ('Select all ' + visibleSelectable.length + ' visible candidate' + (visibleSelectable.length === 1 ? '' : 's')))));
+          if (window.syncRcDisabledTipBtn) window.syncRcDisabledTipBtn(brSelAllBtn, allDis, allTip);
+          else { brSelAllBtn.disabled = allDis; brSelAllBtn.classList.toggle('p-disabled', allDis); }
       }
       if (brSelNoneBtn) {
           var hasFilter = hasSourceSubFilter || Boolean(getActiveImportFilterQuery());
           var clrDis = !hasRunFullAnalysis || brImporting || brAnalyzing || (hasFilter ? visibleSelectedCnt === 0 : selTotal === 0);
-          brSelNoneBtn.disabled = clrDis;
-          brSelNoneBtn.classList.toggle('p-disabled', clrDis);
+          var clrTip = brImporting ? 'Import in progress...' : (brAnalyzing ? 'Analyzing installed sources...' : (clrDis ? 'No selected candidates to clear' : 'Clear selection'));
+          if (window.syncRcDisabledTipBtn) window.syncRcDisabledTipBtn(brSelNoneBtn, clrDis, clrTip);
+          else { brSelNoneBtn.disabled = clrDis; brSelNoneBtn.classList.toggle('p-disabled', clrDis); }
       }
       if (brRunBtn && !brImporting) {
           var runDis = brAnalyzing || selTotal === 0;
-          brRunBtn.disabled = runDis;
-          brRunBtn.classList.toggle('p-disabled', runDis);
+          var runTip = brAnalyzing ? 'Analyzing installed sources...' : (selTotal === 0 ? 'Select at least one import candidate to import' : ('Import ' + selTotal + ' selected candidate' + (selTotal === 1 ? '' : 's')));
+          if (window.syncRcDisabledTipBtn) window.syncRcDisabledTipBtn(brRunBtn, runDis, runTip);
+          else { brRunBtn.disabled = runDis; brRunBtn.classList.toggle('p-disabled', runDis); }
           if (brRunBtnLbl) {
               brRunBtnLbl.textContent = brAnalyzing ? 'Analyzing...' : (selTotal > 0 ? ('Import Selected (' + selTotal + ')') : 'Import Selected');
           }
@@ -1749,18 +2003,18 @@ String getGuidedImportControllerJs() {
           return '<span class="rc-sensor-badge">Analyzing...</span>';
       }
       if (r.importState === 'running') {
-          return '<span class="p-tag p-tag-info text-xs px-2 py-1 border-round white-space-nowrap"><i class="fa-regular fa-spinner fa-spin mr-1"></i>Importing...</span>';
+          return '<span class="p-tag p-tag-info rc-meta-pill"><i class="fa-regular fa-spinner fa-spin mr-1"></i>Importing...</span>';
       }
       if (r.importState === 'imported') {
-          return '<span class="p-tag p-tag-success text-xs px-2 py-1 border-round white-space-nowrap">' + escapeHtml(r.importNote || 'Imported') + '</span>';
+          return '<span class="p-tag p-tag-success rc-meta-pill">' + escapeHtml(r.importNote || 'Imported') + '</span>';
       }
       if (r.importState === 'error') {
           var failHover = '<strong>Import failed:</strong> ' + escapeHtml(r.analysisError || 'Unknown error');
-          return '<span class="p-tag p-tag-danger text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(failHover) + '">Failed</span>';
+          return '<span class="p-tag p-tag-danger rc-meta-pill rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(failHover) + '">Failed</span>';
       }
       if (!r.canImport && !r.alreadyImported) {
           var errHover = '<strong>Cannot import:</strong> ' + escapeHtml(r.analysisError || ('Unsupported ' + (r.sourceSingular || 'rule') + ' configuration.'));
-          return '<span class="p-tag p-tag-danger text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(errHover) + '">Cannot import</span>';
+          return '<span class="p-tag p-tag-danger rc-meta-pill rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(errHover) + '">Cannot import</span>';
       }
 
       var pills = [];
@@ -1778,7 +2032,7 @@ String getGuidedImportControllerJs() {
               ? ('<div class="text-600 mt-1 font-semibold">Differences from existing Flow:</div><ul class="rc-import-diff-list">' + diffsArr.map(function(d) { return '<li>' + escapeHtml(d) + '</li>'; }).join('') + '</ul>')
               : '<div class="text-600 mt-1">Shares devices or actions with this Flow, with modified parameters or steps.</div>';
           var simHover = hdr + diffListHtml;
-          pills.push('<span class="p-tag p-tag-info text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(simHover) + '">Similar &middot; ' + r.matchPercent + '%</span>');
+          pills.push('<span class="p-tag p-tag-info rc-meta-pill rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(simHover) + '">Similar &middot; ' + r.matchPercent + '%</span>');
       } else {
           var newHover = '<strong>No existing Flow match (0% overlap):</strong> No existing Flow shares this rule&rsquo;s triggers and actions &mdash; imports cleanly as a new Flow.';
           pills.push('<span class="rc-import-muted-badge rc-import-badge-hover white-space-nowrap" tabindex="0" data-hover-html="' + escapeHtml(newHover) + '">No match</span>');
@@ -1791,7 +2045,7 @@ String getGuidedImportControllerJs() {
           var candScore = (scCand && scCand.compat < 100) ? scCand.compat : 95;
           var wHover = '<strong><i class="fa-regular fa-triangle-exclamation mr-1"></i>' + candScore + '% Compatibility (' + warnArr.length + (warnArr.length === 1 ? ' remark' : ' remarks') + '):</strong><ul class="rc-import-diff-list mt-1">' +
               warnArr.map(function(w) { return '<li>' + escapeHtml(formatCleanWarningText(w, r.name)) + '</li>'; }).join('') + '</ul>';
-          pills.push('<span class="p-tag p-tag-warning text-xs px-2 py-1 border-round white-space-nowrap rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(wHover) + '"><i class="fa-regular fa-triangle-exclamation mr-1"></i>' + candScore + '%</span>');
+          pills.push('<span class="p-tag p-tag-warning rc-meta-pill rc-import-badge-hover" tabindex="0" data-hover-html="' + escapeHtml(wHover) + '"><i class="fa-regular fa-triangle-exclamation mr-1"></i>' + candScore + '%</span>');
       }
 
       return '<div class="flex flex-wrap align-items-center gap-1">' + pills.join('') + '</div>';
@@ -1896,11 +2150,13 @@ String getGuidedImportControllerJs() {
       brAnalyzing = true;
       var stagedCandidates = [];
       if (!isSilentRefresh) {
-          allAnalyzedCandidates = [];
+          allAnalyzedCandidates = uploadedExportCandidates.slice();
           if (sourceMultiSelect) sourceMultiSelect.resetAll(true);
           syncOverallSummaryHeadline();
           syncFilterControlsState();
           renderCandidateDetailRows();
+      } else {
+          uploadedExportCandidates.forEach(function(upItem) { stagedCandidates.push(upItem); });
       }
 
       try {
@@ -1908,8 +2164,11 @@ String getGuidedImportControllerJs() {
               try { await window._rcDevicePoolSyncPromise; } catch (eSync) {}
           }
           var results = await Promise.all([
-              fetch('/hub2/appsList', { cache: 'no-store' }).then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
-              fetch('/app/list/data', { cache: 'no-store' }).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; })
+              window.hubitatFetchJson('/hub2/appsList'),
+              window.hubitatFetchJson('/app/list/data').catch(function(err) {
+                  console.warn('[Hub Flow Builder] /app/list/data note:', err && err.message ? err.message : err);
+                  return null;
+              })
           ]);
           var appsData = results[0];
           var codeList = Array.isArray(results[1]) ? results[1] : [];
@@ -1979,12 +2238,7 @@ String getGuidedImportControllerJs() {
 
               var byId = {};
               if (validPayloads.length > 0) {
-                  var anaResp = await fetch(urls.analyzeSourceFlows, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ sourceType: srcKey, items: validPayloads })
-                  });
-                  var anaData = await anaResp.json();
+                  var anaData = await window.hubitatPostJson(urls.analyzeSourceFlows, { sourceType: srcKey, items: validPayloads }, editorKey);
                   if (anaData && Array.isArray(anaData.results)) {
                       anaData.results.forEach(function(res) {
                           var kId = (res && res.sourceAppId != null) ? res.sourceAppId : null;
@@ -2242,8 +2496,8 @@ String getGuidedImportControllerJs() {
           var autoSwitch = brAutoSwCb ? Boolean(brAutoSwCb.checked) : false;
 
           brImporting = true;
-          brRunBtn.disabled = true;
-          brRunBtn.classList.add('p-disabled');
+          if (window.syncRcDisabledTipBtn) window.syncRcDisabledTipBtn(brRunBtn, true, 'Import in progress...');
+          else { brRunBtn.disabled = true; brRunBtn.classList.add('p-disabled'); }
           if (brAutoSwCb) brAutoSwCb.disabled = true;
           if (brAutoSwWrap) brAutoSwWrap.classList.add('p-disabled');
           if (brStatusLog) brStatusLog.innerHTML = '';
@@ -2269,17 +2523,12 @@ String getGuidedImportControllerJs() {
                       if (!statusData) throw new Error('Could not read ' + (item.sourceSingular || 'rule'));
                   }
 
-                  var impResp = await fetch(urls.impSourceFlow, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                          sourceType: item.sourceKey,
-                          statusData: statusData,
-                          skipExisting: true,
-                          enableImportedFlow: autoSwitch
-                      })
-                  });
-                  var res = await impResp.json();
+                  var res = await window.hubitatPostJson(urls.impSourceFlow, {
+                      sourceType: item.sourceKey,
+                      statusData: statusData,
+                      skipExisting: true,
+                      enableImportedFlow: autoSwitch
+                  }, editorKey);
 
                   if (res && res.skipped) {
                       skippedCnt++;
@@ -2302,25 +2551,33 @@ String getGuidedImportControllerJs() {
                           try { await window.autoCommitHubitatAppInstall(res.flowId, false); } catch (eCommit) {}
                       }
                       var disableMsg = '';
-                      if (autoSwitch) {
+                      if (autoSwitch && !item.isUploadedFile) {
                           try {
                               var disResp = await fetch('/installedapp/disable', {
                                   method: 'POST',
+                                  credentials: 'same-origin',
                                   headers: { 'Content-Type': 'application/json' },
                                   cache: 'no-store',
                                   body: JSON.stringify({ id: item.id, disable: true })
                               });
                               if (Array.isArray(item.childRuleIds) && item.childRuleIds.length > 0) {
-                                  await Promise.all(item.childRuleIds.map(function(cid) {
-                                      return fetch('/installedapp/disable', {
-                                          method: 'POST',
-                                          headers: { 'Content-Type': 'application/json' },
-                                          cache: 'no-store',
-                                          body: JSON.stringify({ id: cid, disable: true })
-                                      }).catch(function() { return null; });
-                                  }));
+                                  for (var dOff = 0; dOff < item.childRuleIds.length; dOff += 5) {
+                                      var dBatch = item.childRuleIds.slice(dOff, dOff + 5);
+                                      await Promise.all(dBatch.map(function(cid) {
+                                          return fetch('/installedapp/disable', {
+                                              method: 'POST',
+                                              credentials: 'same-origin',
+                                              headers: { 'Content-Type': 'application/json' },
+                                              cache: 'no-store',
+                                              body: JSON.stringify({ id: cid, disable: true })
+                                          }).catch(function(err) {
+                                              console.warn('[Hub Flow Builder] childRule disable note:', err && err.message ? err.message : err);
+                                              return null;
+                                          });
+                                      }));
+                                  }
                               }
-                              if (disResp.ok) {
+                              if (disResp && disResp.ok && !(disResp.redirected && disResp.url && disResp.url.indexOf('/login') !== -1)) {
                                   item.disabled = true;
                                   item.basicStatus = 'Disabled';
                                   disableMsg = ' &middot; Disabled ' + escapeHtml(item.sourceSingular || 'source rule');
@@ -2374,6 +2631,97 @@ String getGuidedImportControllerJs() {
               await refreshFlowsListFromServer();
           }
       };
+  }
+''' + "\n" + '''
+  var loadExpBtn = document.getElementById('rcLoadExportJsonBtn');
+  var loadExpIn = document.getElementById('rcLoadExportJsonInput');
+  if (loadExpBtn && loadExpIn && urls.impExportJson) {
+      loadExpBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          loadExpIn.value = '';
+          loadExpIn.click();
+      });
+      loadExpIn.addEventListener('change', function(e) {
+          var f = e.target && e.target.files && e.target.files[0];
+          if (!f) return;
+          if (f.size > 5 * 1024 * 1024) {
+              loadExpIn.value = '';
+              showNoticeModal('Export File Too Large', 'Selected JSON file exceeds the 5 MB browser import limit.', true);
+              return;
+          }
+          var origHtml = loadExpBtn.innerHTML;
+          loadExpBtn.disabled = true;
+          loadExpBtn.innerHTML = '<span class="p-button-icon p-button-icon-left fa-regular fa-spinner fa-spin"></span><span class="p-button-label">Analyzing...</span>';
+          var reader = new FileReader();
+          reader.onload = function() {
+              try {
+                  var rawExpTxt = String(reader.result || '{}');
+                  if (rawExpTxt.charCodeAt(0) === 0xFEFF) rawExpTxt = rawExpTxt.slice(1);
+                  var parsedJson = JSON.parse(rawExpTxt);
+                  window.hubitatPostJson(urls.impExportJson, parsedJson, editorKey)
+                  .then(function(res) {
+                      loadExpBtn.disabled = false;
+                      loadExpBtn.innerHTML = origHtml;
+                      if (!res || !res.success || !Array.isArray(res.candidates)) {
+                          showNoticeModal('Could Not Parse Export File', escapeHtml((res && res.error) || 'Unrecognized Hubitat Export/Import/Clone JSON format.'), true);
+                          return;
+                      }
+                      res.candidates.forEach(function(c) {
+                          var cat = IMPORT_SOURCE_CATALOG[c.sourceKey] || IMPORT_SOURCE_CATALOG.exportImportClone || { key: 'exportImportClone', title: 'Hubitat Export/Import/Clone (.json)', singular: 'Exported rule', icon: 'fa-file-export', comm: false };
+                          var cand = {
+                              id: Number(c.id),
+                              isUploadedFile: true,
+                              sourceKey: 'exportImportClone',
+                              actualSourceKey: c.sourceKey,
+                              sourceTitle: 'Export/Import/Clone (' + (cat.title || c.sourceTitle) + ')',
+                              sourceSingular: cat.singular || 'Exported rule',
+                              sourceIcon: 'fa-file-export',
+                              isCommunity: Boolean(cat.comm),
+                              childRuleIds: [],
+                              name: String(c.name || 'Exported Rule'),
+                              disabled: false,
+                              basicStatus: 'JSON File',
+                              canSelect: Boolean(c.canImport && !c.alreadyImported),
+                              selected: Boolean(c.canImport && !c.alreadyImported),
+                              alreadyImported: Boolean(c.alreadyImported),
+                              canImport: Boolean(c.canImport),
+                              matchPercent: Number(c.matchPercent || 0),
+                              matchedFlowName: String(c.matchedFlowName || ''),
+                              matchDiffs: Array.isArray(c.matchDiffs) ? c.matchDiffs : [],
+                              warnings: Array.isArray(c.warnings) ? c.warnings : [],
+                              analysisError: String(c.error || ''),
+                              statusJson: c.statusData,
+                              importState: 'ready',
+                              importNote: 'Loaded from JSON'
+                          };
+                          uploadedExportCandidates.push(cand);
+                          allAnalyzedCandidates.push(cand);
+                      });
+                      if (hubPresenceBySource.exportImportClone) {
+                          hubPresenceBySource.exportImportClone.checked = true;
+                          hubPresenceBySource.exportImportClone.parentInstalled = true;
+                          hubPresenceBySource.exportImportClone.ruleCount = uploadedExportCandidates.length;
+                      }
+                      recomputeSourceSummaryFromCandidates('exportImportClone');
+                      renderAllOverviewRows();
+                      syncFilterControlsState();
+                      syncOverallSummaryHeadline();
+                      renderCandidateDetailRows();
+                      syncAllImportTableHeights();
+                  })
+                  .catch(function(netErr) {
+                      loadExpBtn.disabled = false;
+                      loadExpBtn.innerHTML = origHtml;
+                      showNoticeModal('Could Not Parse Export File', escapeHtml((netErr && netErr.message) || 'Network error while analyzing export file.'), true);
+                  });
+              } catch (jsonErr) {
+                  loadExpBtn.disabled = false;
+                  loadExpBtn.innerHTML = origHtml;
+                  showNoticeModal('Invalid JSON File', 'Could not parse JSON: ' + escapeHtml(jsonErr.message), true);
+              }
+          };
+          reader.readAsText(f, 'UTF-8');
+      });
   }
   '''
 }

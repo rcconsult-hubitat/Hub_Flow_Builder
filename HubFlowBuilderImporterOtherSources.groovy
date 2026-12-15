@@ -1096,7 +1096,7 @@ Map translateNotifierStatusToFlow(Map statusData) {
     Boolean forceActionLog = false
     if (valMap.fileName != null && valMap.fileName.toString().trim() != "") {
         String rawFn = valMap.fileName.toString().trim()
-        boolean safeFn = !(rawFn.contains("/") || rawFn.contains("\\") || rawFn.contains("..") || rawFn.toLowerCase().startsWith("rc_flow_builder"))
+        boolean safeFn = !(rawFn.contains("/") || rawFn.contains("\\") || rawFn.contains("..") || isReservedInternalHubFileName(rawFn))
         if (safeFn) {
             baseActions << [kind: "action", type: "appendToFile", label: "Append to ${rawFn}", config: [fileName: rawFn, message: (msgText ?: "%date% %time% - %device%: %value%"), addNewline: true]]
         } else {

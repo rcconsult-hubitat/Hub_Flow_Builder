@@ -1,12 +1,12 @@
 {
   "packageName": "Hub Flow Builder",
   "author": "Rasmus Christiansen",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "minimumHEVersion": "2.4.0",
-  "dateReleased": "2026-12-07",
+  "dateReleased": "2026-12-15",
   "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/LICENSE",
   "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Flow_Builder#readme",
-  "releaseNotes": "v1.1.1: Faster page loads and smoother in-app navigation across the Flow Management dashboard, Flow Engine Settings, Flow overview pages, and Visual Flow Canvas via browser-cached static UI bundles, anti-flash styling, and background status-polling refinements.",
+  "releaseNotes": "v1.2.0: Expanded guided rule migration from 32 to 41 Hubitat rule sources (37 at 100%, including Hubitat Export/Import/Clone .json files), added an Interactive Step-Through Simulator, 1-click Duplicate Flow (UI and MCP), configurable On Hub Restart recovery with Reset State controls, 4 new trigger/condition/wait/action types (Custom Attribute, Device Health, Wait for Event, Set Mode Lighting), and upgraded Visual Flow Canvas controls to native Hubitat UI2 / PrimeVue switches and dropdowns.",
   "bundles": [
     {
       "id": "3c4d5e6f-3000-4c7d-8e1f-2a3b4c5d6e00",
