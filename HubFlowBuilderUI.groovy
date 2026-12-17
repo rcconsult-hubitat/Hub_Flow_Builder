@@ -45,7 +45,7 @@ String getSharedCssBlock() {
         getCriticalAntiFoucCss() + "\n" + '''
         a.p-button, a.p-button:hover, a.p-button:visited, .mdl-card a.p-button, .mdl-card a.p-button:hover, .mdl-card a.p-button:visited { text-decoration: none !important; }
         html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:hover, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:focus, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:active, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button:visited, html body .rc-hub-topbar :is(a, button, span).p-button.p-button-text.home-page-icon-button .p-button-icon { color: var(--hubitat-control-text, var(--text-color, var(--text-primary, #363636))) !important; text-decoration: none !important; }
-        #divAppUISettings #rcBackToParentLink { text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+        #divAppUISettings #rcBackToParentLink { color: var(--primary-color, #3f51b5) !important; background: transparent !important; border: none !important; box-shadow: none !important; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
         #divAppUISettings #rcBackToParentLink > i { pointer-events: none; }
         .p-inputtext, .p-dropdown-label, .p-dropdown-item, .p-button, .p-component { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; }
         input.p-inputtext { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; }
@@ -111,7 +111,7 @@ String getSharedCssBlock() {
         .rc-meta-pill { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color, var(--text-primary)); max-width: none; box-sizing: border-box; }
         .rc-meta-pill i { font-size: 0.875rem; line-height: 1; display: inline-flex; align-items: center; opacity: 0.85; flex-shrink: 0; }
         .rc-sensor-badge { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, transparent); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; }
-        summary .rc-sensor-badge { max-width: 100%; white-space: normal; text-align: center; }
+        summary .rc-sensor-badge, summary .rc-meta-pill, .rc-cfg-acc-badge { max-width: 100%; white-space: normal; text-align: center; }
         .rc-sensor-badge.is-active { background: var(--highlight-bg, rgba(63, 81, 181, 0.14)); color: var(--highlight-text-color, var(--primary-color, #3f51b5)); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 38%, transparent); }
         .rc-sensor-mini-btn { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; padding: 0 1rem !important; height: 2.4rem !important; min-height: 2.4rem !important; white-space: nowrap !important; width: auto !important; min-width: 0 !important; }
         .rc-pv-dropdown-compact { height: 2.4rem !important; min-height: 2.4rem !important; width: auto !important; min-width: 170px !important; max-width: 260px !important; flex-shrink: 0; align-items: center !important; }
@@ -2876,13 +2876,20 @@ String getConfigPageCssBlock() {
             .rc-header-section-wrapper, .mdl-card:has(.rc-config-section-card), .mdl-card:has(.rc-header-card), .form-horizontal {
                 background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; min-height: unset !important; height: auto !important; width: 100% !important; max-width: 100% !important; display: block !important; box-sizing: border-box !important; overflow: visible !important;
             }
-            .rc-config-section-card { padding: 1.25rem !important; margin: 0 0 1rem 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; display: flex !important; flex-direction: column !important; gap: 1.25rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; color: var(--text-color, var(--text-primary)) !important; background: var(--bg-primary) !important; }
+            .rc-config-section-card { padding: 0 !important; margin: 0 0 1rem 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; display: block !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; color: var(--text-color, var(--text-primary)) !important; background: var(--bg-primary) !important; }
+            details.rc-config-section-card > summary { padding: 1.25rem !important; font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 0.75rem !important; cursor: pointer !important; user-select: none !important; list-style: none !important; }
+            details.rc-config-section-card > summary::-webkit-details-marker, details.rc-config-section-card > summary::marker { display: none !important; content: "" !important; }
+            details.rc-config-section-card[open] > summary { border-bottom: 1px solid var(--surface-border, var(--border-color)) !important; padding-bottom: 1rem !important; }
+            details.rc-config-section-card[open] > summary .hubitat-accordion-icon { transform: rotate(180deg); }
+            .rc-cfg-accordion-body { padding: 1.25rem !important; display: flex !important; flex-direction: column !important; gap: 1.25rem !important; width: 100% !important; box-sizing: border-box !important; }
+            .rc-cfg-accordion-body .mdl-card__supporting-text { display: flex !important; flex-direction: column !important; gap: 1.25rem !important; width: 100% !important; box-sizing: border-box !important; }
+            .rc-cfg-native-heading-hidden { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
+            .rc-cfg-acc-badge { max-width: 100%; white-space: normal; text-align: center; }
             .rc-config-section-card .mdl-grid { display: flex !important; flex-direction: column !important; gap: 1.25rem !important; position: relative !important; margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
+            .rc-config-section-card .mdl-grid:not(:has(.mdl-cell:not(.capability):not(.native-config-hidden):not(:has(> .rc-cfg-native-heading-hidden)))) { display: none !important; margin: 0 !important; padding: 0 !important; height: 0 !important; }
             .rc-config-section-card .mdl-grid > .form-group:not(:has(.mdl-cell)):not(:has(input:not([type="hidden"]))) { position: absolute !important; width: 0 !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; pointer-events: none !important; }
-            .rc-config-section-card h3, .rc-config-section-card h4, .rc-config-section-card legend, .rc-config-section-card .section-title, .rc-config-section-card .mdl-card__title-text, .rc-config-section-card .collapse-title {
-                display: flex !important; align-items: center !important; gap: 0.5rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 !important; padding: 0 !important; border-bottom: none !important; text-transform: none !important; letter-spacing: normal !important; width: 100% !important; line-height: 1.4 !important;
-            }
-            .rc-config-section-card .mdl-cell, .rc-config-section-card [class*="mdl-cell--"], .rc-config-section-card .col-xs-12, .rc-config-section-card .col-sm-12, .rc-config-section-card .col-md-12, .rc-config-section-card .col-lg-12, .rc-config-section-card .col-xs-6, .rc-config-section-card .col-sm-6, .rc-config-section-card .col-md-6, .rc-config-section-card .col-md-4, .rc-config-section-card .col-md-8 { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; flex: 0 0 auto !important; min-height: unset !important; display: block !important; box-sizing: border-box !important; overflow: visible !important; }
+            .rc-cfg-accordion-body .mdl-cell, .rc-cfg-accordion-body [class*="mdl-cell--"], .rc-cfg-accordion-body .col-xs-12, .rc-cfg-accordion-body .col-sm-12, .rc-cfg-accordion-body .col-md-12, .rc-cfg-accordion-body .col-lg-12, .rc-cfg-accordion-body .col-xs-6, .rc-cfg-accordion-body .col-sm-6, .rc-cfg-accordion-body .col-md-6, .rc-cfg-accordion-body .col-md-4, .rc-cfg-accordion-body .col-md-8 { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; flex: 0 0 auto !important; min-height: unset !important; display: block !important; box-sizing: border-box !important; overflow: visible !important; }
+            .rc-cfg-accordion-body .mdl-cell:has(> .rc-cfg-native-heading-hidden) { display: none !important; margin: 0 !important; }
             .rc-config-section-card div.flex.align-items-center.py-1 { padding: 0 !important; }
             div.capability, .rc-config-section-card div.capability, .rc-config-section-card .mdl-cell.capability {
                 position: fixed !important; left: -9999px !important; top: -9999px !important; width: 320px !important; height: 24px !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important;
@@ -2906,8 +2913,9 @@ String getConfigPageBundleJs() {
         b.append("(function(){\n")
         b.append(getSharedJsPrelude())
         b.append("\nwindow._rcMountFlowConfig_${HFB_STATIC_VERSION}=function(boot){\n")
-        b.append("var poolCatalog=(boot&&Array.isArray(boot.poolCatalog))?boot.poolCatalog:[];\n")
-        b.append("var editorKey=String((boot&&boot.editorKey)||'');\n")
+        b.append("var BOOT=boot||{};\n")
+        b.append("var poolCatalog=(BOOT&&Array.isArray(BOOT.poolCatalog))?BOOT.poolCatalog:[];\n")
+        b.append("var editorKey=String((BOOT&&BOOT.editorKey)||'');\n")
         b.append(getConfigPageJs())
         b.append("\n};\n})();")
         b.toString()
@@ -2918,7 +2926,27 @@ String renderConfigPageBootstrapStyles() {
     List<Map> catalogMeta = DEVICE_POOL_CATALOG.collect { Map cat ->
         [input: (cat.input as String), cap: (cat.cap as String)]
     }
-    String bootJson = safeInlineJson([poolCatalog: catalogMeta, editorKey: ensureEditorKey()])
+    int curRetentionDays = (settings?.backupRetentionDays != null && settings.backupRetentionDays.toString().trim().isInteger())
+        ? (settings.backupRetentionDays.toString().trim() as Integer)
+        : 90
+    String curMcpMode = !isMcpServerEnabled() ? "disabled" : (isMcpWriteEnabled() ? "readWrite" : "readOnly")
+    Boolean hasTok = Boolean.valueOf(state?.accessToken != null && state.accessToken.toString().length() > 0)
+    String bootJson = safeInlineJson([
+        appId                 : (app.id ?: "").toString(),
+        poolCatalog           : catalogMeta,
+        editorKey             : ensureEditorKey(),
+        engineEnabled         : (settings?.enableEngine != false),
+        rebootPolicy          : getGlobalRebootStatePolicy(),
+        traceRetentionDays    : curRetentionDays,
+        enableVersionHistory  : isFlowHistoryEnabled(),
+        canvasLayout          : (isSingleLaneCanvasMode() ? "singleLane" : "multiLane"),
+        canvasShowLiveValues  : isShowCanvasLiveValues(),
+        canvasNodeStatusDetail: (isVerboseStatusLabels() ? "verbose" : "compact"),
+        mcpMode               : curMcpMode,
+        hasAccessToken        : hasTok,
+        enableInfo            : (settings?.enableInfo != false),
+        enableDebug           : isDebugEnabled()
+    ])
     String mountFn = "_rcMountFlowConfig_${HFB_STATIC_VERSION}"
     String cssUrl = getStaticAssetApiUrl("config_css")
     String jsUrl = getStaticAssetApiUrl("config_js")
@@ -2945,7 +2973,129 @@ String getConfigPageJs() {
   if (window._rcChildFlowSpaCleanup) window._rcChildFlowSpaCleanup();
   if (window._rcConfigPageSpaCleanup) window._rcConfigPageSpaCleanup();
   if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
+  var staleBackWrap = document.getElementById('rcBackToParentWrap');
+  if (staleBackWrap && staleBackWrap.parentNode) staleBackWrap.parentNode.removeChild(staleBackWrap);
+
+  function ensureFlowConfigHostBackButton() {
+      var bar = document.getElementById('divAppUISettings');
+      var appIdStr = String((BOOT && BOOT.appId) || '').trim();
+      if (!bar || !appIdStr || document.getElementById('rcBackToParentWrap')) return;
+      var pUrl = '/installedapp/configure/' + encodeURIComponent(appIdStr) + '/mainPage';
+      var ttl = 'Back to Hub Flow Builder';
+      var w = document.createElement('div');
+      w.id = 'rcBackToParentWrap';
+      w.className = 'p-2';
+      var a = document.createElement('a');
+      a.id = 'rcBackToParentLink';
+      a.href = pUrl;
+      a.title = ttl;
+      a.setAttribute('aria-label', ttl);
+      a.className = 'no-underline';
+      a.addEventListener('click', function(ev) {
+          if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || (ev.button != null && ev.button !== 0))) return;
+          if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+          if (window._rcConfigPageSpaCleanup) window._rcConfigPageSpaCleanup();
+          window.location.href = pUrl;
+      });
+      var ic = document.createElement('i');
+      ic.className = 'fa-regular fa-arrow-left text-2xl';
+      a.appendChild(ic);
+      w.appendChild(a);
+      var tEl = document.getElementById('divAppUIAppTitle');
+      if (tEl && tEl.parentElement === bar) bar.insertBefore(w, tEl.nextSibling);
+      else {
+          var fIc = bar.querySelector('a[href*="/installedapp/status/"], #divExpandAppUI, a[href*="/logs"]');
+          var rW = fIc ? (fIc.parentElement === bar ? fIc : fIc.parentElement) : bar.firstChild;
+          bar.insertBefore(w, rW);
+      }
+  }
+  var cfgBackObs = null;
+  if (window.MutationObserver && document.body) {
+      cfgBackObs = new MutationObserver(function() {
+          if (!document.querySelector('.rc-header-card')) {
+              if (window._rcConfigPageSpaCleanup) window._rcConfigPageSpaCleanup();
+          }
+      });
+      cfgBackObs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function findCfgCheckbox(settingName) {
+      return document.querySelector('input[type="checkbox"][name="settings[' + settingName + ']"], input[type="checkbox"][name="' + settingName + '"], input[type="checkbox"][id*="' + settingName + '"]');
+  }
+
+  function computeConfigSectionBadge(secKey) {
+      if (secKey === 'engine and retention') {
+          var engCb = findCfgCheckbox('enableEngine');
+          var engOn = engCb ? Boolean(engCb.checked) : (BOOT.engineEnabled !== false);
+          var rbSel = document.getElementById('rcRebootPolicySelect');
+          var rbIn = document.querySelector('input[name="settings[rebootStatePolicy]"], input[name="rebootStatePolicy"], input[id*="rebootStatePolicy"]');
+          var rbVal = rbSel ? String(rbSel.value || '') : (rbIn && rbIn.value ? String(rbIn.value).trim() : String(BOOT.rebootPolicy || 'resume'));
+          var rbLbl = (rbVal === 'resetAll') ? 'Reset All' : ((rbVal === 'resetWaits') ? 'Reset Waits' : 'Resume');
+          var retIn = document.querySelector('input[name="settings[backupRetentionDays]"], input[name="backupRetentionDays"], input[id*="backupRetentionDays"]');
+          var rawRet = retIn ? String(retIn.value || '').trim() : '';
+          var retDays = (rawRet && !isNaN(Number(rawRet)) && Number(rawRet) >= 1) ? Math.round(Number(rawRet)) : Number(BOOT.traceRetentionDays || 90);
+          var histCb = findCfgCheckbox('enableFlowHistory');
+          var verHist = histCb ? Boolean(histCb.checked) : (BOOT.enableVersionHistory !== false);
+          return 'Engine: ' + (engOn ? 'On' : 'Paused') + ' · Reboot: ' + rbLbl + ' · Retention: ' + retDays + 'd · History: ' + (verHist ? 'On' : 'Off');
+      }
+      if (secKey === 'visual flow canvas') {
+          var slCb = findCfgCheckbox('singleLaneCanvasMode');
+          var isSingle = slCb ? Boolean(slCb.checked) : (String(BOOT.canvasLayout || '') === 'singleLane');
+          var layoutLbl = isSingle ? 'Single-Lane' : 'Multi-Lane';
+          var lvCb = findCfgCheckbox('showCanvasLiveValues');
+          var liveVal = lvCb ? Boolean(lvCb.checked) : (BOOT.canvasShowLiveValues !== false);
+          var vbCb = findCfgCheckbox('verboseStatusLabels');
+          var isVerbose = vbCb ? Boolean(vbCb.checked) : (String(BOOT.canvasNodeStatusDetail || '') === 'verbose');
+          var statusDetailLbl = isVerbose ? 'Verbose' : 'Compact';
+          return layoutLbl + ' · Live Values: ' + (liveVal ? 'On' : 'Off') + ' · Status: ' + statusDetailLbl;
+      }
+      if (secKey === 'mcp server') {
+          var mCb = findCfgCheckbox('enableMcpServer');
+          var mwCb = findCfgCheckbox('allowMcpWriteOps');
+          var mcpMode = mCb ? (!mCb.checked ? 'disabled' : ((mwCb && mwCb.checked) ? 'readWrite' : 'readOnly')) : String(BOOT.mcpMode || 'disabled');
+          return mcpMode === 'readWrite' ? 'Read & Write' : (mcpMode === 'readOnly' ? 'Read-Only' : 'Disabled');
+      }
+      if (secKey === 'security & oauth token') {
+          return BOOT.hasAccessToken ? 'OAuth Active' : 'OAuth Off';
+      }
+      if (secKey === 'logging') {
+          var dbgCb = findCfgCheckbox('enableDebug');
+          var dbgOn = dbgCb ? Boolean(dbgCb.checked) : Boolean(BOOT.enableDebug);
+          return dbgOn ? 'Info + Debug (30m)' : 'Info & Warnings';
+      }
+      return '';
+  }
+
+  function updateAllConfigBadges() {
+      document.querySelectorAll('details.rc-config-section-card[data-sec-key]').forEach(function(det) {
+          var k = det.getAttribute('data-sec-key') || '';
+          var pill = det.querySelector('summary .rc-cfg-acc-badge');
+          if (!pill || !k) return;
+          var txt = computeConfigSectionBadge(k);
+          if (pill.textContent !== txt) pill.textContent = txt;
+      });
+  }
+
+  var onCfgBadgeEvt = function(ev) {
+      var t = ev && ev.target;
+      if (!t || !t.closest || !t.closest('.rc-config-section-card')) return;
+      if (ev.type === 'click') {
+          setTimeout(updateAllConfigBadges, 0);
+      } else {
+          updateAllConfigBadges();
+      }
+  };
+  document.addEventListener('input', onCfgBadgeEvt);
+  document.addEventListener('change', onCfgBadgeEvt);
+  document.addEventListener('click', onCfgBadgeEvt);
+
   window._rcConfigPageSpaCleanup = function() {
+      if (cfgBackObs) { try { cfgBackObs.disconnect(); } catch (eCo) {} cfgBackObs = null; }
+      var bk = document.getElementById('rcBackToParentWrap');
+      if (bk && bk.parentNode) bk.parentNode.removeChild(bk);
+      document.removeEventListener('input', onCfgBadgeEvt);
+      document.removeEventListener('change', onCfgBadgeEvt);
+      document.removeEventListener('click', onCfgBadgeEvt);
       var regenMod = document.getElementById('rcCfgRegenModal');
       if (regenMod) {
           if (regenMod._cls) regenMod._cls();
@@ -2955,6 +3105,7 @@ String getConfigPageJs() {
       window._rcCfgNativeRegenBtn = null;
       if (window.hideRcHelpPortal) window.hideRcHelpPortal();
       if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
+      window._rcConfigPageSpaCleanup = null;
   };
 
   function syncInputToHubitat(inputName) {
@@ -2990,6 +3141,7 @@ String getConfigPageJs() {
           try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e0) {}
           try { inp.dispatchEvent(new Event('change', { bubbles: true })); } catch (e1) {}
       });
+      updateAllConfigBadges();
   }
 
   function flushAllInputsToHubitat() {
@@ -3051,6 +3203,7 @@ String getConfigPageJs() {
       isMutating = true;
       try {
           if (window.syncHubitatShellTheme) window.syncHubitatShellTheme();
+          ensureFlowConfigHostBackButton();
 
           var headerCard = document.querySelector('.rc-header-card');
           if (headerCard) {
@@ -3106,6 +3259,8 @@ String getConfigPageJs() {
 
           headings.forEach(function(h) {
               if (h.closest('.rc-config-section-card')) return;
+              var rawTitle = String(h.textContent || '').replace(/\\s+/g, ' ').trim();
+              var secKey = rawTitle.toLowerCase();
               var cur = h.parentElement;
               var topEl = h;
               while (cur && cur !== document.body && cur.tagName !== 'FORM' && cur.tagName !== 'MAIN') {
@@ -3116,9 +3271,24 @@ String getConfigPageJs() {
                   cur = cur.parentElement;
               }
               if (topEl && topEl.parentElement) {
-                  var wrap = document.createElement('div');
-                  wrap.className = 'rc-config-section-card p-card p-component border-1 surface-border border-round-lg shadow-none mb-3';
-                  topEl.parentElement.insertBefore(wrap, topEl);
+                  var det = document.createElement('details');
+                  det.className = 'rc-config-section-card p-card p-component border-1 surface-border border-round-lg shadow-none mb-3 hubitat-accordion';
+                  det.setAttribute('data-sec-key', secKey);
+
+                  var sumEl = document.createElement('summary');
+                  var badgeTxt = computeConfigSectionBadge(secKey);
+                  var badgeHtml = badgeTxt ? ('<span class="rc-meta-pill rc-cfg-acc-badge">' + escapeHtml(badgeTxt) + '</span>') : '';
+                  sumEl.innerHTML = '<div class="hubitat-summary-left flex align-items-center"><span>' + escapeHtml(rawTitle) + '</span></div>' +
+                      '<div class="hubitat-summary-right">' + badgeHtml + '<span class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span></div>';
+
+                  var bodyWrap = document.createElement('div');
+                  bodyWrap.className = 'rc-accordion-body rc-cfg-accordion-body';
+
+                  det.appendChild(sumEl);
+                  det.appendChild(bodyWrap);
+                  topEl.parentElement.insertBefore(det, topEl);
+
+                  h.classList.add('rc-cfg-native-heading-hidden');
                   var nx = topEl;
                   while (nx) {
                       var after = nx.nextElementSibling;
@@ -3127,7 +3297,7 @@ String getConfigPageJs() {
                           var hitsOther = headings.some(function(sh) { return sh !== h && (nx === sh || nx.contains(sh)); });
                           if (hitsOther || isFooter(nx)) break;
                       }
-                      wrap.appendChild(nx);
+                      bodyWrap.appendChild(nx);
                       nx = after;
                   }
               }
@@ -3167,7 +3337,13 @@ String getConfigPageJs() {
           var mcpAccessBadge = document.getElementById('rcMcpAccessBadge');
           var syncMcpDependentUi = function() {
               var on = mcpCb ? Boolean(mcpCb.checked) : false;
-              if (mcpSec) mcpSec.style.display = on ? 'flex' : 'none';
+              if (mcpSec) {
+                  mcpSec.style.display = on ? 'flex' : 'none';
+                  var mcpCell = mcpSec.closest ? mcpSec.closest('.mdl-cell') : null;
+                  if (mcpCell && !mcpCell.querySelector('input[type="checkbox"]')) {
+                      mcpCell.style.display = on ? '' : 'none';
+                  }
+              }
               [mcpWriteCb, mcpLogReadCb].forEach(function(cb) {
                   if (!cb) return;
                   cb.disabled = !on;
@@ -3188,6 +3364,7 @@ String getConfigPageJs() {
                   mcpAccessBadge.className = 'p-tag ' + (writeOn ? 'p-tag-warning' : 'p-tag-info') + ' rc-meta-pill';
                   mcpAccessBadge.textContent = writeOn ? 'Read & Write Enabled' : 'Read-Only Mode';
               }
+              updateAllConfigBadges();
           };
           syncMcpDependentUi();
           if (mcpCb && !mcpCb._mcpBound) {
@@ -3313,6 +3490,7 @@ String getConfigPageJs() {
               });
           }
 
+          updateAllConfigBadges();
           bindDoneFlushGuard();
           autoSyncAllHubDevices();
       } finally {
@@ -3423,10 +3601,10 @@ String getChildFlowControllerJs() {
                 if (!pUrl || !bar || document.getElementById('rcBackToParentWrap')) return;
                 var w = document.createElement('div');
                 w.id = 'rcBackToParentWrap';
-                w.className = 'p-1';
+                w.className = 'p-2';
                 var a = document.createElement('a');
                 a.id = 'rcBackToParentLink';
-                a.className = 'p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button no-underline';
+                a.className = 'no-underline';
                 a.href = pUrl;
                 a.title = 'Back to Hub Flow Builder';
                 a.setAttribute('aria-label', 'Back to Hub Flow Builder');
@@ -3436,12 +3614,8 @@ String getChildFlowControllerJs() {
                     window.location.href = pUrl;
                 });
                 var ic = document.createElement('i');
-                ic.className = 'p-button-icon fa-regular fa-arrow-left';
+                ic.className = 'fa-regular fa-arrow-left text-2xl';
                 a.appendChild(ic);
-                var lb = document.createElement('span');
-                lb.className = 'p-button-label';
-                lb.innerHTML = '&nbsp;';
-                a.appendChild(lb);
                 w.appendChild(a);
                 var tEl = document.getElementById('divAppUIAppTitle');
                 if (tEl && tEl.parentElement === bar) {
@@ -3701,6 +3875,8 @@ String getChildFlowControllerJs() {
             if (window._rcChildFlowThemeObs) { try { window._rcChildFlowThemeObs.disconnect(); } catch (eO) {} window._rcChildFlowThemeObs = null; }
             if (window._rcChildFlowMsgHandler) { window.removeEventListener('message', window._rcChildFlowMsgHandler); window._rcChildFlowMsgHandler = null; }
             if (window._rcChildFlowResizeHandler) { window.removeEventListener('resize', window._rcChildFlowResizeHandler); window._rcChildFlowResizeHandler = null; }
+            var bkWrap = document.getElementById('rcBackToParentWrap');
+            if (bkWrap && bkWrap.parentNode) bkWrap.parentNode.removeChild(bkWrap);
             if (window.hideRcHelpPortal) window.hideRcHelpPortal();
             if (window._rcPurgeDetachedPrimePortals) window._rcPurgeDetachedPrimePortals(true);
         };

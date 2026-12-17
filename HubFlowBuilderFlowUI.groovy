@@ -13,6 +13,15 @@ Map childFlowPage() {
     }
 }
 
+Map getFlowLinkIndexEntry() {
+    Map d = getFlowDocument()
+    return [
+        id               : (app.id as Long),
+        name             : getCleanFlowName(),
+        outgoingFlowLinks: collectOutgoingFlowLinks(d)
+    ]
+}
+
 Map collectChildFlowAttributeUsage(Map doc) {
     Set<Long> devIdSet = collectReferencedDeviceIds(doc)
     List<Map> devEntries = []
@@ -278,7 +287,7 @@ String renderChildFlowOverviewHtml() {
     Long parentAppId = parent?.getParentAppId()
     String parentMainUrl = parent?.getParentMainPageUrl() ?: ""
     String headLinks = parent?.getSharedBootstrapHeadLinks() ?: '<meta name="referrer" content="same-origin"><link rel="stylesheet" href="/ui2/css/vue-hub2.min.css">'
-    String staticVer = parent?.getStaticBundleVersion() ?: "hfb128"
+    String staticVer = parent?.getStaticBundleVersion() ?: "hfb132"
     String childCssUrl = parent?.getStaticAssetApiUrl("child_css") ?: ""
     String childJsUrl = parent?.getStaticAssetApiUrl("child_js") ?: ""
     String headStylesHtml = childCssUrl
@@ -294,7 +303,7 @@ String renderChildFlowOverviewHtml() {
     String bootJson = parent ? parent.safeInlineJson(bootPayload) : JsonOutput.toJson(bootPayload)
     String mountFn = "_rcMountChildFlow_${staticVer}"
     String childScriptHtml = childJsUrl
-        ? """<script>(function(){var b=${bootJson},fn='${mountFn}',u='${childJsUrl}';try{var pUrl=String((b&&b.parentMainUrl)||'').trim(),bar=document.getElementById('divAppUISettings');if(pUrl&&bar&&!document.getElementById('rcBackToParentWrap')){var w=document.createElement('div'),a=document.createElement('a'),ic=document.createElement('i'),tEl=document.getElementById('divAppUIAppTitle');w.id='rcBackToParentWrap';w.className='p-1';a.id='rcBackToParentLink';a.className='p-button p-component p-button-icon-only p-button-rounded p-button-text home-page-icon-button no-underline';a.href=pUrl;a.title='Back to Hub Flow Builder';a.setAttribute('aria-label','Back to Hub Flow Builder');a.addEventListener('click',function(ev){if(ev&&(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||(ev.button!=null&&ev.button!==0)))return;if(ev){ev.preventDefault();ev.stopPropagation();}window.location.href=pUrl;});ic.className='p-button-icon fa-regular fa-arrow-left';a.appendChild(ic);var lb=document.createElement('span');lb.className='p-button-label';lb.innerHTML='&nbsp;';a.appendChild(lb);w.appendChild(a);if(tEl&&tEl.parentElement===bar)bar.insertBefore(w,tEl.nextSibling);else bar.insertBefore(w,bar.firstChild);}}catch(eB){}if(typeof window[fn]==='function'){window[fn](b);return;}var s=document.createElement('script');s.src=u;s.async=false;s.onload=function(){if(typeof window[fn]==='function')window[fn](b);};document.head.appendChild(s);})();</script>"""
+        ? """<script>(function(){var b=${bootJson},fn='${mountFn}',u='${childJsUrl}';try{var pUrl=String((b&&b.parentMainUrl)||'').trim(),bar=document.getElementById('divAppUISettings');if(pUrl&&bar&&!document.getElementById('rcBackToParentWrap')){var w=document.createElement('div'),a=document.createElement('a'),ic=document.createElement('i'),tEl=document.getElementById('divAppUIAppTitle');w.id='rcBackToParentWrap';w.className='p-2';a.id='rcBackToParentLink';a.className='no-underline';a.href=pUrl;a.title='Back to Hub Flow Builder';a.setAttribute('aria-label','Back to Hub Flow Builder');a.addEventListener('click',function(ev){if(ev&&(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey||(ev.button!=null&&ev.button!==0)))return;if(ev){ev.preventDefault();ev.stopPropagation();}window.location.href=pUrl;});ic.className='fa-regular fa-arrow-left text-2xl';a.appendChild(ic);w.appendChild(a);if(tEl&&tEl.parentElement===bar)bar.insertBefore(w,tEl.nextSibling);else bar.insertBefore(w,bar.firstChild);}}catch(eB){}if(typeof window[fn]==='function'){window[fn](b);return;}var s=document.createElement('script');s.src=u;s.async=false;s.onload=function(){if(typeof window[fn]==='function')window[fn](b);};document.head.appendChild(s);})();</script>"""
         : """<script>(function(){${parent?.getChildFlowBundleJs() ?: ''}\nif(typeof window['${mountFn}']==='function')window['${mountFn}'](${bootJson});})();</script>"""
 
     Map doc = getFlowDocument()
@@ -585,7 +594,7 @@ String renderChildFlowOverviewHtml() {
                 <summary>
                     <div class="hubitat-summary-left"><span>Recent Execution Trace</span></div>
                     <div class="hubitat-summary-right">
-                        <span class="text-sm text-500 font-normal">${trace.size()} event${trace.size() == 1 ? '' : 's'}</span>
+                        <span class="rc-meta-pill">${trace.size()} event${trace.size() == 1 ? '' : 's'}${!trace.isEmpty() && lastTraceStr && lastTraceStr != 'No events yet' ? ' &middot; Last: ' + escapeHtml(lastTraceStr) : ''}</span>
                         <span id="traceAccordionIcon" class="hubitat-accordion-icon"><i class="fa-regular fa-chevron-down"></i></span>
                     </div>
                 </summary>

@@ -121,7 +121,7 @@ ${canvasCssTag}
         <button id="dirtyIndicator" type="button" class="hfb-dirty-pill" style="display:none;" title="Click to review unsaved changes"></button>
       </div>
       <div class="hfb-toolbar-right">
-        <a id="backToBuilderBtn" href="${parentMainHref}" class="hfb-icon-btn" title="Back to Hub Flow Builder" aria-label="Back to Hub Flow Builder" style="text-decoration:none;"><i class="fa-regular fa-arrow-left"></i></a>
+        <a id="backToBuilderBtn" href="${parentMainHref}" class="hfb-blue-back-btn" title="Back to Hub Flow Builder" aria-label="Back to Hub Flow Builder"><i class="fa-regular fa-arrow-left"></i></a>
         <div id="actionsWrap" class="hfb-menu-wrap">
           <button id="actionsBtn" type="button" class="hfb-btn hfb-btn-ghost" aria-haspopup="menu" aria-expanded="false">
             <i class="fa-regular fa-bolt"></i> <span>Actions</span> <i class="fa-regular fa-chevron-down hfb-menu-caret"></i>
@@ -455,6 +455,9 @@ html body .p-inputswitch.p-highlight .p-inputswitch-slider { background: var(--p
 ''' + "\n" + '''
 .hfb-icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; margin: 0; background: var(--hfb-surface); color: var(--hfb-text); border: 1px solid var(--hfb-border); border-radius: 999px; min-width: 2.4rem; height: 2.4rem; padding: 0 0.75rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; cursor: pointer; font-weight: 600; white-space: nowrap; transition: background-color 0.14s ease, border-color 0.14s ease; }
 .hfb-icon-btn:hover { background: var(--hfb-hover); border-color: var(--hfb-accent); }
+#backToBuilderBtn, .hfb-blue-back-btn { color: var(--primary-color, #3f51b5) !important; background: transparent !important; border: none !important; box-shadow: none !important; font-size: 1.25rem !important; text-decoration: none !important; padding: 0.25rem 0.5rem !important; min-width: 0 !important; height: auto !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: opacity 0.14s ease; }
+#backToBuilderBtn:hover, .hfb-blue-back-btn:hover { opacity: 0.82; background: transparent !important; border: none !important; }
+#backToBuilderBtn > i, .hfb-blue-back-btn > i { pointer-events: none; }
 .hfb-zoom-bar .hfb-icon-btn { min-width: 2rem; height: 2rem; padding: 0 0.5rem; font-size: 0.875rem; }
 .hfb-zoom-bar .hfb-zoom-dir-btn { padding: 0 0.75rem; }
 .hfb-pill { font-size: 0.875rem; font-weight: 600; line-height: 1.25; padding: 0.25rem 0.75rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; flex-shrink: 0; white-space: nowrap; }

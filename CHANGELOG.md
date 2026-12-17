@@ -2,6 +2,11 @@
 
 All notable user-facing changes to **Hub Flow Builder** (`rcHubFlowBuilder`) are documented in this file.
 
+## [1.2.1] - 2026-12-17
+
+- **5.5x Faster Child Flow Page Loads**: Cached cross-flow link indexing (`flowLinkGraph`) in memory with automatic mutation invalidation so Child Flow overview pages open without scanning sibling Flow documents on every render.
+- **Live Accordion Summary Badges, UI2 Back Navigation & Page Guides**: Upgraded Parent Configuration sections and Child Flow `Recent Execution Trace` with live `.rc-meta-pill` summary badges, unified UI2 primary-blue back arrows across Configuration, Child Flows, and Visual Flow Canvas, hardened SPA exit cleanup, and added multi-page `docs/` user guides with screenshots.
+
 ## [1.2.0] - 2026-12-15
 
 - **Guided Migration Expanded from 32 to 41 Hubitat Rule Sources (`37` at `100%`)**: Added dedicated translators for `Advanced Button Controller (ABC)`, `Auto Off / Smart Switch Timer`, `Better Laundry Monitor`, `Day Lights`, `Holiday Lighting`, `HVAC / Window Contact Auto-Off`, `One At A Time`, `Presence Plus`, and offline **Hubitat Export/Import/Clone (`.json`)** rule files, with optional multi-action card consolidation and unified post-import flow optimization.

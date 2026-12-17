@@ -46,7 +46,7 @@ definition(
     name: "Hub Flow Builder Flow",
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
-    version: "1.2.0",
+    version: "1.2.1",
     parent: "rcHubFlowBuilder:Hub Flow Builder",
     description: "Child flow execution engine for Hub Flow Builder with Required Expressions, solar offsets, multi-branch IF/ELSE-IF/ELSE, stateful mid-flow Waits, Capture/Restore, Dry-Run simulation, and per-flow In-Use-By device binding.",
     category: "Convenience",

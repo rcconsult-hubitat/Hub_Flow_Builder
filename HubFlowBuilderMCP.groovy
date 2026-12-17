@@ -152,7 +152,7 @@ Map dispatchSingleMcpJsonRpc(Map msg) {
                         ],
                         serverInfo     : [
                             name   : "hub-flow-builder",
-                            version: (this.definitionData?.version ?: "1.2.0").toString()
+                            version: (this.definitionData?.version ?: "1.2.1").toString()
                         ],
                         instructions   : "Hub Flow Builder native MCP server (${modeLabel} mode). Call get_flow_schema and list_hub_devices to inspect valid node types and device/mode IDs before creating or updating Flow DAG documents."
                     ]

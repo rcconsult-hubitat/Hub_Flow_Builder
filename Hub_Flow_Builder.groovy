@@ -9,7 +9,7 @@ import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
 @Field static ConcurrentHashMap<String, Object> RUNTIME_META_CACHE = new ConcurrentHashMap<String, Object>()
-@Field static final String HFB_STATIC_VERSION = "hfb129"
+@Field static final String HFB_STATIC_VERSION = "hfb132"
 @Field static final int MAX_FLOW_HISTORY_ENTRIES = 30
 @Field static final java.util.regex.Pattern LIB_MARKER_PATTERN = ~/ \/\/ library marker [A-Za-z0-9_.:-]+, line \d+/
 @Field static final java.util.regex.Pattern LINE_EDGE_WS_PATTERN = ~/(?m)^[ \t]+|[ \t]+$/
@@ -87,7 +87,7 @@ definition(
     name: "Hub Flow Builder",
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
-    version: "1.2.0",
+    version: "1.2.1",
     menu: "Automations",
     description: "Visual DAG Flow Engine & Canvas with Required Expressions, solar offsets, stateful mid-flow Waits, multi-branch IF/ELSE-IF/ELSE, Dry-Run simulator, File Manager GZIP backups, and optional built-in MCP Server.",
     category: "Convenience",
@@ -286,10 +286,16 @@ void notifyChildFlowActivity(Long childId = null) {
     bumpFlowStateRevision()
 }
 
+void invalidateFlowLinkGraphCache() {
+    RUNTIME_META_CACHE.remove("flowLinkGraph")
+}
+
 void invalidateDeviceCatalogCache() {
     RUNTIME_META_CACHE.remove("devMetaCatalog")
     RUNTIME_META_CACHE.remove("devUiCatalogSnap")
     RUNTIME_META_CACHE.remove("rmRulesCatalog")
+    RUNTIME_META_CACHE.remove("modesCatalog")
+    RUNTIME_META_CACHE.remove("flowLinkGraph")
 }
 
 String getCachedStaticString(String cacheKey, Closure<String> generator) {
@@ -348,6 +354,8 @@ void prewarmStaticCaches() {
         if (chList) {
             chList[0]?.prewarmChildFlowCache()
         }
+        buildModesCatalog()
+        getFlowLinkGraphIndex()
         STATIC_ASSET_CACHE.remove("__prewarm_queued_${HFB_STATIC_VERSION}")
         debugLog("Background static cache & Child Flow class prewarm completed.")
     } catch (Exception e) {
@@ -416,6 +424,7 @@ String getStaticBundleVersion() {
 }
 
 String getStaticAssetApiUrl(String key) {
+    ensureStaticPrewarmScheduled()
     ensureAccessToken()
     if (!state.accessToken || !key) return ""
     String tok = URLEncoder.encode(state.accessToken.toString(), "UTF-8")
@@ -663,6 +672,7 @@ void appButtonHandler(String btn) {
 
 void notifyChildFlowRemoved(Long childId) {
     if (isParentUninstalling()) return
+    invalidateFlowLinkGraphCache()
     bumpFlowStateRevision()
     infoLog("Child Flow #${childId} uninstalled")
     scheduleDeferredBackup(3)
@@ -919,6 +929,11 @@ String nordicSortKey(def raw) {
 }
 
 List<Map> buildModesCatalog() {
+    long nowTs = now()
+    Map cached = RUNTIME_META_CACHE.get("modesCatalog") as Map
+    if (cached != null && (nowTs - ((cached.ts ?: 0L) as Long)) < 60000L && cached.data instanceof List) {
+        return (List<Map>) cached.data
+    }
     List<Map> modes = []
     try {
         location?.modes?.each { m ->
@@ -928,6 +943,7 @@ List<Map> buildModesCatalog() {
     modes.sort { Map a, Map b ->
         nordicSortKey(a.name) <=> nordicSortKey(b.name) ?: ((a.id as Long) <=> (b.id as Long))
     }
+    RUNTIME_META_CACHE.put("modesCatalog", [ts: nowTs, data: modes])
     return modes
 }
 
@@ -1561,24 +1577,69 @@ def findFlowChildApp(Long flowId) {
     return getChildApps()?.find { it != null && (it.id as Long) == flowId }
 }
 
+Map getFlowLinkGraphIndex() {
+    long nowTs = now()
+    Map cached = RUNTIME_META_CACHE.get("flowLinkGraph") as Map
+    if (cached != null && (nowTs - ((cached.ts ?: 0L) as Long)) < 300000L && cached.flowNameById instanceof Map && cached.incomingByTargetId instanceof Map) {
+        return cached
+    }
+    Map<Long, String> flowNameById = new LinkedHashMap<Long, String>()
+    Map<Long, List<Map>> incomingByTargetId = new LinkedHashMap<Long, List<Map>>()
+    List children = getChildApps()?.findAll { it != null } ?: []
+    children.each { ch ->
+        Long cid = ch?.id as Long
+        if (cid == null) return
+        String cName = null
+        List outList = []
+        try {
+            Map idxEntry = ch.getFlowLinkIndexEntry()
+            cName = (idxEntry?.name ?: "").toString().trim()
+            if (idxEntry?.outgoingFlowLinks instanceof List) {
+                outList = (List) idxEntry.outgoingFlowLinks
+            }
+        } catch (Exception ignored) {
+            cName = stripHtmlBadge((ch.label ?: "Flow #${cid}").toString())
+        }
+        if (!cName) cName = stripHtmlBadge((ch.label ?: "Flow #${cid}").toString())
+        flowNameById.put(cid, cName)
+        outList.each { def lkObj ->
+            if (!(lkObj instanceof Map)) return
+            Map lk = (Map) lkObj
+            String tType = (lk.targetType ?: "flow").toString()
+            Long tid = (lk.targetFlowId != null && lk.targetFlowId.toString().isLong()) ? lk.targetFlowId.toString().toLong() : null
+            if (tType == "flow" && tid != null && tid > 0L && tid != cid) {
+                List<Map> bucket = incomingByTargetId.get(tid)
+                if (bucket == null) {
+                    bucket = []
+                    incomingByTargetId.put(tid, bucket)
+                }
+                bucket << [sourceId: cid, operation: (lk.operation ?: "run").toString()]
+            }
+        }
+    }
+    Map snap = [ts: nowTs, flowNameById: flowNameById, incomingByTargetId: incomingByTargetId]
+    RUNTIME_META_CACHE.put("flowLinkGraph", snap)
+    return snap
+}
+
 List<Map> getLinkedFlowsForChild(Long selfFlowId, List<Map> outgoingLinks = []) {
     List<Map> entries = []
     Set<String> seenKeys = new HashSet<String>()
-    List children = getFlowChildAppsSorted()
-    Map<Long, String> flowNameById = [:]
-    children.each { ch ->
-        try {
-            flowNameById[ch.id as Long] = ch.getCleanFlowName()?.toString() ?: "Flow #${ch.id}"
-        } catch (Exception ignored) {
-            flowNameById[ch.id as Long] = stripHtmlBadge((ch.label ?: "Flow #${ch.id}").toString())
-        }
+    Map idx = getFlowLinkGraphIndex()
+    Map<Long, String> flowNameById = (idx?.flowNameById instanceof Map) ? (Map<Long, String>) idx.flowNameById : [:]
+    Map<Long, List<Map>> incomingByTargetId = (idx?.incomingByTargetId instanceof Map) ? (Map<Long, List<Map>>) idx.incomingByTargetId : [:]
+
+    Boolean hasRmOutgoing = (outgoingLinks ?: []).any { def lkObj ->
+        (lkObj instanceof Map) && (((Map) lkObj).targetType ?: "flow").toString() == "ruleMachine"
     }
     Map<Long, String> rmNameById = [:]
-    try {
-        buildRuleMachineCatalog().each { Map rm ->
-            if (rm.id != null) rmNameById[rm.id as Long] = (rm.name ?: "RM Rule #${rm.id}").toString()
-        }
-    } catch (Exception ignored) {}
+    if (hasRmOutgoing) {
+        try {
+            buildRuleMachineCatalog().each { Map rm ->
+                if (rm.id != null) rmNameById[rm.id as Long] = (rm.name ?: "RM Rule #${rm.id}").toString()
+            }
+        } catch (Exception ignored) {}
+    }
 
     Map<String, String> outVerb = [
         run        : "Calls",
@@ -1616,29 +1677,18 @@ List<Map> getLinkedFlowsForChild(Long selfFlowId, List<Map> outgoingLinks = []) 
     }
 
     if (selfFlowId != null) {
-        children.each { ch ->
-            Long cid = ch.id as Long
-            if (cid == selfFlowId) return
-            try {
-                Map meta = ch.getFlowMetadataSummary()
-                List outList = (meta?.outgoingFlowLinks instanceof List) ? (List) meta.outgoingFlowLinks : []
-                outList.each { def lkObj ->
-                    if (!(lkObj instanceof Map)) return
-                    Map lk = (Map) lkObj
-                    String tType = (lk.targetType ?: "flow").toString()
-                    Long tid = (lk.targetFlowId != null && lk.targetFlowId.toString().isLong()) ? lk.targetFlowId.toString().toLong() : null
-                    if (tType == "flow" && tid == selfFlowId) {
-                        String op = (lk.operation ?: "run").toString()
-                        String verb = inVerb[op] ?: "Called by"
-                        String key = "in:${cid}:${op}"
-                        if (!seenKeys.contains(key)) {
-                            seenKeys.add(key)
-                            String srcNm = flowNameById[cid] ?: "Flow #${cid}"
-                            entries << [id: cid, targetType: "flow", label: "${verb}: ${srcNm}"]
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
+        List<Map> incomingList = incomingByTargetId.get(selfFlowId) ?: []
+        incomingList.each { Map inc ->
+            Long cid = inc?.sourceId as Long
+            if (cid == null || cid == selfFlowId) return
+            String op = (inc.operation ?: "run").toString()
+            String verb = inVerb[op] ?: "Called by"
+            String key = "in:${cid}:${op}"
+            if (!seenKeys.contains(key)) {
+                seenKeys.add(key)
+                String srcNm = flowNameById[cid] ?: "Flow #${cid}"
+                entries << [id: cid, targetType: "flow", label: "${verb}: ${srcNm}"]
+            }
         }
     }
 
@@ -1879,6 +1929,7 @@ synchronized Map mcpCreateFlow(String name, Map doc, Boolean startPaused = false
     Long newFlowId = child.id as Long
     String initSummary = src.toLowerCase().contains("import") ? "Imported (${meta.origin ?: src})" : "Initial version"
     appendFlowHistorySnapshot(newFlowId, 1, meta.name as String, child.getFlowDocument(), src, initSummary, [])
+    invalidateFlowLinkGraphCache()
     bumpFlowStateRevision()
     infoLog("Created Flow #${newFlowId} '${cleanName}' v1 (paused=${meta.paused}, via ${src})")
     Map summary = null
@@ -1964,6 +2015,7 @@ synchronized Map mcpUpdateFlow(Long flowId, Map doc, String optionalNewName = nu
     if (histOn) {
         appendFlowHistorySnapshot(flowId, nextVer, updatedMeta.name as String, child.getFlowDocument(), src, diffSummary, existingHistory)
     }
+    invalidateFlowLinkGraphCache()
     bumpFlowStateRevision()
     infoLog("Updated Flow #${flowId} '${updatedMeta.name}' -> v${nextVer} (${diffSummary}, via ${src})")
     scheduleDeferredBackup(4)
@@ -2005,6 +2057,7 @@ synchronized Map mcpRenameFlow(Long flowId, String newName, String actor = "UI")
     if (histOn) {
         appendFlowHistorySnapshot(flowId, nextVer, meta.name as String, child.getFlowDocument(), src, renameSummary, existingHistory)
     }
+    invalidateFlowLinkGraphCache()
     bumpFlowStateRevision()
     infoLog("Renamed Flow #${flowId} to '${meta.name}' -> v${nextVer} (via ${src})")
     scheduleDeferredBackup(4)
@@ -2107,6 +2160,7 @@ synchronized Map mcpDeleteFlow(Long flowId, String actor = "UI") {
     String deletedName = child.getCleanFlowName()
     deleteChildApp(flowId)
     deleteFlowHistoryFile(flowId)
+    invalidateFlowLinkGraphCache()
     bumpFlowStateRevision()
     infoLog("Deleted Flow #${flowId} '${deletedName}' (via ${src})")
     scheduleDeferredBackup(4)
@@ -2185,6 +2239,7 @@ synchronized Map mcpRevertFlowVersion(Long flowId, Integer targetVersion, String
     String revSummary = "Reverted to v${targetVersion}"
     Map updatedMeta = child.configureFromParent(restoredName, restoredDoc, null, true, "Revert to v${targetVersion} (${src})", null, null, nextVer)
     appendFlowHistorySnapshot(flowId, nextVer, updatedMeta.name as String, child.getFlowDocument(), src, revSummary, entries)
+    invalidateFlowLinkGraphCache()
     bumpFlowStateRevision()
     infoLog("Reverted Flow #${flowId} '${updatedMeta.name}' to v${targetVersion} -> v${nextVer} (via ${src})")
     scheduleDeferredBackup(4)

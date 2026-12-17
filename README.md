@@ -2,6 +2,21 @@
 
 **Hub Flow Builder** (`rcHubFlowBuilder`) lets you build, test, and manage your **Hubitat Elevation** automations visually on an interactive flow canvas—directly on your hub with no external servers required. Replace scattered or hard-to-read rules with clear visual flows featuring precondition gates, multi-branch logic, stateful waits, dry-run testing, version history, guided migration from **41 Hubitat rule sources**, and optional AI/MCP integration.
 
+![Hub Flow Builder — Visual Flow Canvas](docs/images/canvas-editor.png)
+
+---
+
+## Documentation & Page Guides
+
+Explore detailed visual walkthroughs of every screen, control, and workflow in Hub Flow Builder:
+
+| Guide | What You Can See & Do |
+| :--- | :--- |
+| **[Main Dashboard & Guided Rule Importer](docs/main-page.md)** | Top quick-action bar, 3 live KPI cards with 1-click Flow Engine toggle, Flow Management table with live execution pills & hub-wide `Reset All` recovery, **41-source Guided Rule Importer** (`37` sources at `100%` compatibility), and JSON/GZIP backup management. |
+| **[Configuration & Built-In MCP Server](docs/configuration.md)** | Five collapsible UI2 settings accordions with live summary badges covering Engine & Reboot persistence (`Resume` vs. `Clear Waits` vs. `Reset Waits & Local Vars`), `3,650`-day backup retention, Canvas options, the built-in **MCP Server** (`8` Read-Only / `18` Read-Write tools + `mcp_config.json`), OAuth token rotation, and 30-min auto-off debug logging. |
+| **[Child Flow Status, Diagram & Trace](docs/child-flows.md)** | Per-Flow live Execution Status & Required Expression Gate KPI cards, embedded read-only Flow diagram preview, native Hubitat **In Use By** resource & cross-Flow dependency chips (`flowLinkGraph`), and the 50-event **Recent Execution Trace**. |
+| **[Visual Flow Canvas, Simulator & History](docs/canvas.md)** | Standalone `/canvas` studio (`Top-Down` / `Left-Right` auto-layout, live device/variable readings, pulsing active countdown rings), Required Expression Gates, 39 Triggers, 37 Conditions, 4 Stateful Waits, 44 Actions, **Interactive Step-Through Simulator**, visual/JSON diff preview, and **30-snapshot Version History** rollback. |
+
 ---
 
 ## What User Needs It Solves
