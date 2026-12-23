@@ -1,12 +1,12 @@
 {
   "packageName": "Hub Flow Builder",
   "author": "Rasmus Christiansen",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "minimumHEVersion": "2.4.0",
-  "dateReleased": "2026-12-17",
+  "dateReleased": "2026-12-23",
   "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/LICENSE",
   "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Flow_Builder#readme",
-  "releaseNotes": "v1.2.1: 5.5x faster Child Flow page loading via cached cross-flow link indexing, collapsible Configuration & Execution Trace accordions with live summary pills, unified UI2 blue back navigation across Configuration, Child Flows, and Canvas, and multi-page user guides with screenshots.",
+  "releaseNotes": "v1.2.2: Smooth flicker-free Restore Device State transitions when returning colour alert lights back to Off (fades off cleanly before silently restoring previous Color Temperature or Hue/Saturation while dark, without redundant off-retry warnings), plus static cache prewarm and backup housekeeping polish.",
   "bundles": [
     {
       "id": "3c4d5e6f-3000-4c7d-8e1f-2a3b4c5d6e00",

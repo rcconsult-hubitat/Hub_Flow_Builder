@@ -99,10 +99,10 @@ Explore detailed visual walkthroughs of every screen, control, and workflow in H
 | | **On Hub Restart / Reboot** | `Resume` | Controls whether active Waits, Stays holds, and Repeats resume after a hub reboot (`Resume`, `Clear Waits/Repeats`, or `Reset Waits & Local Vars`), with optional per-Flow overrides. |
 | | **Backup Retention (Days)** | `90` | Days (`1` to `3,650`) to retain daily `.json.gz` Flow backup archives in Hubitat File Manager. |
 | | **Enable Flow Version History** | `Enabled` | Records up to 30 compressed per-Flow version snapshots on save for visual/JSON diffing and 1-click rollback. |
-| | **Consolidate Imported Actions into Multi-Action Cards** | `Enabled` | Groups consecutive imported actions into cleaner multi-action Canvas nodes during rule migration. |
 | **Visual Flow Canvas** | **Show Live Device & Variable Values** | `Enabled` | Displays live device readings and variable values directly on Canvas nodes and condition inspectors. |
 | | **Single-Lane Canvas Mode** | `Disabled` | Renders sequential nodes in a compact single lane when possible instead of separate category lanes. |
 | | **Verbose Status Labels** | `Disabled` | Shows expanded execution status text (`Active · Ready`, `Active · Gate False`, etc.) on Flow status pills. |
+| | **Consolidate Imported Actions into Multi-Action Cards** | `Enabled` | Groups consecutive imported actions into cleaner multi-action Canvas nodes during rule migration. |
 | **MCP Server** | **Enable Built-In MCP Server** | `Disabled` | Enables the JSON-RPC 2.0 Streamable HTTP MCP endpoint (`/mcp`) and displays a ready-to-copy `mcp_config.json` snippet. |
 | | **Allow MCP Write Operations** | `Disabled` | Keeps MCP strictly `Read-Only` when off (`list`/`read`/`validate`/`simulate`); enables Flow create/update/pause/run tools when on. |
 | | **Log MCP Read Operations** | `Disabled` | Logs read-only MCP tool calls in Hubitat Logs (write operations are always logged). |

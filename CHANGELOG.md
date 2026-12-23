@@ -2,6 +2,11 @@
 
 All notable user-facing changes to **Hub Flow Builder** (`rcHubFlowBuilder`) are documented in this file.
 
+## [1.2.2] - 2026-12-23
+
+- **Smooth Flicker-Free Off-State Color Restore (`restoreDevices`)**: Restoring colour/CT lights that were originally **Off** before a temporary colour alert now fades the lights smoothly to **Off** first and silently pre-stages their previous Color Temperature or Hue/Saturation after the hardware fade completes—eliminating brief warm-white/colour flashes, mid-fade cutoffs, and redundant `sendTwice` `off()` command-retry warnings.
+- **Static Cache Prewarm, Logging & Documentation Polish**: Added `config_css` and `child_css` warmth tracking to `isStaticCacheWarm()`, gated `logMessage` debug actions on the Flow debug toggle, hardened File Manager backup housekeeping error logging, and aligned Configuration guide section notes.
+
 ## [1.2.1] - 2026-12-17
 
 - **5.5x Faster Child Flow Page Loads**: Cached cross-flow link indexing (`flowLinkGraph`) in memory with automatic mutation invalidation so Child Flow overview pages open without scanning sibling Flow documents on every render.

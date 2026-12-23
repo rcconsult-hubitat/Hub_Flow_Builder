@@ -87,7 +87,7 @@ definition(
     name: "Hub Flow Builder",
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
-    version: "1.2.1",
+    version: "1.2.2",
     menu: "Automations",
     description: "Visual DAG Flow Engine & Canvas with Required Expressions, solar offsets, stateful mid-flow Waits, multi-branch IF/ELSE-IF/ELSE, Dry-Run simulator, File Manager GZIP backups, and optional built-in MCP Server.",
     category: "Convenience",
@@ -314,7 +314,9 @@ Boolean isStaticCacheWarm() {
            STATIC_ASSET_CACHE.containsKey("parentDashboardBundleJs_${HFB_STATIC_VERSION}") &&
            STATIC_ASSET_CACHE.containsKey("canvasCss_v24_${HFB_STATIC_VERSION}") &&
            STATIC_ASSET_CACHE.containsKey("canvasJs_v28_${HFB_STATIC_VERSION}") &&
+           STATIC_ASSET_CACHE.containsKey("configPageCssBlock_${HFB_STATIC_VERSION}") &&
            STATIC_ASSET_CACHE.containsKey("configPageBundleJs_${HFB_STATIC_VERSION}") &&
+           STATIC_ASSET_CACHE.containsKey("childFlowCssBlock_${HFB_STATIC_VERSION}") &&
            STATIC_ASSET_CACHE.containsKey("childFlowBundleJs_${HFB_STATIC_VERSION}")
 }
 
@@ -2354,16 +2356,15 @@ Boolean backupAllFlowsToFileManager(Boolean isManual = false, String actor = "Au
         byte[] gzBytes = gzipCompress(rawBytes)
         if (gzBytes != null && gzBytes.length > 0) {
             uploadHubFile(gzName, gzBytes)
+            List<String> knownBackups = (state.knownBackupDates instanceof List) ? new ArrayList((List) state.knownBackupDates) : []
+            if (!knownBackups.contains(todayStr)) {
+                knownBackups << todayStr
+                knownBackups.sort()
+                state.knownBackupDates = knownBackups
+            }
+            state.lastBackupFile = gzName
+            state.lastBackupAt = now()
         }
-
-        List<String> knownBackups = (state.knownBackupDates instanceof List) ? new ArrayList((List) state.knownBackupDates) : []
-        if (!knownBackups.contains(todayStr)) {
-            knownBackups << todayStr
-            knownBackups.sort()
-            state.knownBackupDates = knownBackups
-        }
-        state.lastBackupFile = gzName
-        state.lastBackupAt = now()
         String summaryMsg = "Backed up ${bundle.flowCount} flow(s) to ${gzName} (${rawBytes.length}B -> ${gzBytes?.length ?: 0}B gz in ${now() - startMs}ms)"
         if (isManual == true) {
             infoLog("${summaryMsg} (via ${actor ?: 'UI'})")
@@ -2380,9 +2381,19 @@ Boolean backupAllFlowsToFileManager(Boolean isManual = false, String actor = "Au
 void clearAllBackupFiles() {
     List<String> known = (state.knownBackupDates instanceof List) ? new ArrayList((List) state.knownBackupDates) : []
     known.each { String d ->
-        try { deleteHubFile("rc_flow_builder_backup_${d}.json.gz") } catch (Exception ignored) {}
+        try {
+            deleteHubFile("rc_flow_builder_backup_${d}.json.gz")
+        } catch (java.nio.file.NoSuchFileException ignored) {
+        } catch (Exception eDel) {
+            debugLog("clearAllBackupFiles delete note for '${d}': ${eDel.message}")
+        }
     }
-    try { deleteHubFile("rc_flow_builder_flows_latest.json") } catch (Exception ignored) {}
+    try {
+        deleteHubFile("rc_flow_builder_flows_latest.json")
+    } catch (java.nio.file.NoSuchFileException ignored) {
+    } catch (Exception eLat) {
+        debugLog("clearAllBackupFiles latest delete note: ${eLat.message}")
+    }
     state.knownBackupDates = []
     state.lastBackupFile = null
     state.lastBackupAt = null
@@ -2443,7 +2454,12 @@ void nightlyBackupHousekeeping() {
         List<String> retained = []
         known.each { String d ->
             if (d < cutoff) {
-                try { deleteHubFile("rc_flow_builder_backup_${d}.json.gz") } catch (Exception ignored) {}
+                try {
+                    deleteHubFile("rc_flow_builder_backup_${d}.json.gz")
+                } catch (java.nio.file.NoSuchFileException ignored) {
+                } catch (Exception ePrune) {
+                    debugLog("nightlyBackupHousekeeping prune note for '${d}': ${ePrune.message}")
+                }
             } else {
                 retained << d
             }

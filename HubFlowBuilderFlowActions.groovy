@@ -812,7 +812,7 @@ String executeSingleActionSpec(Map doc, Map node, Map spec, Boolean dryRun = fal
                 if (!dryRun && lMsg) {
                     if (lLevel == "error") log.error "[${getCleanFlowName()}] ${lMsg}"
                     else if (lLevel == "warn") log.warn "[${getCleanFlowName()}] ${lMsg}"
-                    else if (lLevel == "debug") log.debug "[${getCleanFlowName()}] ${lMsg}"
+                    else if (lLevel == "debug") { if (isDebugEnabled()) log.debug "[${getCleanFlowName()}] ${lMsg}" }
                     else log.info "[${getCleanFlowName()}] ${lMsg}"
                 }
                 break
@@ -1141,6 +1141,7 @@ void restoreDeviceStates(List devs, String slot, Map cfg = null) {
     Map slotMap = (allSlots[slot] instanceof Map) ? (Map) allSlots[slot] : [:]
     int meterMs = clampInt(cfg?.meteringMs, 0, 2000, 0)
     boolean sendTwice = (cfg?.sendTwice == true)
+    List<Map> pendingOffRestores = []
     int restoredIdx = 0
     devs.each { d ->
         if (d?.id == null) return
@@ -1150,22 +1151,16 @@ void restoreDeviceStates(List devs, String slot, Map cfg = null) {
             try { pauseExecution(meterMs) } catch (Exception ignored) {}
         }
         restoredIdx++
-        safeDeviceCall(d, "restore") {
-            if (snap.switch == "off") {
-                String curCm = d.currentValue("colorMode")?.toString()
-                if (snap.colorMode == "CT" && snap.colorTemperature != null && curCm && curCm != "CT" && d.hasCommand("setColorTemperature")) {
-                    d.setColorTemperature((snap.colorTemperature as Double).intValue())
-                    try { pauseExecution(120) } catch (Exception ignored) {}
-                } else if (snap.colorMode == "RGB" && snap.hue != null && snap.saturation != null && curCm && curCm != "RGB" && d.hasCommand("setColor")) {
-                    d.setColor([hue: (snap.hue as Double).intValue(), saturation: (snap.saturation as Double).intValue(), level: (snap.level != null ? Math.max(1, (snap.level as Double).intValue()) : 10)])
-                    try { pauseExecution(120) } catch (Exception ignored) {}
-                }
-                d.off()
-                if (sendTwice) {
-                    try { pauseExecution(150) } catch (Exception ignored) {}
+        if (snap.switch == "off") {
+            String preOffCm = d.currentValue("colorMode")?.toString()
+            safeDeviceCall(d, "restore") {
+                if (d.currentValue("switch", true)?.toString() != "off") {
                     d.off()
                 }
-            } else {
+            }
+            pendingOffRestores << [dev: d, snap: snap, preOffCm: preOffCm]
+        } else {
+            safeDeviceCall(d, "restore") {
                 Closure applyOnState = {
                     if (snap.colorMode == "RGB" && snap.hue != null && snap.saturation != null) {
                         d.setColor([hue: (snap.hue as Double).intValue(), saturation: (snap.saturation as Double).intValue(), level: (snap.level != null ? (snap.level as Double).intValue() : 100)])
@@ -1182,6 +1177,53 @@ void restoreDeviceStates(List devs, String slot, Map cfg = null) {
                 if (sendTwice) {
                     try { pauseExecution(150) } catch (Exception ignored) {}
                     applyOnState()
+                }
+            }
+        }
+    }
+
+    if (!pendingOffRestores.isEmpty()) {
+        boolean anyNeedsPostOffAction = sendTwice || pendingOffRestores.any { Map item ->
+            def d = item.dev
+            Map snap = (Map) item.snap
+            String preCm = (String) item.preOffCm
+            (snap.colorMode == "CT" && snap.colorTemperature != null && preCm && preCm != "CT" && d.hasCommand("setColorTemperature")) ||
+            (snap.colorMode == "RGB" && snap.hue != null && snap.saturation != null && preCm && preCm != "RGB" && d.hasCommand("setHue") && d.hasCommand("setSaturation"))
+        }
+        if (anyNeedsPostOffAction) {
+            try { pauseExecution(650) } catch (Exception ignored) {}
+            int postIdx = 0
+            pendingOffRestores.each { Map item ->
+                def d = item.dev
+                Map snap = (Map) item.snap
+                String preCm = (String) item.preOffCm
+                if (postIdx > 0 && meterMs > 0) {
+                    try { pauseExecution(meterMs) } catch (Exception ignored) {}
+                }
+                postIdx++
+                safeDeviceCall(d, "restore") {
+                    if (sendTwice && d.currentValue("switch", true)?.toString() != "off") {
+                        d.off()
+                        try { pauseExecution(250) } catch (Exception ignored) {}
+                    }
+                    boolean preStagedWhileOff = false
+                    if (snap.colorMode == "CT" && snap.colorTemperature != null && preCm && preCm != "CT" && d.hasCommand("setColorTemperature")) {
+                        d.setColorTemperature((snap.colorTemperature as Double).intValue())
+                        preStagedWhileOff = true
+                    } else if (snap.colorMode == "RGB" && snap.hue != null && snap.saturation != null && preCm && preCm != "RGB" && d.hasCommand("setHue") && d.hasCommand("setSaturation")) {
+                        d.setHue((snap.hue as Double).intValue())
+                        if (meterMs > 0) {
+                            try { pauseExecution(Math.min(meterMs, 100)) } catch (Exception ignored) {}
+                        }
+                        d.setSaturation((snap.saturation as Double).intValue())
+                        preStagedWhileOff = true
+                    }
+                    if (preStagedWhileOff) {
+                        try { pauseExecution(250) } catch (Exception ignored) {}
+                        if (d.currentValue("switch", true)?.toString() != "off") {
+                            d.off()
+                        }
+                    }
                 }
             }
         }

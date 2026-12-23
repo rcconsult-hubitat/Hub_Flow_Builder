@@ -27,17 +27,17 @@ Controls how the automation runtime executes Flows, recovers after a power outag
 | **On Hub Restart / Reboot** | `Resume` | Governs how in-flight stateful Waits, `Stays That Way` holds, and `Repeat Actions` loops behave when your Hubitat hub restarts:<br>• **`Resume`**: Persists active deadlines across reboots and resumes pending Waits, holds, and Repeats automatically (catching up immediately if a deadline elapsed during reboot).<br>• **`Clear Waits / Repeats`**: Cancels any in-flight Waits, holds, and Repeat loops on boot while keeping Flow Local Variables intact.<br>• **`Reset Waits & Local Vars`**: Clears all in-flight Waits/Repeats and resets Flow Local Variables back to their configured initial values on boot.<br>*(Individual Flows can inherit this hub-wide policy or override it per Flow on the Canvas.)* |
 | **Backup Retention (Days)** | `90` | Sets how many days (`1` to `3,650` days—up to 10 years) of daily compressed `.json.gz` full-app backups are retained automatically in Hubitat File Manager before older archives are pruned. |
 | **Enable Flow Version History** | `Enabled` | Automatically records up to **30 GZIP-compressed version snapshots per Flow** (`rc_flow_builder_history_<flowId>.json.gz`) whenever a Flow is saved, enabling visual/JSON diffing and 1-click rollback on the [Visual Flow Canvas](canvas.md). |
-| **Consolidate Imported Actions into Multi-Action Cards** | `Enabled` | When migrating rules through the [41-Source Guided Rule Importer](main-page.md), automatically groups consecutive sequential actions into compact multi-action Canvas cards rather than separate single-action boxes. |
 
 ---
 
 ## 2. Visual Flow Canvas
 
-Customizes how Flow diagrams and status indicators render across both the [Main Dashboard](main-page.md), [Child Flow](child-flows.md) previews, and the standalone [Visual Flow Canvas](canvas.md):
+Customizes how Flow diagrams, imported rules, and status indicators render across the [Main Dashboard](main-page.md), [Child Flow](child-flows.md) previews, and the standalone [Visual Flow Canvas](canvas.md):
 
 - **Show Live Device & Variable Values** (`Enabled` by default): Overlays real-time device attribute readings (such as current switch state, dimmer `%`, lux, temperature, power, or contact state) and live Local/Global variable values directly onto Canvas nodes and Condition inspectors.
 - **Single-Lane Canvas Mode** (`Disabled` by default): Places sequential Trigger, Condition, Wait, and Action steps into a compact single track whenever there is no parallel branching, maximizing screen space on laptops and tablets.
 - **Verbose Status Labels** (`Disabled` by default): Expands compact status badges (`Ready`, `Gated`, `Waiting`, `Repeating`, `Paused`) into full descriptive status pills (`Active · Ready`, `Active · Gate False`, `Running · Waiting`, `Running · Repeating`, `Active · Holding Trigger`, plus the active waiting step title and countdown).
+- **Consolidate Imported Actions into Multi-Action Cards** (`Enabled` by default): When migrating rules through the [41-Source Guided Rule Importer](main-page.md), automatically groups consecutive sequential actions into compact multi-action Canvas cards rather than separate single-action boxes.
 
 ---
 
@@ -77,7 +77,7 @@ When **Enable Built-In MCP Server** is turned on, Configuration displays a ready
 
 All `/canvas`, `/mcp`, and `/api/*` routes are protected by constant-time OAuth token verification (`MessageDigest.isEqual`), `same-origin` referrer policies, and explicit write-session separation:
 
-- **OAuth Status Indicator**: Confirms that Hubitat OAuth is active for Hub Flow Builder.
+- **OAuth Status Pill**: The accordion header summary pill confirms at a glance whether Hubitat OAuth is active (`OAuth Active` / `OAuth Off`).
 - **Regenerate OAuth Token**: Provides a confirmation-protected action button that immediately rotates the app's OAuth `access_token`. Rotating the token revokes any previously bookmarked `/canvas` links or external `mcp_config.json` clients until updated with the new `<YOUR_TOKEN>`.
 
 ---
