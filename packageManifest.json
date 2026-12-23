@@ -6,6 +6,7 @@
   "dateReleased": "2026-12-23",
   "licenseFile": "https://raw.githubusercontent.com/rcconsult-hubitat/Hub_Flow_Builder/main/LICENSE",
   "documentationLink": "https://github.com/rcconsult-hubitat/Hub_Flow_Builder#readme",
+  "communityLink": "https://community.hubitat.com/t/release-hub-flow-builder-modern-ui2-visual-flow-canvas-simulator-41-source-importer-mcp/168334",
   "releaseNotes": "v1.2.2: Smooth flicker-free Restore Device State transitions when returning colour alert lights back to Off (fades off cleanly before silently restoring previous Color Temperature or Hue/Saturation while dark, without redundant off-retry warnings), plus static cache prewarm and backup housekeeping polish.",
   "bundles": [
     {
