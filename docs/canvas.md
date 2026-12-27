@@ -1,8 +1,8 @@
-[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Configuration & MCP Server](configuration.md) · [Child Flow Status & Trace](child-flows.md) · **Visual Flow Canvas & Simulator**
+[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Child Flow Status & Trace](child-flows.md) · **Visual Flow Canvas & Simulator** · [Configuration & MCP Server](configuration.md)
 
 ---
 
-# Visual Flow Canvas, Step-Through Simulator & Version History
+# Visual Flow Canvas, Step-Through Simulator & Version History — Hub Flow Builder
 
 The standalone **Visual Flow Canvas** (`/canvas` or `/canvas?flowId=<ID>`) is an interactive, auto-layout visual automation studio hosted directly on your Hubitat hub (`100%` local `/ui2/*` assets, zero external CDNs). Build multi-branch automations cleanly without wrestling with nested menus, watch live device values and active countdown rings right on the graph, dry-run logic safely in the **Interactive Step-Through Simulator**, and review diffs or roll back across **30 version snapshots**.
 
@@ -134,4 +134,4 @@ When **Enable Flow Version History** is active in [Configuration](configuration.
 
 ---
 
-[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Configuration & MCP Server](configuration.md) · [Child Flow Status & Trace](child-flows.md) · **Visual Flow Canvas & Simulator**
+[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Child Flow Status & Trace](child-flows.md) · **Visual Flow Canvas & Simulator** · [Configuration & MCP Server](configuration.md)

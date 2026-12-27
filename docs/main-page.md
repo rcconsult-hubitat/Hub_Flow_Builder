@@ -1,8 +1,8 @@
-[← Back to Overview](../README.md) · **Main Dashboard & Rule Importer** · [Configuration & MCP Server](configuration.md) · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md)
+[← Back to Overview](../README.md) · **Main Dashboard & Rule Importer** · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md) · [Configuration & MCP Server](configuration.md)
 
 ---
 
-# Main Dashboard & Guided Rule Importer
+# Main Dashboard & Guided Rule Importer — Hub Flow Builder
 
 The **Hub Flow Builder** main page is your central command center for monitoring every automation on your hub, toggling or resetting in-flight executions, migrating existing rules from **41 built-in and community Hubitat sources**, and managing backups.
 
@@ -121,4 +121,4 @@ Expanding the **File Management** accordion provides portable JSON bundle export
 
 ---
 
-[← Back to Overview](../README.md) · **Main Dashboard & Rule Importer** · [Configuration & MCP Server](configuration.md) · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md)
+[← Back to Overview](../README.md) · **Main Dashboard & Rule Importer** · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md) · [Configuration & MCP Server](configuration.md)

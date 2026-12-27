@@ -1,8 +1,8 @@
-[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Configuration & MCP Server](configuration.md) · **Child Flow Status & Trace** · [Visual Flow Canvas & Simulator](canvas.md)
+[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · **Child Flow Status & Trace** · [Visual Flow Canvas & Simulator](canvas.md) · [Configuration & MCP Server](configuration.md)
 
 ---
 
-# Child Flow Status, Diagram Preview & Execution Trace
+# Child Flow Status, Diagram Preview & Execution Trace — Hub Flow Builder
 
 Every Flow you create or import is installed as a dedicated **Hub Flow Builder Flow** child app. Clicking any Flow's title on the [Main Dashboard](main-page.md) (or opening it directly from Hubitat's **Apps** list or a device's native **In Use By** section) opens its dedicated **Child Flow Inspection Page**—giving you live execution telemetry, an embedded diagram preview, clickable resource dependency chips, and a 50-event execution trace without entering edit mode.
 
@@ -75,4 +75,4 @@ At the bottom of the page, the **Recent Execution Trace** collapsible accordion 
 
 ---
 
-[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Configuration & MCP Server](configuration.md) · **Child Flow Status & Trace** · [Visual Flow Canvas & Simulator](canvas.md)
+[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · **Child Flow Status & Trace** · [Visual Flow Canvas & Simulator](canvas.md) · [Configuration & MCP Server](configuration.md)

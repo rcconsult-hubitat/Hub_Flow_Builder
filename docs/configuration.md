@@ -1,8 +1,8 @@
-[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · **Configuration & MCP Server** · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md)
+[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md) · **Configuration & MCP Server**
 
 ---
 
-# Configuration & Built-In MCP Server
+# Configuration & Built-In MCP Server — Hub Flow Builder
 
 Click **Configure** on the first KPI card or the top-right **Gear** icon on the [Main Dashboard](main-page.md) to open **Hub Flow Builder Configuration**. This page organizes all hub-wide engine defaults, reboot recovery policies, Visual Flow Canvas preferences, AI/MCP integration settings, OAuth token security, and diagnostic logging into five collapsible UI2 accordions.
 
@@ -90,4 +90,4 @@ All `/canvas`, `/mcp`, and `/api/*` routes are protected by constant-time OAuth 
 
 ---
 
-[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · **Configuration & MCP Server** · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md)
+[← Back to Overview](../README.md) · [Main Dashboard & Rule Importer](main-page.md) · [Child Flow Status & Trace](child-flows.md) · [Visual Flow Canvas & Simulator](canvas.md) · **Configuration & MCP Server**

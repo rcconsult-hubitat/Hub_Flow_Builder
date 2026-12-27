@@ -8,14 +8,12 @@
 
 ## Documentation & Page Guides
 
-Explore detailed visual walkthroughs of every screen, control, and workflow in Hub Flow Builder:
-
-| Guide | What You Can See & Do |
+| Guide | What It Covers |
 | :--- | :--- |
 | **[Main Dashboard & Guided Rule Importer](docs/main-page.md)** | Top quick-action bar, 3 live KPI cards with 1-click Flow Engine toggle, Flow Management table with live execution pills & hub-wide `Reset All` recovery, **41-source Guided Rule Importer** (`37` sources at `100%` compatibility), and JSON/GZIP backup management. |
-| **[Configuration & Built-In MCP Server](docs/configuration.md)** | Five collapsible UI2 settings accordions with live summary badges covering Engine & Reboot persistence (`Resume` vs. `Clear Waits` vs. `Reset Waits & Local Vars`), `3,650`-day backup retention, Canvas options, the built-in **MCP Server** (`8` Read-Only / `18` Read-Write tools + `mcp_config.json`), OAuth token rotation, and 30-min auto-off debug logging. |
 | **[Child Flow Status, Diagram & Trace](docs/child-flows.md)** | Per-Flow live Execution Status & Required Expression Gate KPI cards, embedded read-only Flow diagram preview, native Hubitat **In Use By** resource & cross-Flow dependency chips (`flowLinkGraph`), and the 50-event **Recent Execution Trace**. |
 | **[Visual Flow Canvas, Simulator & History](docs/canvas.md)** | Standalone `/canvas` studio (`Top-Down` / `Left-Right` auto-layout, live device/variable readings, pulsing active countdown rings), Required Expression Gates, 39 Triggers, 37 Conditions, 4 Stateful Waits, 44 Actions, **Interactive Step-Through Simulator**, visual/JSON diff preview, and **30-snapshot Version History** rollback. |
+| **[Configuration & Built-In MCP Server](docs/configuration.md)** | Five collapsible UI2 settings accordions with live summary badges covering Engine & Reboot persistence (`Resume` vs. `Clear Waits` vs. `Reset Waits & Local Vars`), `3,650`-day backup retention, Canvas options, the built-in **MCP Server** (`8` Read-Only / `18` Read-Write tools + `mcp_config.json`), OAuth token rotation, and 30-min auto-off debug logging. |
 
 ---
 
@@ -59,15 +57,17 @@ Explore detailed visual walkthroughs of every screen, control, and workflow in H
 
 ## How It Works
 
-1. **Modular Parent / Child Flow Architecture**:
-   - **Parent App (`Hub Flow Builder`, `oauth: true`)**: Hosts the Hubitat UI2 management dashboard, immutable `/api/asset` static CSS/JS bundles, the standalone auto-layout **Visual Flow Canvas** (`/canvas`), the 41-source rule analyzer/importer, GZIP File Manager backup/history storage, and the optional Streamable HTTP **MCP Server** (`/mcp`).
-   - **Child App (`Hub Flow Builder Flow`)**: Dedicated per-Flow execution engine maintaining isolated event subscriptions, cron/solar/wait schedules, per-Flow **In Use By** device (`boundActuators` / `boundSensors`) and Hub Variable (`addInUseGlobalVar`) bindings, and a bounded 50-entry execution trace.
-   - **21 `#include` Libraries**: Packaged automatically via `Hub_Flow_Builder_Libraries.zip` in HPM for fast compilation and prewarmed static UI bundles.
-2. **Zero-Parse Hot Event Dispatch & GZIP History**:
-   - Parsed Flow DAG documents are cached in `PARSED_DOC_CACHE` keyed by Flow revision so incoming device events evaluate conditions and actions in memory without repeated JSON parsing.
-   - Per-Flow version history (`rc_flow_builder_history_<flowId>.json.gz`, up to 30 versions) and daily full-app backups (`rc_flow_builder_backup_YYYY-MM-DD.json.gz`, default `90`-day retention) are stored in Hubitat File Manager rather than bloating hub app `state`.
-3. **Security & Privilege Separation**:
-   - Enforces constant-time OAuth token verification (`MessageDigest.isEqual`) across all `/canvas`, `/mcp`, and `/api/*` routes, `same-origin` referrer headers, 100% local `/ui2/*` Hubitat styling assets (zero external CDNs), and a disabled-by-default MCP Server that defaults to **Read-Only** (`8` inspection/simulation tools; `10` write tools including `duplicate_flow` gated behind explicit opt-in).
+### 1. Modular Parent / Child Flow Architecture
+- **Parent App (`Hub Flow Builder`, `oauth: true`)**: Hosts the Hubitat UI2 management dashboard, immutable `/api/asset` static CSS/JS bundles, the standalone auto-layout **Visual Flow Canvas** (`/canvas`), the 41-source rule analyzer/importer, GZIP File Manager backup/history storage, and the optional Streamable HTTP **MCP Server** (`/mcp`).
+- **Child App (`Hub Flow Builder Flow`)**: Dedicated per-Flow execution engine maintaining isolated event subscriptions, cron/solar/wait schedules, per-Flow **In Use By** device (`boundActuators` / `boundSensors`) and Hub Variable (`addInUseGlobalVar`) bindings, and a bounded 50-entry execution trace.
+- **21 `#include` Libraries**: Packaged automatically via `Hub_Flow_Builder_Libraries.zip` in HPM for fast compilation and prewarmed static UI bundles.
+
+### 2. Zero-Parse Hot Event Dispatch & GZIP History
+- Parsed Flow DAG documents are cached in `PARSED_DOC_CACHE` keyed by Flow revision so incoming device events evaluate conditions and actions in memory without repeated JSON parsing.
+- Per-Flow version history (`rc_flow_builder_history_<flowId>.json.gz`, up to 30 versions) and daily full-app backups (`rc_flow_builder_backup_YYYY-MM-DD.json.gz`, default `90`-day retention) are stored in Hubitat File Manager rather than bloating hub app `state`.
+
+### 3. Security & Privilege Separation
+- Enforces constant-time OAuth token verification (`MessageDigest.isEqual`) across all `/canvas`, `/mcp`, and `/api/*` routes, `same-origin` referrer headers, 100% local `/ui2/*` Hubitat styling assets (zero external CDNs), and a disabled-by-default MCP Server that defaults to **Read-Only** (`8` inspection/simulation tools; `10` write tools including `duplicate_flow` gated behind explicit opt-in).
 
 ---
 
@@ -92,7 +92,6 @@ Explore detailed visual walkthroughs of every screen, control, and workflow in H
 
 ## Configuration Reference
 
-### Parent App — Settings (`Configure` / Gear Icon)
 | Section | Setting | Default | Description |
 | :--- | :--- | :--- | :--- |
 | **Engine and Retention** | **Enable Flow Engine** | `Enabled` | Master switch to pause or resume all Flow executions hub-wide without modifying individual Flow states. |
@@ -113,7 +112,7 @@ Explore detailed visual walkthroughs of every screen, control, and workflow in H
 
 ## Repository Policy
 
-This repository serves as an automated release mirror for **Hubitat Package Manager (HPM)** and is maintained directly from the author's local workspace. External Pull Requests and GitHub Issues are disabled.
+This repository is a read-only release mirror maintained from the author's local workspace for **Hubitat Package Manager (HPM)** distribution. External Pull Requests and GitHub Issues are disabled.
 
 ## License
 
