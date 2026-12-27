@@ -1069,8 +1069,9 @@ String getCanvasJsPart2() {
         }
       }
       var orTrigCnt = (n.kind === 'trigger' && n.config && Array.isArray(n.config.additionalTriggers)) ? n.config.additionalTriggers.length : 0;
+      var trigBadgeOp = (n.config && n.config.triggerOperator === 'all') ? 'AND' : 'OR';
       var thenActCnt = (n.kind === 'action' && n.config && Array.isArray(n.config.additionalActions)) ? n.config.additionalActions.length : 0;
-      var badgeText = kindLabel(n.kind) + ' · ' + (orTrigCnt > 0 ? ((1 + orTrigCnt) + ' Events (OR)') : (thenActCnt > 0 ? ((1 + thenActCnt) + ' Steps') : nodeTypeLabel(n.kind, n.type)));
+      var badgeText = kindLabel(n.kind) + ' · ' + (orTrigCnt > 0 ? ((1 + orTrigCnt) + ' Events (' + trigBadgeOp + ')') : (thenActCnt > 0 ? ((1 + thenActCnt) + ' Steps') : nodeTypeLabel(n.kind, n.type)));
       var kIco = kindIconClass(n.kind);
       var nIco = nodeIconClass(n.kind, n.type);
       var disCls = n.disabled ? ' is-disabled' : '';
@@ -1375,8 +1376,51 @@ String getCanvasJsPart2() {
   }
 
   function defaultDeviceIdsForCap(capName) {
-    var found = state.devices.find(function(d) { return (d.capabilities || []).indexOf(capName) !== -1; }) || state.devices[0];
-    return found ? [found.id] : [];
+    return [];
+  }
+
+  function canNodeReachTarget(fromId, targetId) {
+    if (!fromId || !targetId) return false;
+    if (String(fromId) === String(targetId)) return true;
+    var edges = (state.doc && Array.isArray(state.doc.edges)) ? state.doc.edges : [];
+    var visited = {};
+    var queue = [String(fromId)];
+    visited[String(fromId)] = true;
+    while (queue.length > 0) {
+      var cur = queue.shift();
+      for (var i = 0; i < edges.length; i++) {
+        var e = edges[i];
+        if (!e || String(e.from) !== cur || !e.to) continue;
+        var nxt = String(e.to);
+        if (nxt === String(targetId)) return true;
+        if (!visited[nxt]) {
+          visited[nxt] = true;
+          queue.push(nxt);
+        }
+      }
+    }
+    return false;
+  }
+
+  function connectFlowBranchToExistingStep(fromId, portName, targetNodeId) {
+    if (!state.doc || !fromId || !targetNodeId) return;
+    if (canNodeReachTarget(targetNodeId, fromId)) return;
+    var effPort = portName || 'next';
+    state.doc.edges = (state.doc.edges || []).filter(function(e) {
+      return !(e && e.from === fromId && e.to === targetNodeId && (e.port || 'next') === effPort);
+    });
+    state.doc.edges.push({ from: fromId, to: targetNodeId, port: effPort });
+    if (effPort === 'else') {
+      var srcNode = (state.doc.nodes || []).find(function(n) { return n && n.id === fromId; });
+      if (srcNode && srcNode.kind === 'decision') {
+        srcNode.config = srcNode.config || {};
+        srcNode.config.hasElse = true;
+      }
+    }
+    setDirty(true);
+    state.selectedNodeId = targetNodeId;
+    renderCanvas();
+    openInspector(targetNodeId);
   }
 
   function addNewTriggerNode() {
@@ -1467,58 +1511,161 @@ String getCanvasJsPart2() {
   }
 
   function promptInsertNodeModal(edgeIdx, tailFrom, tailPort) {
+    var effTailPort = tailPort || 'next';
+    var mergeTargets = [];
+    if (tailFrom && edgeIdx === null && state.doc && Array.isArray(state.doc.nodes)) {
+      var existingEdges = Array.isArray(state.doc.edges) ? state.doc.edges : [];
+      mergeTargets = state.doc.nodes.filter(function(n) {
+        if (!n || n.kind === 'trigger' || n.id === tailFrom) return false;
+        if (canNodeReachTarget(n.id, tailFrom)) return false;
+        var alreadyLinked = existingEdges.some(function(e) {
+          return e && e.from === tailFrom && e.to === n.id && (e.port || 'next') === effTailPort;
+        });
+        return !alreadyLinked;
+      }).sort(function(a, b) {
+        return String(a.label || a.id).localeCompare(String(b.label || b.id), 'da', { numeric: true, sensitivity: 'base' });
+      });
+    }
+
+    var mergeHtml = '';
+    if (mergeTargets.length > 0) {
+      mergeHtml = '<div class="hfb-cond-card" style="margin-bottom:12px;">' +
+        '<div class="font-bold" style="font-size:1rem;display:flex;align-items:center;gap:6px;"><i class="fa-regular fa-code-branch" style="color:var(--hfb-accent);"></i><span>Connect / Merge Branch into Existing Step</span></div>' +
+        '<div style="font-size:0.875rem;color:var(--hfb-muted);">Route this branch into an existing downstream step without duplicating actions.</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          mergeTargets.map(function(tn) {
+            var tnTitle = tn.label || nodeTypeLabel(tn.kind, tn.type) || tn.id;
+            var tnSub = kindLabel(tn.kind) + ' \u00b7 ' + nodeTypeLabel(tn.kind, tn.type);
+            return '<button type="button" class="hfb-btn" data-merge-to="' + esc(tn.id) + '" style="height:auto;padding:8px 12px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;text-align:left;white-space:normal;">' +
+              '<i class="fa-regular fa-code-branch" style="color:var(--hfb-accent);flex-shrink:0;"></i>' +
+              '<span style="display:flex;flex-direction:column;min-width:0;">' +
+                '<span class="font-bold" style="font-size:0.875rem;line-height:1.25;">' + esc(tnTitle) + '</span>' +
+                '<span style="font-size:0.75rem;font-weight:400;color:var(--hfb-muted);line-height:1.25;">' + esc(tnSub) + '</span>' +
+              '</span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      '<div class="font-bold" style="font-size:0.875rem;color:var(--hfb-muted);margin-bottom:8px;">Or Insert a New Step</div>';
+    }
+
+    var lightingSet = {
+      adjustColorTemperature: 1, adjustLevel: 1, setCircadianCT: 1, setColor: 1, setColorTemperature: 1,
+      setLevel: 1, setLightEffect: 1, setModeLighting: 1, startLevelChange: 1, stopLevelChange: 1,
+      toggle: 1, turnOff: 1, turnOn: 1
+    };
+    var modesVarsFilesSet = {
+      appendToFile: 1, httpRequest: 1, logMessage: 1, pingHost: 1, setHsm: 1, setMode: 1, setVariable: 1
+    };
+    var logicActionsSet = {
+      cancelPendingWaits: 1, repeatAction: 1, runFlow: 1
+    };
+    var stepCatalog = [];
+    Object.keys(ACTION_TYPE_LABELS).forEach(function(at) {
+      var cat = lightingSet[at] ? 'lighting' : (modesVarsFilesSet[at] ? 'modes' : (logicActionsSet[at] ? 'logic' : 'devices'));
+      stepCatalog.push({ kind: 'action', type: at, pick: 'action:' + at, label: actionTypeLabel(at), cat: cat, icon: nodeIconClass('action', at) });
+    });
+    Object.keys(WAIT_TYPE_LABELS).forEach(function(wt) {
+      stepCatalog.push({ kind: 'wait', type: wt, pick: 'wait:' + wt, label: waitTypeLabel(wt), cat: 'logic', icon: nodeIconClass('wait', wt) });
+    });
+    stepCatalog.push({ kind: 'decision', type: 'ifElse', pick: 'decision:ifElse', label: 'IF / ELSE-IF / ELSE Branch', cat: 'logic', icon: nodeIconClass('decision', 'ifElse') });
+    stepCatalog.sort(function(a, b) {
+      return String(a.label || '').localeCompare(String(b.label || ''), 'da', { numeric: true, sensitivity: 'base' });
+    });
+
+    var catDefs = [
+      ['all', 'All'],
+      ['lighting', 'Lighting & Color'],
+      ['devices', 'Devices & Media'],
+      ['modes', 'Modes, Variables & Files'],
+      ['logic', 'Logic & Waits']
+    ];
+
     openModal('Insert Step into Flow',
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
-        '<button class="hfb-btn" data-pick="action:adjustColorTemperature" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-palette"></i> Adjust Color Temp (±K)</button>' +
-        '<button class="hfb-btn" data-pick="action:adjustLevel" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-sliders"></i> Adjust Dimmer Level (±)</button>' +
-        '<button class="hfb-btn" data-pick="action:captureDevices" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-camera"></i> Capture Device State</button>' +
-        '<button class="hfb-btn" data-pick="action:controlSiren" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-bell-on"></i> Control Alarm / Siren</button>' +
-        '<button class="hfb-btn" data-pick="action:controlGarageDoor" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-warehouse"></i> Control Garage Door</button>' +
-        '<button class="hfb-btn" data-pick="action:controlThermostat" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-sliders"></i> Control Thermostat</button>' +
-        '<button class="hfb-btn" data-pick="action:controlValve" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-faucet-drip"></i> Control Valve</button>' +
-        '<button class="hfb-btn" data-pick="action:setLevel" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-lightbulb"></i> Dim / Set Level</button>' +
-        '<button class="hfb-btn" data-pick="wait:delay" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-stopwatch"></i> Fixed Delay</button>' +
-        '<button class="hfb-btn" data-pick="decision:ifElse" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-code-branch"></i> IF / ELSE-IF / ELSE Branch</button>' +
-        '<button class="hfb-btn" data-pick="action:pingHost" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-network-wired"></i> ICMP Ping Host / IP</button>' +
-        '<button class="hfb-btn" data-pick="action:playChime" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-music"></i> Play Chime / Tone</button>' +
-        '<button class="hfb-btn" data-pick="action:sendNotification" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-bell"></i> Push Notification</button>' +
-        '<button class="hfb-btn" data-pick="action:repeatAction" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-arrows-rotate"></i> Repeat Action Loop</button>' +
-        '<button class="hfb-btn" data-pick="action:restoreDevices" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-rotate-left"></i> Restore Device State</button>' +
-        '<button class="hfb-btn" data-pick="action:runFlow" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-diagram-project"></i> Run / Control Flow</button>' +
-        '<button class="hfb-btn" data-pick="action:customCommand" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-code"></i> Run Custom Device Command</button>' +
-        '<button class="hfb-btn" data-pick="action:httpRequest" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-file-code"></i> Send HTTP Request</button>' +
-        '<button class="hfb-btn" data-pick="action:setCircadianCT" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-sun-bright"></i> Set Circadian Solar CT</button>' +
-        '<button class="hfb-btn" data-pick="action:setHsm" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-shield-halved"></i> Set HSM Arm State</button>' +
-        '<button class="hfb-btn" data-pick="action:setModeLighting" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-palette"></i> Set Lighting by Mode</button>' +
-        '<button class="hfb-btn" data-pick="action:setColor" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-palette"></i> Set RGB Color</button>' +
-        '<button class="hfb-btn" data-pick="action:setVariable" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-brackets-curly"></i> Set Variable (Local / Global)</button>' +
-        '<button class="hfb-btn" data-pick="action:speak" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-volume-high"></i> Speak TTS (with Volume)</button>' +
-        '<button class="hfb-btn" data-pick="action:startLevelChange" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-arrows-up-down"></i> Start / Stop Dimmer Change</button>' +
-        '<button class="hfb-btn" data-pick="action:turnOff" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-power-off"></i> Turn Off</button>' +
-        '<button class="hfb-btn" data-pick="action:turnOn" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-power-off"></i> Turn On</button>' +
-        '<button class="hfb-btn" data-pick="wait:waitForConditions" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-hourglass-half"></i> Wait for Conditions (Stays)</button>' +
-        '<button class="hfb-btn" data-pick="wait:waitForEvent" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-bolt"></i> Wait for Event</button>' +
-        '<button class="hfb-btn" data-pick="wait:waitUntilTime" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-clock"></i> Wait Until Time / Sunset</button>' +
-        '<button class="hfb-btn" data-pick="action:logMessage" style="height:auto;padding:11px 14px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;"><i class="fa-regular fa-list-timeline"></i> Write to Hubitat Logs</button>' +
+      mergeHtml +
+      '<div style="display:flex;flex-direction:column;gap:10px;">' +
+        '<input id="insModalStepFilter" type="text" class="hfb-input" style="height:2.4rem;min-height:2.4rem;font-size:1rem;" placeholder="Search ' + stepCatalog.length + ' steps...">' +
+        '<div id="insModalCatBar" style="display:flex;flex-wrap:wrap;gap:6px;">' +
+          catDefs.map(function(cd, cIdx) {
+            return '<button type="button" class="hfb-btn hfb-btn-sm' + (cIdx === 0 ? ' hfb-btn-primary' : '') + '" data-step-cat="' + cd[0] + '">' + esc(cd[1]) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div id="insModalStepGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>' +
       '</div>', '');
 
-    document.getElementById('modalBody').querySelectorAll('[data-pick]').forEach(function(b) {
-      b.addEventListener('click', function() {
-        var parts = b.getAttribute('data-pick').split(':');
+    var modalBodyEl = document.getElementById('modalBody');
+    if (!modalBodyEl) return;
+
+    modalBodyEl.querySelectorAll('[data-merge-to]').forEach(function(mb) {
+      mb.addEventListener('click', function() {
+        var targetId = mb.getAttribute('data-merge-to');
         closeModal();
-        insertNewFlowNode(parts[0], parts[1], edgeIdx, tailFrom, tailPort);
+        connectFlowBranchToExistingStep(tailFrom, effTailPort, targetId);
       });
     });
-  }
 
+    var activeCat = 'all';
+    var filterInp = document.getElementById('insModalStepFilter');
+    var gridEl = document.getElementById('insModalStepGrid');
+    var catBarEl = document.getElementById('insModalCatBar');
+
+    function renderStepCatalogGrid() {
+      if (!gridEl) return;
+      var q = filterInp ? String(filterInp.value || '').trim().toLowerCase() : '';
+      var matches = stepCatalog.filter(function(item) {
+        if (activeCat !== 'all' && item.cat !== activeCat) return false;
+        if (!q) return true;
+        return item.label.toLowerCase().indexOf(q) !== -1 || item.type.toLowerCase().indexOf(q) !== -1 || item.kind.toLowerCase().indexOf(q) !== -1;
+      });
+      if (matches.length === 0) {
+        gridEl.innerHTML = '<div style="grid-column:1 / -1;padding:16px;text-align:center;color:var(--hfb-muted);font-size:0.875rem;">No steps match your filter.</div>';
+        return;
+      }
+      gridEl.innerHTML = matches.map(function(item) {
+        return '<button type="button" class="hfb-btn" data-pick="' + esc(item.pick) + '" style="height:auto;padding:10px 12px;border-radius:var(--border-radius,0.5rem);justify-content:flex-start;text-align:left;white-space:normal;">' +
+          '<i class="' + item.icon + '" style="flex-shrink:0;"></i> ' +
+          '<span>' + esc(item.label) + '</span>' +
+        '</button>';
+      }).join('');
+      gridEl.querySelectorAll('[data-pick]').forEach(function(b) {
+        b.addEventListener('click', function() {
+          var parts = b.getAttribute('data-pick').split(':');
+          closeModal();
+          insertNewFlowNode(parts[0], parts[1], edgeIdx, tailFrom, tailPort);
+        });
+      });
+    }
+
+    if (catBarEl) {
+      catBarEl.querySelectorAll('[data-step-cat]').forEach(function(cb) {
+        cb.addEventListener('click', function() {
+          activeCat = cb.getAttribute('data-step-cat') || 'all';
+          catBarEl.querySelectorAll('[data-step-cat]').forEach(function(x) {
+            x.classList.toggle('hfb-btn-primary', x.getAttribute('data-step-cat') === activeCat);
+          });
+          renderStepCatalogGrid();
+        });
+      });
+    }
+    if (filterInp) {
+      filterInp.addEventListener('input', renderStepCatalogGrid);
+    }
+    renderStepCatalogGrid();
+    if (filterInp) {
+      try { filterInp.focus(); } catch (eFocus) {}
+    }
+  }
+''' + "\n" + '''
   function insertNewFlowNode(kind, type, edgeIdx, tailFrom, tailPort) {
     var id = genId(kind.substring(0, 3));
-    var newNode = { id: id, kind: kind, type: type, label: type, config: {} };
+    var newNode = { id: id, kind: kind, type: type, label: nodeTypeLabel(kind, type), config: {} };
     if (kind === 'action') {
-      if (type === 'setLevel') { newNode.label = 'Dim Lights'; newNode.config = { deviceIds: defaultDeviceIdsForCap('SwitchLevel'), level: 100 }; }
-      else if (type === 'adjustLevel') { newNode.label = 'Adjust Dimmer +10%'; newNode.config = { deviceIds: defaultDeviceIdsForCap('SwitchLevel'), delta: 10, wrap: false }; }
-      else if (type === 'adjustColorTemperature') { newNode.label = 'Adjust CT +200K'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ColorTemperature'), delta: 200, minCT: 1800, maxCT: 6500 }; }
-      else if (type === 'setCircadianCT') { newNode.label = 'Circadian Solar CT'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ColorTemperature'), minCT: 2700, maxCT: 5500, adjustBrightness: false, minLevel: 30, maxLevel: 100, onlyWhenOn: true }; }
+      if (type === 'setLevel') { newNode.label = 'Dim Lights'; newNode.config = { deviceIds: [], level: 100 }; }
+      else if (type === 'adjustLevel') { newNode.label = 'Adjust Dimmer +10%'; newNode.config = { deviceIds: [], delta: 10, wrap: false }; }
+      else if (type === 'adjustColorTemperature') { newNode.label = 'Adjust CT +200K'; newNode.config = { deviceIds: [], delta: 200, minCT: 1800, maxCT: 6500 }; }
+      else if (type === 'setCircadianCT') { newNode.label = 'Circadian Solar CT'; newNode.config = { deviceIds: [], minCT: 2700, maxCT: 5500, adjustBrightness: false, minLevel: 30, maxLevel: 100, onlyWhenOn: true }; }
+      else if (type === 'setColorTemperature') { newNode.label = 'Set Color Temperature'; newNode.config = { deviceIds: [], colorTemperature: 2700 }; }
+      else if (type === 'setLightEffect') { newNode.label = 'Set Light Effect'; newNode.config = { deviceIds: [], effectId: 1 }; }
       else if (type === 'pingHost') { newNode.label = 'ICMP Ping'; newNode.config = { host: '192.168.1.1', count: 3, resultScope: 'local', resultVar: '', resultField: 'packetLoss' }; }
       else if (type === 'setVariable') {
         var firstLv = getDocLocalVars()[0];
@@ -1528,31 +1675,50 @@ String getCanvasJsPart2() {
           ? { scope: 'local', varName: firstLv.name, operation: 'set', value: firstLv.initialValue }
           : (firstHv ? { scope: 'global', varName: firstHv.name, operation: 'set', value: firstHv.value } : { scope: 'local', varName: '', operation: 'set', value: '' });
       }
-      else if (type === 'startLevelChange') { newNode.label = 'Start Raising Dimmer'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ChangeLevel'), direction: 'up' }; }
-      else if (type === 'stopLevelChange') { newNode.label = 'Stop Dimmer Change'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ChangeLevel') }; }
-      else if (type === 'turnOn') { newNode.label = 'Turn On'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Switch') }; }
-      else if (type === 'turnOff') { newNode.label = 'Turn Off'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Switch') }; }
-      else if (type === 'setColor') { newNode.label = 'Set Color'; newNode.config = { deviceIds: defaultDeviceIdsForCap('ColorControl'), hue: 11, saturation: 100, level: 40 }; }
+      else if (type === 'startLevelChange') { newNode.label = 'Start Raising Dimmer'; newNode.config = { deviceIds: [], direction: 'up' }; }
+      else if (type === 'stopLevelChange') { newNode.label = 'Stop Dimmer Change'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'turnOn') { newNode.label = 'Turn On'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'turnOff') { newNode.label = 'Turn Off'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'toggle') { newNode.label = 'Toggle Switch'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'setColor') { newNode.label = 'Set Color'; newNode.config = { deviceIds: [], hue: 11, saturation: 100, level: 40 }; }
+      else if (type === 'setMode') {
+        var firstMode = sortByAlphaLabel(state.modes || [], function(m) { return m.name; })[0];
+        newNode.label = 'Set System Mode';
+        newNode.config = { modeId: firstMode ? firstMode.id : '' };
+      }
       else if (type === 'setModeLighting') {
         var initPresets = {};
         (state.modes || []).forEach(function(m, mIdx) {
           initPresets[String(m.id)] = (mIdx === 0) ? { action: 'on', level: 80 } : { action: 'skip' };
         });
         newNode.label = 'Set Lighting by Mode';
-        newNode.config = { deviceIds: defaultDeviceIdsForCap('SwitchLevel'), presets: initPresets };
+        newNode.config = { deviceIds: [], presets: initPresets };
       }
-      else if (type === 'controlGarageDoor') { newNode.label = 'Open Garage Door'; newNode.config = { deviceIds: defaultDeviceIdsForCap('GarageDoorControl'), command: 'open' }; }
-      else if (type === 'controlValve') { newNode.label = 'Close Valve'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Valve'), command: 'close' }; }
-      else if (type === 'controlSiren') { newNode.label = 'Siren & Strobe'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Alarm'), command: 'both' }; }
-      else if (type === 'playChime') { newNode.label = 'Play Chime'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Chime'), soundNumber: 1 }; }
+      else if (type === 'lock') { newNode.label = 'Lock'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'unlock') { newNode.label = 'Unlock'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'openShade') { newNode.label = 'Open Shade'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'closeShade') { newNode.label = 'Close Shade'; newNode.config = { deviceIds: [] }; }
+      else if (type === 'setShadePosition') { newNode.label = 'Set Shade Position'; newNode.config = { deviceIds: [], position: 50 }; }
+      else if (type === 'setFanSpeed') { newNode.label = 'Set Fan Speed'; newNode.config = { deviceIds: [], speed: 'auto' }; }
+      else if (type === 'pushButton') { newNode.label = 'Push Button'; newNode.config = { deviceIds: [], action: 'push', buttonNumber: 1 }; }
+      else if (type === 'controlPlayer') { newNode.label = 'Control Media Player'; newNode.config = { deviceIds: [], command: 'play' }; }
+      else if (type === 'setVolume') { newNode.label = 'Set Speaker Volume'; newNode.config = { deviceIds: [], volume: 50 }; }
+      else if (type === 'controlGarageDoor') { newNode.label = 'Open Garage Door'; newNode.config = { deviceIds: [], command: 'open' }; }
+      else if (type === 'controlValve') { newNode.label = 'Close Valve'; newNode.config = { deviceIds: [], command: 'close' }; }
+      else if (type === 'controlSiren') { newNode.label = 'Siren & Strobe'; newNode.config = { deviceIds: [], command: 'both' }; }
+      else if (type === 'playChime') { newNode.label = 'Play Chime'; newNode.config = { deviceIds: [], soundNumber: 1 }; }
       else if (type === 'setHsm') { newNode.label = 'Set HSM'; newNode.config = { operation: 'armAway' }; }
-      else if (type === 'sendNotification') { newNode.label = 'Send Notification'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Notification'), message: 'Alert' }; }
-      else if (type === 'speak') { newNode.label = 'Speak Message'; newNode.config = { deviceIds: defaultDeviceIdsForCap('SpeechSynthesis'), message: 'Alert', volume: 50 }; }
-      else if (type === 'captureDevices') { newNode.label = 'Capture State'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Switch'), slot: 'default' }; }
-      else if (type === 'restoreDevices') { newNode.label = 'Restore State'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Switch'), slot: 'default' }; }
-      else if (type === 'repeatAction') { newNode.label = 'Repeat Every 30s'; newNode.config = { minutes: 0, seconds: 30, maxIterations: 5, action: { type: 'toggle', config: { deviceIds: defaultDeviceIdsForCap('Switch') } }, stopWhen: { operator: 'all', conditions: [] } }; }
-      else if (type === 'controlThermostat') { newNode.label = 'Set Thermostat'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Thermostat'), heatingSetpoint: 21 }; }
-      else if (type === 'customCommand') { newNode.label = 'Custom Command'; newNode.config = { deviceIds: defaultDeviceIdsForCap('Actuator'), command: 'refresh', parameters: [] }; }
+      else if (type === 'sendNotification') { newNode.label = 'Send Notification'; newNode.config = { deviceIds: [], message: 'Alert' }; }
+      else if (type === 'speak') { newNode.label = 'Speak Message'; newNode.config = { deviceIds: [], message: 'Alert', volume: 50 }; }
+      else if (type === 'captureDevices') { newNode.label = 'Capture State'; newNode.config = { deviceIds: [], slot: 'default' }; }
+      else if (type === 'restoreDevices') { newNode.label = 'Restore State'; newNode.config = { deviceIds: [], slot: 'default' }; }
+      else if (type === 'mirrorDevices') { newNode.label = 'Mirror / Sync Devices'; newNode.config = { deviceIds: [], sourceDeviceId: null, syncSwitch: true, forwardOff: true, syncLevel: true }; }
+      else if (type === 'repeatAction') { newNode.label = 'Repeat Every 30s'; newNode.config = { minutes: 0, seconds: 30, maxIterations: 5, action: { type: 'toggle', config: { deviceIds: [] } }, stopWhen: { operator: 'all', conditions: [] } }; }
+      else if (type === 'controlThermostat') { newNode.label = 'Set Thermostat'; newNode.config = { deviceIds: [], heatingSetpoint: 21 }; }
+      else if (type === 'syncThermostatSensors') { newNode.label = 'Sync Thermostat Sensors'; newNode.config = { deviceIds: [], sensorDeviceIds: [], sensorOffset: 0 }; }
+      else if (type === 'customCommand') { newNode.label = 'Custom Command'; newNode.config = { deviceIds: [], command: 'refresh', parameters: [] }; }
+      else if (type === 'appendToFile') { newNode.label = 'Append to Local File'; newNode.config = { fileName: 'alerts.txt', message: '%date% %time% - %device%: %value%' }; }
+      else if (type === 'cancelPendingWaits') { newNode.label = 'Cancel Pending Waits'; newNode.config = { targetFlowId: null }; }
       else if (type === 'httpRequest') { newNode.label = 'HTTP Request'; newNode.config = { method: 'GET', url: 'http://127.0.0.1', contentType: 'application/json', body: '' }; }
       else if (type === 'logMessage') { newNode.label = 'Write Log'; newNode.config = { level: 'info', message: 'Flow step reached' }; }
       else if (type === 'runFlow') { var otherR = (state.flows || []).find(function(x) { return Number(x.id) !== Number(state.activeFlowId); }); newNode.label = 'Run Flow'; newNode.config = { targetFlowId: otherR ? Number(otherR.id) : null, bypassConditions: false }; }
@@ -1703,7 +1869,11 @@ String getCanvasJsPart2() {
               OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.operator || 'lte') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
             '</select>' +
             '<input type="number" step="any" class="hfb-input" data-cfield="value" data-cidx="' + idx + '" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '>' +
-          '</div>';
+          '</div>' +
+          '<select class="hfb-input" data-cfield="matchMode" data-cidx="' + idx + '">' +
+            '<option value="all"' + (cfg.matchMode === 'all' ? ' selected' : '') + '>All selected devices</option>' +
+            '<option value="any"' + (cfg.matchMode !== 'all' ? ' selected' : '') + '>Any selected device</option>' +
+          '</select>';
       } else if (t === 'button') {
         var bOpts = getDeviceSupportedButtonEvents(cfg.deviceIds, false);
         if (cfg.event && bOpts.indexOf(cfg.event) === -1) bOpts = sortByAlphaLabel(bOpts.concat([cfg.event]), stateValueLabel);
@@ -1773,7 +1943,8 @@ String getCanvasJsPart2() {
           sortedModes.map(function(m) {
             var ck = mSel.indexOf(String(m.id)) !== -1 ? ' checked' : '';
             return '<label class="hfb-dev-row"><input type="checkbox" value="' + m.id + '"' + ck + '> <span>' + esc(m.name) + '</span></label>';
-          }).join('') + '</div>';
+          }).join('') + '</div>' +
+          '<div class="hfb-compact-checks"><label style="font-size:0.875rem;display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" data-cfield="negate" data-cidx="' + idx + '"' + (cfg.negate ? ' checked' : '') + '> <span>NOT in selected modes</span></label></div>';
       } else if (t === 'hsmStatus') {
         var hsSel = Array.isArray(cfg.statuses) ? cfg.statuses.map(String) : (cfg.status ? [String(cfg.status)] : []);
         body = '<div class="hfb-dev-box" data-hsm-picker="' + idx + '">' +
@@ -1865,12 +2036,13 @@ String getCanvasJsPart2() {
       }
 
       return '<div class="hfb-cond-card" data-cgroup="' + esc(groupKey) + '" data-cidx="' + idx + '">' +
-        '<div style="display:flex;gap:6px;align-items:center;">' +
-          '<select class="hfb-input" data-ctype-idx="' + idx + '">' +
+        '<div class="hfb-compact-checks" style="display:flex;gap:6px;align-items:center;">' +
+          '<select class="hfb-input" style="flex:1;min-width:0;" data-ctype-idx="' + idx + '">' +
             condTypeList.map(function(ct) {
               return '<option value="' + ct + '"' + (t === ct ? ' selected' : '') + '>' + esc(conditionTypeLabel(ct)) + '</option>';
             }).join('') +
           '</select>' +
+          '<label style="font-size:0.875rem;display:inline-flex;align-items:center;gap:4px;flex-shrink:0;cursor:pointer;" title="Invert condition (NOT)"><input type="checkbox" data-cneg-idx="' + idx + '"' + (c.negate === true ? ' checked' : '') + '> <span>NOT</span></label>' +
           '<button class="hfb-icon-btn" data-del-cond="' + idx + '" title="Remove Condition"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button>' +
         '</div>' + body +
       '</div>';
@@ -2001,7 +2173,7 @@ String getCanvasJsPart2() {
         else if (nt === 'deviceActivity') defCfg = { deviceIds: defaultDeviceIdsForCap(null), operator: 'inactiveFor', hours: 24, minutes: 0, matchMode: 'any' };
         else if (nt === 'timeBetween') defCfg = { startType: 'clock', startTime: '07:00', endType: 'clock', endTime: '22:00' };
         else if (nt === 'daysOfWeek') defCfg = { days: [1,2,3,4,5] };
-        else if (NUMERIC_TYPES_LIST.indexOf(nt) !== -1) defCfg = { deviceIds: defaultDeviceIdsForCap(defCapName), operator: 'lte', value: 50 };
+        else if (NUMERIC_TYPES_LIST.indexOf(nt) !== -1) defCfg = { deviceIds: defaultDeviceIdsForCap(defCapName), operator: 'lte', value: 50, matchMode: 'any' };
         else if (nt === 'systemMode') defCfg = { modeIds: state.modes[0] ? [state.modes[0].id] : [] };
         else if (nt === 'hsmStatus') defCfg = { statuses: ['armedAway'] };
         else if (nt === 'hsmAlert') defCfg = { alerts: ['any'] };
@@ -2012,9 +2184,21 @@ String getCanvasJsPart2() {
             ? { scope: 'local', varName: flv.name, operator: 'eq', compareSource: 'constant', value: flv.initialValue }
             : { scope: 'global', varName: fhv ? fhv.name : '', operator: 'eq', compareSource: 'constant', value: fhv ? fhv.value : '' };
         }
-        condArray[idx] = { id: condArray[idx].id || genId('c'), type: nt, config: defCfg };
+        var nextCondObj = { id: condArray[idx].id || genId('c'), type: nt, config: defCfg };
+        if (condArray[idx] && condArray[idx].negate === true) nextCondObj.negate = true;
+        condArray[idx] = nextCondObj;
         setDirty(true);
         refreshFn();
+        renderCanvas();
+      });
+    });
+    containerEl.querySelectorAll('[data-cneg-idx]').forEach(function(cb) {
+      cb.addEventListener('change', function() {
+        var idx = Number(cb.getAttribute('data-cneg-idx'));
+        if (!condArray[idx]) return;
+        if (cb.checked) condArray[idx].negate = true;
+        else delete condArray[idx].negate;
+        setDirty(true);
         renderCanvas();
       });
     });
@@ -2023,7 +2207,10 @@ String getCanvasJsPart2() {
         var idx = Number(inp.getAttribute('data-cidx'));
         var f = inp.getAttribute('data-cfield');
         var cfg = condArray[idx].config = condArray[idx].config || {};
-        cfg[f] = (inp.type === 'number' || f === 'compareDeviceId' || f === 'buttonNumber') ? Number(inp.value) : inp.value;
+        cfg[f] = (inp.type === 'checkbox')
+          ? Boolean(inp.checked)
+          : ((inp.type === 'number' || f === 'compareDeviceId' || f === 'buttonNumber') ? Number(inp.value) : inp.value);
+        if (inp.type === 'checkbox' && !cfg[f]) delete cfg[f];
         setDirty(true);
         if (f === 'attribute' && condArray[idx].type === 'customAttribute') {
           var newSpec = getDeviceAttributeSpec(cfg.deviceIds, cfg.attribute);

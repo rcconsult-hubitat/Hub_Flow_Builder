@@ -220,6 +220,7 @@ String executeSingleActionSpec(Map doc, Map node, Map spec, Boolean dryRun = fal
     String summary = "${aType}"
     boolean hadTopError = false
     List<Long> autoOffEligibleIds = []
+    Integer modeOverrideAutoOffSec = null
     try {
         switch (aType) {
             case "turnOn":
@@ -411,6 +412,12 @@ String executeSingleActionSpec(Map doc, Map node, Map spec, Boolean dryRun = fal
                     Integer mCt = (pEntry?.colorTemperature != null && pEntry.colorTemperature.toString().trim() != "")
                         ? clampInt(pEntry.colorTemperature, 1500, 9000, 2700)
                         : null
+                    if (pEntry?.autoOffSeconds != null && pEntry.autoOffSeconds.toString().trim() != "") {
+                        Double parsedAo = parseDoubleSafe(pEntry.autoOffSeconds)
+                        if (parsedAo != null) {
+                            modeOverrideAutoOffSec = Math.max((int) Math.round(parsedAo), 0)
+                        }
+                    }
                     summary = "Mode Lighting (${curModeName ?: 'Current'} -> ${mLvl}%${mCt != null ? ' @ ' + mCt + 'K' : ''}): ${devNames}"
                     if (!dryRun) {
                         eachMeteredDevice(devs, cfg) { d ->
@@ -810,10 +817,11 @@ String executeSingleActionSpec(Map doc, Map node, Map spec, Boolean dryRun = fal
                 String lMsg = sanitizeLogMessage(interpolateMessage(doc, (cfg.message ?: "").toString()))
                 summary = "Log (${lLevel}): '${lMsg}'"
                 if (!dryRun && lMsg) {
-                    if (lLevel == "error") log.error "[${getCleanFlowName()}] ${lMsg}"
-                    else if (lLevel == "warn") log.warn "[${getCleanFlowName()}] ${lMsg}"
-                    else if (lLevel == "debug") { if (isDebugEnabled()) log.debug "[${getCleanFlowName()}] ${lMsg}" }
-                    else log.info "[${getCleanFlowName()}] ${lMsg}"
+                    String fPfx = "[Hub Flow Builder Flow #${app.id}] (${getCleanFlowName()})"
+                    if (lLevel == "error") log.error "${fPfx} ${lMsg}"
+                    else if (lLevel == "warn") log.warn "${fPfx} ${lMsg}"
+                    else if (lLevel == "debug") { if (parent?.isDebugEnabled() == true) log.debug "${fPfx} ${lMsg}" }
+                    else log.info "${fPfx} ${lMsg}"
                 }
                 break
 
@@ -1056,7 +1064,7 @@ String executeSingleActionSpec(Map doc, Map node, Map spec, Boolean dryRun = fal
     }
 
     if (!hadTopError) {
-        int autoOffSec = Math.max(((cfg.autoOffSeconds ?: 0) as int), 0)
+        int autoOffSec = (modeOverrideAutoOffSec != null) ? modeOverrideAutoOffSec : Math.max(((cfg.autoOffSeconds ?: 0) as int), 0)
         if (autoOffSec > 0 && !autoOffEligibleIds.isEmpty()) {
             summary = "${summary} (auto-off ${formatDurationSeconds(autoOffSec)})"
             if (!dryRun) {
@@ -1552,7 +1560,11 @@ void evaluateVariableTriggerOnEvent(Map doc, Map trig, String varName, String ev
     String op = (cfg.operator ?: "changes").toString()
     if (op == "changes" || op == "any") {
         if (reqAllowed) {
-            fireTriggerNode(doc, trig, "Global Variable '${targetVar}' changed to ${evtVal}", false, [device: targetVar, value: evtVal])
+            if (checkTriggerCardSiblingGate(doc, trig, tId, null, "variable:${targetVar}", evtVal)) {
+                fireTriggerNode(doc, trig, "Global Variable '${targetVar}' changed to ${evtVal}", false, [device: targetVar, value: evtVal])
+            } else {
+                logDebug("Trigger '${trig.label ?: tId}' event matched on '${tId}', waiting for sibling AND trigger condition(s)")
+            }
         }
         return
     }
@@ -1594,6 +1606,8 @@ void evaluateVariableTriggerOnEvent(Map doc, Map trig, String varName, String ev
             logDebug("Variable trigger '${trig.label ?: tId}' (${vEval.summary}) skipped: already past threshold (crossingOnly)")
         } else if (!reqAllowed) {
             logDebug("Variable trigger '${trig.label ?: tId}' (${vEval.summary}) skipped: Required Expression is FALSE")
+        } else if (!checkTriggerCardSiblingGate(doc, trig, tId, null, "variable:${targetVar}", evtVal)) {
+            logDebug("Trigger '${trig.label ?: tId}' event matched on '${tId}', waiting for sibling AND trigger condition(s)")
         } else {
             fireTriggerNode(doc, trig, vEval.summary as String, false, [device: targetVar, value: evtVal])
         }

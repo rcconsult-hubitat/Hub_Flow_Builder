@@ -522,6 +522,8 @@ html body .p-inputswitch.p-highlight .p-inputswitch-slider { background: var(--p
 .hfb-cond-stat.is-false { background: var(--hfb-err-soft); color: var(--hfb-err); }
 .hfb-sub-op { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--hfb-accent); flex-shrink: 0; }
 .hfb-sub-dev { padding-left: 10px; color: var(--hfb-text); opacity: 0.92; overflow-wrap: anywhere; }
+.hfb-dev-list { padding-left: 10px; display: flex; flex-direction: column; gap: 2px; }
+.hfb-dev-row-line { display: flex; align-items: center; overflow-wrap: anywhere; }
 .hfb-dev-val { color: var(--hfb-muted); font-weight: 500; font-size: 0.875rem; margin-left: 3px; }
 .hfb-edge-btn { position: absolute; width: 24px; height: 24px; margin-left: -12px; margin-top: -12px; border-radius: 50%; background: var(--hfb-surface); border: 1.5px solid var(--hfb-accent); color: var(--hfb-accent); font-weight: 700; font-size: 0.75rem; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; pointer-events: auto; z-index: 5; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
 .hfb-branch-add-btn { z-index: 6; }
@@ -1452,6 +1454,18 @@ String getCanvasJsPart1() {
       if (type === 'setLevel' || type === 'adjustLevel' || type === 'startLevelChange' || type === 'stopLevelChange' || type === 'setLightEffect') return 'fa-regular fa-lightbulb';
       if (type === 'setColor' || type === 'setColorTemperature' || type === 'adjustColorTemperature' || type === 'setModeLighting') return 'fa-regular fa-palette';
       if (type === 'setCircadianCT') return 'fa-regular fa-sun-bright';
+      if (type === 'captureDevices') return 'fa-regular fa-camera';
+      if (type === 'restoreDevices') return 'fa-regular fa-rotate-left';
+      if (type === 'controlSiren') return 'fa-regular fa-bell-on';
+      if (type === 'controlGarageDoor') return 'fa-regular fa-warehouse';
+      if (type === 'controlValve') return 'fa-regular fa-faucet-drip';
+      if (type === 'playChime' || type === 'controlPlayer') return 'fa-regular fa-music';
+      if (type === 'lock') return 'fa-regular fa-lock';
+      if (type === 'unlock') return 'fa-regular fa-lock-open';
+      if (type === 'openShade' || type === 'closeShade' || type === 'setShadePosition') return 'fa-regular fa-sliders';
+      if (type === 'setFanSpeed') return 'fa-regular fa-fan';
+      if (type === 'pushButton') return 'fa-regular fa-bolt';
+      if (type === 'setMode') return 'fa-regular fa-house-night';
       if (type === 'pingHost') return 'fa-regular fa-network-wired';
       if (type === 'sendNotification') return 'fa-regular fa-bell';
       if (type === 'speak' || type === 'setVolume') return 'fa-regular fa-volume-high';
@@ -1461,8 +1475,10 @@ String getCanvasJsPart1() {
       if (type === 'runFlow' || type === 'cancelPendingWaits') return 'fa-regular fa-diagram-project';
       if (type === 'appendToFile') return 'fa-regular fa-file-lines';
       if (type === 'mirrorDevices') return 'fa-regular fa-clone';
-      if (type === 'syncThermostatSensors') return 'fa-regular fa-temperature-half';
-      if (type === 'customCommand' || type === 'httpRequest' || type === 'logMessage') return 'fa-regular fa-code';
+      if (type === 'controlThermostat' || type === 'syncThermostatSensors') return 'fa-regular fa-temperature-half';
+      if (type === 'httpRequest') return 'fa-regular fa-file-code';
+      if (type === 'logMessage') return 'fa-regular fa-list-timeline';
+      if (type === 'customCommand') return 'fa-regular fa-code';
       return 'fa-regular fa-play';
     }
     return kindIconClass(kind);
@@ -1906,7 +1922,7 @@ String getCanvasJsPart1() {
 
   function renderDeviceLinesHtml(ids, attrSpec, joinOp) {
     if (!Array.isArray(ids) || ids.length === 0) {
-      return '<div class="hfb-sub-dev" style="opacity:0.65;">(No devices selected)</div>';
+      return '<div class="hfb-dev-list"><div class="hfb-dev-row-line" style="color:var(--p-orange-500,#d97706);font-weight:600;"><i class="fa-regular fa-triangle-exclamation" style="margin-right:4px;"></i>Select device(s)...</div></div>';
     }
     var opTag = joinOp ? ('<div class="hfb-dev-op">' + esc(joinOp) + '</div>') : '';
     return ids.map(function(id, idx) {
@@ -1946,13 +1962,13 @@ String getCanvasJsPart1() {
     }
     if (t === 'systemMode') {
       var rawModes = Array.isArray(cfg.modeIds) && cfg.modeIds.length ? cfg.modeIds : (Array.isArray(cfg.modes) ? cfg.modes : []);
-      var curModeParen = (state.showLiveValues && !state.suppressLiveInDiff && getEffectiveCurMode()) ? (' <span class="hfb-dev-val">(' + esc(getEffectiveCurMode()) + ')</span>') : '';
-      return '<div class="hfb-sub-group"><div class="hfb-sub-line">' + prefixHtml + '<span>System Mode is ' + (cfg.negate ? 'NOT in' : 'in') + curModeParen + ':</span>' + evalBadge + '</div>' + renderValueItemsHtml(rawModes.map(modeLabel), '(No modes selected)', cfg.negate ? 'AND' : 'OR') + '</div>';
+      var curModeParen = (state.showLiveValues && !state.suppressLiveInDiff && getEffectiveCurMode()) ? (' <span class="hfb-dev-val">(now: ' + esc(getEffectiveCurMode()) + ')</span>') : '';
+      return '<div class="hfb-sub-group"><div class="hfb-sub-line">' + prefixHtml + '<span>System Mode' + curModeParen + ' is ' + (cfg.negate ? 'NOT in' : 'in') + ':</span>' + evalBadge + '</div>' + renderValueItemsHtml(rawModes.map(modeLabel), '(No modes selected)', cfg.negate ? 'AND' : 'OR') + '</div>';
     }
     if (t === 'hsmStatus') {
       var hList = Array.isArray(cfg.statuses) ? cfg.statuses : (cfg.status ? [cfg.status] : []);
-      var curHsmParen = (state.showLiveValues && !state.suppressLiveInDiff && getEffectiveHsmStatus()) ? (' <span class="hfb-dev-val">(' + esc(stateValueLabel(getEffectiveHsmStatus())) + ')</span>') : '';
-      return '<div class="hfb-sub-group"><div class="hfb-sub-line">' + prefixHtml + '<span>HSM Status is in' + curHsmParen + ':</span>' + evalBadge + '</div>' + renderValueItemsHtml(hList.map(stateValueLabel), '(No HSM status selected)', 'OR') + '</div>';
+      var curHsmParen = (state.showLiveValues && !state.suppressLiveInDiff && getEffectiveHsmStatus()) ? (' <span class="hfb-dev-val">(now: ' + esc(stateValueLabel(getEffectiveHsmStatus())) + ')</span>') : '';
+      return '<div class="hfb-sub-group"><div class="hfb-sub-line">' + prefixHtml + '<span>HSM Status' + curHsmParen + ' is in:</span>' + evalBadge + '</div>' + renderValueItemsHtml(hList.map(stateValueLabel), '(No HSM status selected)', 'OR') + '</div>';
     }
     if (t === 'hsmAlert') {
       var aList = Array.isArray(cfg.alerts) ? cfg.alerts : (cfg.alert ? [cfg.alert] : ['any']);
@@ -1986,25 +2002,6 @@ String getCanvasJsPart1() {
       var caOp = cfg.operator || 'eq';
       var caHdr = (caOp === 'changes') ? (caName + ' changes') : (caName + ' ' + opSymbol(caOp) + ' ' + (cfg.value !== undefined ? cfg.value : ''));
       return '<div class="hfb-sub-group"><div class="hfb-sub-line">' + prefixHtml + '<span>' + esc(caHdr) + '</span>' + evalBadge + '</div>' + renderDeviceLinesHtml(devIds, cfg.attribute || null, devJoin) + '</div>';
-    }
-    if (t === 'customAttribute') {
-      var caAttr = cfg.attribute || '(attribute)';
-      var caTrigOp = cfg.operator || 'eq';
-      var caTrigHdr = (caTrigOp === 'changes') ? (caAttr + ' changes') : (caAttr + ' ' + opSymbol(caTrigOp) + ' ' + (cfg.value !== undefined ? cfg.value : ''));
-      var caTrigHtml = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(caTrigHdr) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], cfg.attribute || null, 'OR') + '</div>';
-      if (cfg.staysSeconds && Number(cfg.staysSeconds) > 0) {
-        caTrigHtml += renderOpDividerHtml('WAIT') + '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Stays That Way: ' + esc(formatDurationVerbose(cfg.staysSeconds)) + '</span></div></div>';
-      }
-      return caTrigHtml;
-    }
-    if (t === 'deviceHealth') {
-      var dhParts = [];
-      if (cfg.checkOffline !== false) dhParts.push('Offline');
-      var dhHrs = Number(cfg.inactiveHours || 0);
-      var dhMins = Number(cfg.inactiveMinutes || 0);
-      if (dhHrs > 0 || dhMins > 0) dhParts.push('Inactive >= ' + (dhHrs > 0 ? (dhHrs + 'h ') : '') + (dhMins > 0 ? (dhMins + 'm') : ''));
-      var dhHdr = 'Device Health: ' + (dhParts.join(' or ') || 'Offline');
-      return '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(dhHdr.trim()) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], 'healthStatus', 'OR') + '</div>';
     }
     if (NUMERIC_TYPES_LIST.indexOf(t) !== -1) {
       var hdrNum = (cfg.operator === 'changes')
@@ -2166,8 +2163,12 @@ String getCanvasJsPart1() {
       sortByAlphaLabel(state.modes || [], function(m) { return m.name; }).forEach(function(m) {
         var pe = mlPresets[String(m.id)] || mlPresets[m.name];
         if (!pe || !pe.action || pe.action === 'skip') return;
-        if (pe.action === 'off') mlParts.push(m.name + ': Off');
-        else mlParts.push(m.name + ': ' + (pe.level !== undefined ? pe.level : 100) + '%' + (pe.colorTemperature ? (' @ ' + pe.colorTemperature + 'K') : ''));
+        if (pe.action === 'off') {
+          mlParts.push(m.name + ': Off');
+        } else {
+          var aoSfx = (pe.autoOffSeconds && Number(pe.autoOffSeconds) > 0) ? (' (off ' + formatDurationVerbose(pe.autoOffSeconds) + ')') : '';
+          mlParts.push(m.name + ': ' + (pe.level !== undefined ? pe.level : 100) + '%' + (pe.colorTemperature ? (' @ ' + pe.colorTemperature + 'K') : '') + aoSfx);
+        }
       });
       lines.push('<div class="hfb-sub-line">' + pfx + '<span>Lighting by Mode: ' + esc(mlParts.join(' · ') || 'Configure modes') + '</span></div>');
     } else if (actType === 'setFanSpeed') {
@@ -2274,7 +2275,15 @@ String getCanvasJsPart1() {
       if (cfg.cronExpression) {
         return '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Cron Schedule: <code>' + esc(cfg.cronExpression) + '</code></span></div></div>';
       }
-      return '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Periodic: Every ' + esc(cfg.everyValue || 5) + ' ' + esc(cfg.everyUnit || 'minutes') + '</span></div></div>';
+      var pUnit = cfg.everyUnit || 'minutes';
+      var pAtSfx = '';
+      if (pUnit === 'hours' && cfg.atMinute !== undefined && cfg.atMinute !== null && cfg.atMinute !== '') {
+        var pMinNum = Math.max(0, Math.min(59, parseInt(cfg.atMinute, 10) || 0));
+        pAtSfx = ' at :' + (pMinNum < 10 ? '0' : '') + pMinNum;
+      } else if (pUnit === 'days' && cfg.atTime) {
+        pAtSfx = ' at ' + formatClockForHub(String(cfg.atTime));
+      }
+      return '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Periodic: Every ' + esc(cfg.everyValue || 5) + ' ' + esc(pUnit) + esc(pAtSfx) + '</span></div></div>';
     }
     if (t === 'sunriseSunset') {
       return '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Solar Event: ' + esc(formatTimePointVerbose(cfg.anchor || 'sunset', '00:00', cfg.offsetMinutes)) + '</span></div></div>';
@@ -2316,7 +2325,8 @@ String getCanvasJsPart1() {
       var caAttr = cfg.attribute || '(attribute)';
       var caTrigOp = cfg.operator || 'eq';
       var caTrigHdr = (caTrigOp === 'changes') ? (caAttr + ' changes') : (caAttr + ' ' + opSymbol(caTrigOp) + ' ' + (cfg.value !== undefined ? cfg.value : ''));
-      var caTrigHtml = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(caTrigHdr) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], cfg.attribute || null, 'OR') + '</div>';
+      var caTrigJoin = (cfg.matchMode === 'all') ? 'AND' : 'OR';
+      var caTrigHtml = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(caTrigHdr) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], cfg.attribute || null, caTrigJoin) + '</div>';
       if (cfg.staysSeconds && Number(cfg.staysSeconds) > 0) {
         caTrigHtml += renderOpDividerHtml('WAIT') + '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Stays That Way: ' + esc(formatDurationVerbose(cfg.staysSeconds)) + '</span></div></div>';
       }
@@ -2338,7 +2348,8 @@ String getCanvasJsPart1() {
       if (t === 'level' && (cfg.eventType === 'physical' || cfg.eventType === 'digital')) {
         hdrT += ' [' + (cfg.eventType === 'physical' ? 'Physical Only' : 'Digital Only') + ']';
       }
-      var numTrigHtml = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(hdrT) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], t, 'OR') + '</div>';
+      var numTrigJoin = (cfg.matchMode === 'all') ? 'AND' : 'OR';
+      var numTrigHtml = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(hdrT) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], t, numTrigJoin) + '</div>';
       if (cfg.staysSeconds && Number(cfg.staysSeconds) > 0) {
         numTrigHtml += renderOpDividerHtml('WAIT') + '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Stays That Way: ' + esc(formatDurationVerbose(cfg.staysSeconds)) + '</span></div></div>';
       }
@@ -2355,7 +2366,8 @@ String getCanvasJsPart1() {
     if (t === 'lock' && (cfg.anyLockCode || (Array.isArray(cfg.lockCodes) && cfg.lockCodes.length > 0))) {
       evtHeadline += ' [Code: ' + (cfg.anyLockCode ? 'Any' : cfg.lockCodes.join(', ')) + ']';
     }
-    var htmlTrig = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(evtHeadline) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], trigEvtAttr, 'OR') + '</div>';
+    var binTrigJoin = (t === 'button') ? 'OR' : ((cfg.matchMode === 'all') ? 'AND' : 'OR');
+    var htmlTrig = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>' + esc(evtHeadline) + '</span></div>' + renderDeviceLinesHtml(cfg.deviceIds || [], trigEvtAttr, binTrigJoin) + '</div>';
     if (cfg.staysSeconds && Number(cfg.staysSeconds) > 0) {
       htmlTrig += renderOpDividerHtml('WAIT') + '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Stays That Way: ' + esc(formatDurationVerbose(cfg.staysSeconds)) + '</span></div></div>';
     }
@@ -2369,9 +2381,10 @@ String getCanvasJsPart1() {
     if (n.kind === 'trigger') {
       var trigOut = renderSingleTriggerSpecHtml(t, cfg);
       var addTrigs = Array.isArray(cfg.additionalTriggers) ? cfg.additionalTriggers : [];
+      var trigJoinOp = (cfg.triggerOperator === 'all') ? 'AND' : 'OR';
       addTrigs.forEach(function(sub) {
         if (sub && typeof sub === 'object') {
-          trigOut += renderOpDividerHtml('OR') + renderSingleTriggerSpecHtml(sub.type || '', sub.config || {});
+          trigOut += renderOpDividerHtml(trigJoinOp) + renderSingleTriggerSpecHtml(sub.type || '', sub.config || {});
         }
       });
       return trigOut;
@@ -2399,8 +2412,31 @@ String getCanvasJsPart1() {
         return weHtml;
       }
       var wHtml = renderConditionListHtml(cfg.conditions || [], cfg.operator || 'all', cfg.groups || []);
-      if (cfg.staysSeconds && Number(cfg.staysSeconds) > 0) {
-        wHtml += renderOpDividerHtml('WAIT') + '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Stays That Way: ' + esc(formatDurationVerbose(cfg.staysSeconds)) + '</span></div></div>';
+      var modeStaysParts = [];
+      if (cfg.staysByMode && typeof cfg.staysByMode === 'object') {
+        var seenModeKeys = {};
+        sortByAlphaLabel(state.modes || [], function(m) { return m.name; }).forEach(function(m) {
+          var rawOv = cfg.staysByMode[String(m.id)] !== undefined ? cfg.staysByMode[String(m.id)] : cfg.staysByMode[m.name];
+          seenModeKeys[String(m.id)] = true;
+          seenModeKeys[String(m.name)] = true;
+          if (rawOv !== undefined && rawOv !== null && String(rawOv).trim() !== '' && !isNaN(Number(rawOv)) && Number(rawOv) >= 0) {
+            modeStaysParts.push(m.name + ': ' + (Number(rawOv) > 0 ? formatDurationVerbose(Number(rawOv)) : '0s'));
+          }
+        });
+        Object.keys(cfg.staysByMode).sort(function(a, b) {
+          return String(a).localeCompare(String(b), 'da', { numeric: true, sensitivity: 'base' });
+        }).forEach(function(mk) {
+          if (seenModeKeys[mk]) return;
+          var rawOv2 = cfg.staysByMode[mk];
+          if (rawOv2 !== undefined && rawOv2 !== null && String(rawOv2).trim() !== '' && !isNaN(Number(rawOv2)) && Number(rawOv2) >= 0) {
+            modeStaysParts.push(modeLabel(mk) + ': ' + (Number(rawOv2) > 0 ? formatDurationVerbose(Number(rawOv2)) : '0s'));
+          }
+        });
+      }
+      var baseStaysSec = Number(cfg.staysSeconds || 0);
+      if (baseStaysSec > 0 || modeStaysParts.length > 0) {
+        var staysTxt = (baseStaysSec > 0 ? formatDurationVerbose(baseStaysSec) : '0s') + (modeStaysParts.length > 0 ? (' (' + modeStaysParts.join(', ') + ')') : '');
+        wHtml += renderOpDividerHtml('WAIT') + '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Stays That Way: ' + esc(staysTxt) + '</span></div></div>';
       }
       if (cfg.timeoutSeconds && Number(cfg.timeoutSeconds) > 0) {
         wHtml += renderOpDividerHtml('TIMEOUT') + '<div class="hfb-sub-group"><div class="hfb-sub-line"><span>Timeout: ' + esc(formatDurationVerbose(cfg.timeoutSeconds)) + '</span></div></div>';
@@ -2531,8 +2567,18 @@ String getCanvasJsPart1() {
     }
     syncToolbar();
     renderFlowSidebar();
-    renderCanvas();
-    centerFlowInViewport(false);
+    var emptyTrig = (!CFG.embed && state.doc && Array.isArray(state.doc.nodes) && state.doc.nodes.length <= 2)
+      ? state.doc.nodes.find(function(n) { return n && n.kind === 'trigger' && Array.isArray(n.config && n.config.deviceIds) && n.config.deviceIds.length === 0; })
+      : null;
+    if (emptyTrig) {
+      state.selectedNodeId = emptyTrig.id;
+      renderCanvas();
+      if (typeof openInspector === 'function') openInspector(emptyTrig.id);
+      centerFlowInViewport(false);
+    } else {
+      renderCanvas();
+      centerFlowInViewport(false);
+    }
   }
 '''
 }

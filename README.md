@@ -71,6 +71,17 @@
 
 ---
 
+## Hub Footprint, Memory & Storage
+
+| Resource | Footprint & Bounds |
+| :--- | :--- |
+| **Code & HPM Bundle Size** | `2` Apps (Parent + Child Flow) + `21` `#include` Libraries — **`~2,295 KB` (`2.24 MB`)** Groovy source (`~41,700` lines covering the Visual Canvas, Step-Through Simulator, 41-Source Importer, and MCP Server; **`~406 KB`** compressed HPM library `.zip`) |
+| **File Manager Disk Storage** | **`0 KB` required for Flow execution**; optional per-Flow GZIP version history (`rc_flow_builder_history_<id>.json.gz`, capped at `30` versions = **`~2–8 KB` per Flow**) and optional daily GZIP full-app backups (`~5–25 KB` per archive, `90`-day default retention) |
+| **App `state` & Steady-State RAM** | **`~10–25 KB`** Parent `state` + **`~4–12 KB`** per Child Flow `state` (Flow DAG JSON + bounded `50`-event trace); on-demand UI bundle caching with **15-minute idle cache eviction** drops cached UI HTML/CSS/JS strings to **`0 KB`** when the editor is closed (`< 50 KB` live heap per additional Flow). *Platform compile note:* compiling all `21` Groovy libraries during HPM install/update expands Hubitat's committed JVM OS memory (`freeOSMemory`) by `~50–80 MB` during `groovyc` compilation |
+| **Background CPU & Timers** | Purely event-driven subscriptions and single next-wakeup timer scheduling per active Flow (`0` polling loops when idle; background dashboard/canvas tab status polling pauses when hidden) |
+
+---
+
 ## Installation
 
 ### Via Hubitat Package Manager (Recommended)
@@ -94,19 +105,28 @@
 
 | Section | Setting | Default | Description |
 | :--- | :--- | :--- | :--- |
-| **Engine and Retention** | **Enable Flow Engine** | `Enabled` | Master switch to pause or resume all Flow executions hub-wide without modifying individual Flow states. |
-| | **On Hub Restart / Reboot** | `Resume` | Controls whether active Waits, Stays holds, and Repeats resume after a hub reboot (`Resume`, `Clear Waits/Repeats`, or `Reset Waits & Local Vars`), with optional per-Flow overrides. |
+| **Engine and Retention** | **Enable Automation Engine** | `Enabled` | Master switch to pause or resume all Flow executions hub-wide without modifying individual Flow states. |
+| | **On Hub Restart / Reboot** | `Resume` | Controls whether active Waits, Stays holds, and Repeats resume after a hub reboot (`Resume`, `Clear in-flight waits & repeats on hub restart`, or `Clear waits, repeats & reset local variables on hub restart`), with optional per-Flow overrides. |
 | | **Backup Retention (Days)** | `90` | Days (`1` to `3,650`) to retain daily `.json.gz` Flow backup archives in Hubitat File Manager. |
 | | **Enable Flow Version History** | `Enabled` | Records up to 30 compressed per-Flow version snapshots on save for visual/JSON diffing and 1-click rollback. |
-| **Visual Flow Canvas** | **Show Live Device & Variable Values** | `Enabled` | Displays live device readings and variable values directly on Canvas nodes and condition inspectors. |
-| | **Single-Lane Canvas Mode** | `Disabled` | Renders sequential nodes in a compact single lane when possible instead of separate category lanes. |
-| | **Verbose Status Labels** | `Disabled` | Shows expanded execution status text (`Active · Ready`, `Active · Gate False`, etc.) on Flow status pills. |
+| **Visual Flow Canvas** | **Show Device / Attribute Current Values in Canvas Boxes** | `Enabled` | Displays live device readings and variable values directly on Canvas nodes and condition inspectors. |
+| | **Single-Lane Canvas Mode** | `Disabled` | Renders sequential nodes in a compact single lane when possible instead of separate parallel trigger lanes. |
+| | **Verbose Flow Status Pills (Show Full Active Step Title)** | `Disabled` | Shows expanded execution status text (`Active · Ready`, `Active · Gate False`, active step title, and countdown) on Flow status pills. |
 | | **Consolidate Imported Actions into Multi-Action Cards** | `Enabled` | Groups consecutive imported actions into cleaner multi-action Canvas nodes during rule migration. |
-| **MCP Server** | **Enable Built-In MCP Server** | `Disabled` | Enables the JSON-RPC 2.0 Streamable HTTP MCP endpoint (`/mcp`) and displays a ready-to-copy `mcp_config.json` snippet. |
-| | **Allow MCP Write Operations** | `Disabled` | Keeps MCP strictly `Read-Only` when off (`list`/`read`/`validate`/`simulate`); enables Flow create/update/pause/run tools when on. |
-| | **Log MCP Read Operations** | `Disabled` | Logs read-only MCP tool calls in Hubitat Logs (write operations are always logged). |
+| **MCP Server** | **Enable MCP Server** | `Disabled` | Enables the JSON-RPC 2.0 Streamable HTTP MCP endpoint (`/mcp`) and displays a ready-to-copy `mcp_config.json` snippet. |
+| | **Allow MCP Create, Write & Delete Operations** | `Disabled` | Keeps MCP strictly `Read-Only` when off (`list`/`read`/`validate`/`simulate`); enables Flow create/update/pause/run tools when on. |
+| | **Log MCP Read & Query Operations** | `Disabled` | Logs read-only MCP tool calls in Hubitat Logs (write operations are always logged). |
 | **Security & OAuth Token** | **Regenerate OAuth Token** | *Action button* | Confirmation-protected rotation of the app's OAuth `access_token` (revokes existing Canvas/MCP URLs immediately). |
 | **Logging** | **Enable Debug Logging** | `Disabled` | Enables verbose diagnostic logging across Parent and Child Flows and automatically turns off after 30 minutes. |
+
+---
+
+## Troubleshooting, Upgrades & Data Preservation
+
+- **In-Place HPM Upgrades**: Updating via Hubitat Package Manager preserves all Child Flows, local variables, in-flight Waits/Repeats, OAuth/MCP tokens, version history snapshots, and File Manager backups automatically. See [CHANGELOG.md](CHANGELOG.md) for release history.
+- **Uninstallation & Data Preservation**: Removing the app cleanly deletes Child Flow instances, unschedules timers, unsubscribes device events, unregisters **In Use By** Global Variables, and clears all static caches and `state` while **intentionally leaving `rc_flow_builder_*.json.gz` history and backup archives intact in Hubitat File Manager** so you can re-import your Flows later (delete manually in **Settings → File Manager** only if you want to purge backups).
+- **Hub `freeOSMemory` After Install vs. Steady-State Flow Footprint**: Because Hub Flow Builder compiles `21` modular `#include` libraries (`~41,200` lines), Hubitat's JVM expands its committed OS heap during HPM installation/updates (`~50–80 MB` drop in `freeOSMemory`), which is normal JVM metaspace/heap behavior on Hubitat; static UI bundles automatically evict after `15` minutes of editor inactivity, and each additional Child Flow adds `< 50 KB` of live memory.
+- **Recovering Stuck Waits, TLS & Hub Login Security**: Use **Reset State** on an individual Flow or **Reset All** on the Main Dashboard to clear any pending Waits, Repeats, or `Stays` timers in one click. Standalone `/canvas` and `/mcp` OAuth endpoints work seamlessly over both `http://` and `https://` whether Hub Login Security is enabled or disabled.
 
 ---
 

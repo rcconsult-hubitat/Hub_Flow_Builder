@@ -9,7 +9,7 @@ import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
 @Field static ConcurrentHashMap<String, Object> RUNTIME_META_CACHE = new ConcurrentHashMap<String, Object>()
-@Field static final String HFB_STATIC_VERSION = "hfb132"
+@Field static final String HFB_STATIC_VERSION = "hfb135"
 @Field static final int MAX_FLOW_HISTORY_ENTRIES = 30
 @Field static final java.util.regex.Pattern LIB_MARKER_PATTERN = ~/ \/\/ library marker [A-Za-z0-9_.:-]+, line \d+/
 @Field static final java.util.regex.Pattern LINE_EDGE_WS_PATTERN = ~/(?m)^[ \t]+|[ \t]+$/
@@ -87,7 +87,7 @@ definition(
     name: "Hub Flow Builder",
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
-    version: "1.2.2",
+    version: "1.2.3",
     menu: "Automations",
     description: "Visual DAG Flow Engine & Canvas with Required Expressions, solar offsets, stateful mid-flow Waits, multi-branch IF/ELSE-IF/ELSE, Dry-Run simulator, File Manager GZIP backups, and optional built-in MCP Server.",
     category: "Convenience",
@@ -177,7 +177,6 @@ private Map checkMcpWriteAllowed(String actor, String opName) {
 }
 
 Boolean isEngineDisabled() {
-    ensureStaticPrewarmScheduled()
     return (settings?.enableEngine == false) || (app.hasProperty("disabled") && app.disabled == true)
 }
 
@@ -301,23 +300,32 @@ void invalidateDeviceCatalogCache() {
 String getCachedStaticString(String cacheKey, Closure<String> generator) {
     String versionedKey = "${cacheKey}_${HFB_STATIC_VERSION}"
     String cached = STATIC_ASSET_CACHE.get(versionedKey)
-    if (cached != null) return cached
+    if (cached != null) {
+        scheduleStaticCacheIdleEviction()
+        return cached
+    }
     String val = compactStaticAsset(generator.call() ?: "")
     String verSuffix = "_${HFB_STATIC_VERSION}"
     STATIC_ASSET_CACHE.keySet().removeIf { String k -> k == null || !k.endsWith(verSuffix) }
     STATIC_ASSET_CACHE.put(versionedKey, val)
+    scheduleStaticCacheIdleEviction()
     return val
+}
+
+void scheduleStaticCacheIdleEviction() {
+    try {
+        runIn(900, "evictIdleStaticCaches", [overwrite: true])
+    } catch (Exception ignored) {}
+}
+
+void evictIdleStaticCaches() {
+    STATIC_ASSET_CACHE.clear()
+    debugLog("Released idle static UI bundle cache from JVM heap.")
 }
 
 Boolean isStaticCacheWarm() {
     return STATIC_ASSET_CACHE.containsKey("sharedCssBlock_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("parentDashboardBundleJs_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("canvasCss_v24_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("canvasJs_v28_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("configPageCssBlock_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("configPageBundleJs_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("childFlowCssBlock_${HFB_STATIC_VERSION}") &&
-           STATIC_ASSET_CACHE.containsKey("childFlowBundleJs_${HFB_STATIC_VERSION}")
+           STATIC_ASSET_CACHE.containsKey("parentDashboardBundleJs_${HFB_STATIC_VERSION}")
 }
 
 void scheduleStaticPrewarm(int delaySec = 1) {
@@ -343,15 +351,7 @@ void prewarmStaticCaches() {
         getCriticalAntiFoucCss()
         getSharedCssBlock()
         getSharedJsPrelude()
-        renderImportRulesAccordionHtml()
         getParentDashboardBundleJs()
-        getConfigPageCssBlock()
-        getConfigPageBundleJs()
-        getChildFlowCssBlock()
-        getChildFlowBundleJs()
-        renderInlineRetentionValidation()
-        getCanvasCss()
-        getCanvasJs()
         def chList = getFlowChildAppsSorted()
         if (chList) {
             chList[0]?.prewarmChildFlowCache()
@@ -1004,7 +1004,7 @@ List<Map> buildRuleMachineCatalog() {
     return out
 }
 
-Map validateFlowDocument(Map doc, Long selfFlowId = null) {
+Map validateFlowDocument(Map doc, Long selfFlowId = null, Boolean allowStarterEmptyDevices = false) {
     List<String> errors = []
     List<Map> issues = []
     Set<Long> referencedDevices = new LinkedHashSet<Long>()
@@ -1012,6 +1012,41 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
     Set<Long> validModeIds = buildModesCatalog().collect { it.id as Long } as Set
     Set<String> validHubVars = buildHubVariablesCatalog().collect { (it.name as String).toLowerCase() } as Set
     Set<String> validLocalVars = new HashSet<String>()
+    Map<String, String> nodeLabelById = new LinkedHashMap<String, String>()
+    if (doc instanceof Map && doc.nodes instanceof List) {
+        ((List) doc.nodes).each { def nObj ->
+            if (nObj instanceof Map) {
+                Map n = (Map) nObj
+                String nId = (n.id ?: "").toString().trim()
+                if (nId) {
+                    String lbl = "${n.label ?: nId}".toString()
+                    nodeLabelById.put(nId, lbl)
+                    if (n.config instanceof Map) {
+                        Map nCfg = (Map) n.config
+                        if (nCfg.additionalTriggers instanceof List) {
+                            ((List) nCfg.additionalTriggers).eachWithIndex { def subObj, int sIdx ->
+                                nodeLabelById.put("${nId}_or${sIdx + 1}", lbl)
+                            }
+                        }
+                        if (nCfg.additionalActions instanceof List) {
+                            ((List) nCfg.additionalActions).eachWithIndex { def subObj, int aIdx ->
+                                nodeLabelById.put("${nId}_then${aIdx + 1}", lbl)
+                            }
+                        }
+                        if (nCfg.branches instanceof List) {
+                            ((List) nCfg.branches).eachWithIndex { def bObj, int bIdx ->
+                                nodeLabelById.put("${nId}_b${bIdx}", lbl)
+                            }
+                        }
+                    }
+                    nodeLabelById.put("${nId}_evt", lbl)
+                    nodeLabelById.put("${nId}_inner", lbl)
+                    nodeLabelById.put("${nId}_stopWhen", lbl)
+                }
+            }
+        }
+    }
+    nodeLabelById.put("requiredExpression", "Required Expression")
 
     Closure addIssue = { String nodeId, String field, String msg ->
         errors << msg
@@ -1084,7 +1119,9 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
 
     Closure validateDevList = { String ownerId, String fieldName, def rawIds, boolean allowEmpty = false ->
         if (!(rawIds instanceof Collection) || ((Collection) rawIds).isEmpty()) {
-            if (!allowEmpty) addIssue(ownerId, fieldName, "Node '${ownerId}' requires at least one device in '${fieldName}'.")
+            if (!allowEmpty && !(allowStarterEmptyDevices == true)) {
+                addIssue(ownerId, fieldName, "Step '${nodeLabelById[ownerId] ?: ownerId}' requires at least one selected device.")
+            }
             return
         }
         Set<Long> seen = new HashSet<Long>()
@@ -1531,6 +1568,30 @@ Map validateFlowDocument(Map doc, Long selfFlowId = null) {
         addIssue(null, "edges", "Graph contains a cycle. Hub Flow Builder requires an acyclic Structured DAG (use repeatAction for bounded loops).")
     }
 
+    Set<String> visited = new LinkedHashSet<String>()
+    List<String> bfsQueue = []
+    nodeById.each { String id, Map n ->
+        if (n?.kind == "trigger") {
+            visited.add(id)
+            bfsQueue << id
+        }
+    }
+    int qHead = 0
+    while (qHead < bfsQueue.size()) {
+        String u = bfsQueue[qHead++]
+        adj[u]?.each { String v ->
+            if (!visited.contains(v)) {
+                visited.add(v)
+                bfsQueue << v
+            }
+        }
+    }
+    nodeById.each { String nId, Map n ->
+        if (n?.kind != "trigger" && !visited.contains(nId)) {
+            addIssue(nId, "edges", "Step '${n?.label ?: nId}' is disconnected (no path from any Trigger).")
+        }
+    }
+
     return [
         valid              : errors.isEmpty(),
         validationErrors   : errors,
@@ -1904,7 +1965,7 @@ Map mcpValidateFlowDocument(Map doc, Long selfFlowId = null) {
     return res
 }
 
-synchronized Map mcpCreateFlow(String name, Map doc, Boolean startPaused = false, Boolean skipPostSync = false, String actor = "UI") {
+synchronized Map mcpCreateFlow(String name, Map doc, Boolean startPaused = false, Boolean skipPostSync = false, String actor = "UI", Boolean allowStarterEmptyDevices = false) {
     String src = (actor ?: "UI").toString()
     Map denied = checkMcpWriteAllowed(src, "createFlow")
     if (denied != null) return denied
@@ -1915,7 +1976,7 @@ synchronized Map mcpCreateFlow(String name, Map doc, Boolean startPaused = false
         cleanName = "Flow #${num}"
         state.nextFlowNum = num + 1
     }
-    Map val = validateFlowDocument(doc, null)
+    Map val = validateFlowDocument(doc, null, (allowStarterEmptyDevices == true))
     if (!val.valid) {
         warnLog("Validation failed creating flow '${cleanName}' (via ${src}): ${val.validationErrors.join('; ')}")
         return [
@@ -2957,8 +3018,9 @@ def handleApiCreateFlow() {
     if (authErr) return authErr
     String name = (body.name ?: "").toString()
     Boolean paused = (body.paused == true)
-    Map doc = (body.document instanceof Map) ? (Map) body.document : buildStarterFlowDocument()
-    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpCreateFlow(name, doc, paused)))
+    boolean isBlankStarter = !((body?.flow instanceof Map) || (body?.document instanceof Map))
+    Map doc = (body?.document instanceof Map) ? (Map) body.document : ((body?.flow instanceof Map) ? (Map) body.flow : buildStarterFlowDocument())
+    return render(contentType: "application/json; charset=utf-8", data: JsonOutput.toJson(mcpCreateFlow(name, doc, paused, false, "UI", isBlankStarter)))
 }
 
 def handleApiDuplicateFlow() {
@@ -3224,12 +3286,6 @@ def handleApiSetVariable() {
 }
 
 Map buildStarterFlowDocument() {
-    List<Map> devs = buildDeviceCatalogForUi()
-    Long firstMotion = (devs.find { (it.capabilities as List).contains("MotionSensor") }?.id) as Long
-    Long firstSwitch = (devs.find { (it.capabilities as List).contains("Switch") }?.id) as Long
-    Map starterAct = (firstSwitch != null)
-        ? [id: "act_1", kind: "action", type: "turnOn", label: "Turn On", config: [deviceIds: [firstSwitch]]]
-        : [id: "act_1", kind: "action", type: "logMessage", label: "Write Log", config: [level: "info", message: "Starter flow triggered"]]
     return [
         version           : 1,
         origin            : "Manually",
@@ -3246,11 +3302,17 @@ Map buildStarterFlowDocument() {
             [
                 id    : "trig_1",
                 kind  : "trigger",
-                type  : (firstMotion != null ? "motion" : "timeOfDay"),
-                label : (firstMotion != null ? "Motion Active" : "At 08:00"),
-                config: (firstMotion != null ? [deviceIds: [firstMotion], event: "active"] : [time: "08:00"])
+                type  : "motion",
+                label : "Motion Active",
+                config: [deviceIds: [], event: "active"]
             ],
-            starterAct
+            [
+                id    : "act_1",
+                kind  : "action",
+                type  : "turnOn",
+                label : "Turn On",
+                config: [deviceIds: []]
+            ]
         ],
         edges             : [
             [from: "trig_1", to: "act_1", port: "next"]

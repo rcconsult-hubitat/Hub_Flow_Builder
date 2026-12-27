@@ -197,6 +197,11 @@ String getSharedCssBlock() {
         .rc-state-pill-flash-once { animation: rcPillFlashOnce 1.1s ease-out 1; }
         .rc-flow-status-pill { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; }
         .rc-flow-status-pill.is-verbose { display: flex; width: 100%; max-width: 100%; flex: 1 1 100%; white-space: normal; word-break: break-word; line-height: 1.35; padding: 0.375rem 0.75rem !important; margin-top: 0.3rem; border-radius: 0.5rem !important; justify-content: flex-start; text-align: left; }
+        #mainFlowFilterBar { flex-wrap: nowrap; }
+        #mainFlowSearchInput { width: auto !important; flex: 1 1 16rem; height: 2.4rem !important; min-height: 2.4rem !important; }
+        #mainFlowStatusFilterWrap { flex: 0 0 17.5rem; width: 17.5rem; }
+        #mainFlowStatusFilterWrap .p-dropdown { width: 100% !important; height: 2.4rem !important; min-height: 2.4rem !important; border-radius: 1.5rem !important; align-items: center; }
+        @media (max-width: 760px) { #mainFlowFilterBar { flex-wrap: wrap; } #mainFlowStatusFilterWrap { flex: 1 1 100%; width: 100%; } }
         '''
     }
 }
@@ -1366,12 +1371,23 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                         <div class="flex flex-wrap align-items-center justify-content-between gap-2 mb-2 w-full">
                             <div class="font-bold pl-2 flex align-items-center m-0">
                                 <span>Existing Flows</span>
-                                <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Manage your Flows. Every row shows its live execution state (<em>Ready</em>, <em>Waiting</em>, <em>Repeating</em>, <em>Gated</em>, or <em>Paused</em> &mdash; or the full active step title / <em>Required Expression False</em> on a full-width pill when <strong>Verbose Flow Status Pills</strong> is enabled in Configuration). Click a flow title to view its live flow diagram and trace, click <strong>Duplicate</strong> to clone a flow under a new name, click <strong>Edit</strong> to launch the Visual Flow Canvas, click the status circle to toggle Active/Paused, or use <strong>All On</strong>, <strong>All Off</strong>, and <strong>Reset All</strong> (clears pending waits, active repeats, stays timers, and optionally resets local variables).</span></span>
+                                <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Manage your Flows. Filter by name, device, status, or origin using the search bar. Every row shows its live execution state (<em>Ready</em>, <em>Waiting</em>, <em>Repeating</em>, <em>Gated</em>, or <em>Paused</em> &mdash; or the full active step title / <em>Required Expression False</em> on a full-width pill when <strong>Verbose Flow Status Pills</strong> is enabled in Configuration). Click a flow title to view its live flow diagram and trace, click <strong>Duplicate</strong> to clone a flow under a new name, click <strong>Edit</strong> to launch the Visual Flow Canvas, click the status circle to toggle Active/Paused, or use <strong>All On</strong>, <strong>All Off</strong>, and <strong>Reset All</strong> (clears pending waits, active repeats, stays timers, and optionally resets local variables).</span></span>
                             </div>
                             <div id="bulkFlowToggleGroup" class="flex align-items-center gap-2 ml-auto" style="${flowCnt > 0 ? 'display:flex;' : 'display:none;'}">
                                 <span id="allFlowsOnBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="All Flows are already active"><button type="button" id="allFlowsOnBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-play"></span><span class="p-button-label">All On</span></button></span>
                                 <span id="allFlowsOffBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="All Flows are already paused"><button type="button" id="allFlowsOffBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-pause"></span><span class="p-button-label">All Off</span></button></span>
                                 <button type="button" id="resetAllFlowsBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap" title="Clear pending waits, active repeats &amp; timers across all Flows"><span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset All</span></button>
+                            </div>
+                        </div>
+                        <div id="mainFlowFilterBar" class="flex align-items-center gap-2 mb-2 w-full" style="${flowCnt > 0 ? 'display:flex;' : 'display:none;'}">
+                            <input type="text" id="mainFlowSearchInput" class="p-inputtext p-component border-round-3xl flex-1" style="height:2.4rem;min-width:14rem;font-size:1rem;padding:0 1rem;" placeholder="Search Flows by name, device, status, or origin..." aria-label="Search Flows by name, device, status, or origin..." data-pc-name="inputtext" data-pc-section="root">
+                            <div id="mainFlowStatusFilterWrap">
+                                <select id="mainFlowStatusFilter" class="rc-pv-dropdown-bulk" style="height:2.4rem;width:100%;" aria-label="Filter Flows by status">
+                                    <option value="all" selected>All Statuses</option>
+                                    <option value="active">Active</option>
+                                    <option value="inflight">In-Flight (Waiting / Repeating)</option>
+                                    <option value="paused">Paused</option>
+                                </select>
                             </div>
                         </div>
                         <div id="subAppListContainer" class="flex flex-column gap-2 w-full">${initialListPlaceholder}</div>
@@ -2155,6 +2171,7 @@ String getMainPageCoreJs() {
       });
   }
 
+''' + "\n" + '''
   var lastRenderedFlowsSig = null;
 
   function renderFlowsList() {
@@ -2163,6 +2180,7 @@ String getMainPageCoreJs() {
       var kpiBrk = document.getElementById('kpiSubAppBreakdown');
       var totCnt = document.getElementById('subAppTotalCount');
       var bulkGrp = document.getElementById('bulkFlowToggleGroup');
+      var filterBar = document.getElementById('mainFlowFilterBar');
       var allOnBtn = document.getElementById('allFlowsOnBtn');
       var allOffBtn = document.getElementById('allFlowsOffBtn');
 
@@ -2172,16 +2190,70 @@ String getMainPageCoreJs() {
       });
       var activeCnt = list.filter(function(r) { return !r.paused; }).length;
       var nowFlashCheck = Date.now();
-      var runningCnt = list.filter(function(r) {
+      var isRowInFlight = function(r) {
           var es = r.executionState || {};
           var flashOn = Boolean(mainExecFlashUntil[String(r.id)] && mainExecFlashUntil[String(r.id)] > nowFlashCheck);
           return !r.paused && (flashOn || (r.pendingWaitCount || 0) > 0 || (r.activeRepeatCount || 0) > 0 || (r.triggerStaysCount || 0) > 0 || es.hasInFlightState);
-      }).length;
+      };
+      var runningCnt = list.filter(isRowInFlight).length;
       var pausedCnt = list.length - activeCnt;
+
+      if (filterBar) {
+          if (flowsLoaded || initialFlowCnt > 0) {
+              filterBar.style.display = list.length > 0 ? 'flex' : 'none';
+          }
+          if (!filterBar._rcFilterBound) {
+              filterBar._rcFilterBound = true;
+              if (window.initHubitatPrimeDropdowns) window.initHubitatPrimeDropdowns(filterBar);
+              var srchIn = document.getElementById('mainFlowSearchInput');
+              var stSel = document.getElementById('mainFlowStatusFilter');
+              if (srchIn) {
+                  srchIn.addEventListener('input', function() {
+                      lastRenderedFlowsSig = '';
+                      renderFlowsList();
+                  });
+              }
+              if (stSel) {
+                  stSel.addEventListener('change', function() {
+                      lastRenderedFlowsSig = '';
+                      renderFlowsList();
+                  });
+              }
+          }
+      }
+
+      var searchInEl = document.getElementById('mainFlowSearchInput');
+      var statusSelEl = document.getElementById('mainFlowStatusFilter');
+      var qStr = String((searchInEl && searchInEl.value) || '').trim().toLowerCase();
+      var stFilter = String((statusSelEl && statusSelEl.value) || 'all').trim().toLowerCase();
+
+      var filtered = list.filter(function(r) {
+          if (stFilter === 'active' && r.paused) return false;
+          if (stFilter === 'paused' && !r.paused) return false;
+          if (stFilter === 'inflight' && !isRowInFlight(r)) return false;
+          if (qStr) {
+              var es = r.executionState || {};
+              var hay = [
+                  String(r.name || ''),
+                  Array.isArray(r.referencedDeviceNames) ? r.referencedDeviceNames.join(' ') : '',
+                  String(r.origin || ''),
+                  String(es.label || r.statusBadge || (r.paused ? 'Paused' : 'Ready')),
+                  String(es.detail || ''),
+                  String(r.id || ''),
+                  '#' + String(r.id || '')
+              ].join(' ').toLowerCase();
+              if (hay.indexOf(qStr) === -1) return false;
+          }
+          return true;
+      });
 
       if (kpiCnt) kpiCnt.textContent = String(list.length);
       if (kpiBrk) kpiBrk.textContent = activeCnt + ' active · ' + runningCnt + ' in-flight · ' + pausedCnt + ' paused';
-      if (totCnt) totCnt.textContent = list.length + ' total';
+      if (totCnt) {
+          totCnt.textContent = (!flowsLoaded && initialFlowCnt > 0)
+              ? (initialFlowCnt + ' total')
+              : (filtered.length === list.length ? (list.length + ' total') : ('Showing ' + filtered.length + ' of ' + list.length));
+      }
       var actFlowsCntEl = document.getElementById('kpiEngineActiveFlowsCnt');
       var actFlowsPlEl = document.getElementById('kpiEngineActiveFlowsPlural');
       if (actFlowsCntEl) actFlowsCntEl.textContent = String(activeCnt);
@@ -2191,6 +2263,7 @@ String getMainPageCoreJs() {
           return;
       }
       if (bulkGrp) bulkGrp.style.display = list.length > 0 ? 'flex' : 'none';
+      if (filterBar) filterBar.style.display = list.length > 0 ? 'flex' : 'none';
       var openDupTopBtn = document.getElementById('openDuplicateFlowModalBtn');
       if (openDupTopBtn) openDupTopBtn.style.display = list.length > 0 ? '' : 'none';
       if (allOnBtn) {
@@ -2212,7 +2285,7 @@ String getMainPageCoreJs() {
           resetAllBtn.classList.toggle('p-disabled', disRst);
       }
       if (!box) return;
-      var nextListSig = JSON.stringify({ l: list, f: mainExecFlashUntil, sf: mainStatusFlashUntil });
+      var nextListSig = JSON.stringify({ l: list, f: mainExecFlashUntil, sf: mainStatusFlashUntil, q: qStr, st: stFilter });
       if (flowsLoaded && nextListSig === lastRenderedFlowsSig && !box.querySelector('.fa-spinner')) {
           return;
       }
@@ -2221,12 +2294,18 @@ String getMainPageCoreJs() {
           box.innerHTML = '<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows created yet. Enter a name below and click Save to create one.</div>';
           return;
       }
+      if (filtered.length === 0) {
+          box.innerHTML = '<div class="surface-ground border-1 surface-border border-round-lg p-3 text-center text-600 text-sm">No Flows match the current search or status filter.</div>';
+          return;
+      }
 
-      box.innerHTML = list.map(function(r) {
+      box.innerHTML = filtered.map(function(r) {
           var sortedDevNames = Array.isArray(r.referencedDeviceNames)
               ? r.referencedDeviceNames.slice().sort(function(a, b) { return String(a || '').localeCompare(String(b || ''), 'da', { numeric: true, sensitivity: 'base' }); })
               : [];
           var devNames = sortedDevNames.length > 0 ? sortedDevNames.join(', ') : 'None';
+          var origTxt = String(r.origin || '').trim();
+          var origHtml = origTxt ? ' <span class="text-500">&middot; <strong class="text-700 font-semibold">Origin:</strong> ' + escapeHtml(origTxt) + '</span>' : '';
           var cUrl = r.canvasUrl || (urls.canvasBase + '&flowId=' + r.id);
           var subUrl = '/installedapp/configure/' + encodeURIComponent(r.id);
           var isPaused = Boolean(r.paused);
@@ -2276,7 +2355,7 @@ String getMainPageCoreJs() {
                           (!isVerboseRow && stDetail && (isExecFlashing || hasInFlight || isEngineOff) ? '<span class="text-xs text-600"' + dueAttr + '>' + escapeHtml(stDetail) + '</span>' : '') +
                       '</div>' +
                       (isVerboseRow ? pillHtmlFinal : '') +
-                      '<div class="text-sm text-600 line-height-3 mt-1"><strong class="text-900 font-semibold">Referenced Devices:</strong> ' + escapeHtml(devNames) + '</div>' +
+                      '<div class="text-sm text-600 line-height-3 mt-1"><strong class="text-900 font-semibold">Referenced Devices:</strong> ' + escapeHtml(devNames) + origHtml + '</div>' +
                   '</div>' +
               '</div>' +
               '<div class="flex flex-wrap align-items-center gap-2 flex-shrink-0">' +

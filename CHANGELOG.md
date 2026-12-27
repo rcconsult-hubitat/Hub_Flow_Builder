@@ -2,6 +2,21 @@
 
 All notable user-facing changes to **Hub Flow Builder** (`rcHubFlowBuilder`) are documented in this file.
 
+## [1.2.3] - 2026-12-27
+
+### Added
+- **GUI Branch Merging (`Connect / Merge to Existing Step`)**: Clicking **`+`** at the end of any open `IF / ELSE-IF / ELSE` or parallel branch now offers one-click **Connect / Merge Branch into Existing Step** targets (with automatic DAG cycle prevention), complemented by **Next Step / Branch Target** connection dropdowns in the Node Inspector—no JSON editing needed to reconverge split paths.
+- **Per-Trigger & Multi-Tab `AND` / `OR` Trigger Matching**: Exposed **Multi-Device Match Mode** (`Any selected device (OR)` vs. `All selected devices in target state (AND)`) and threshold **`crossingOnly`** controls in the Trigger Inspector, plus **`AND` / `OR` Trigger Card Event Matching** across multi-event Trigger tabs so a single Flow can combine independent `OR` and `AND` trigger paths via Parallel Trigger Lanes.
+- **Per-Mode Turn-Off & Inactivity Durations (`Set Lighting by Mode` & `Wait for Conditions`)**: Added optional per-Mode **Auto-Off (s)** durations directly inside the **Set Lighting by Mode** table and optional **Per-Mode Stays Overrides** on **Wait for Conditions**, allowing mode-dependent turn-off/inactivity delays without creating separate `IF / ELSE-IF` branches.
+- **Searchable 49-Step Insert Modal & Main Dashboard Flow Filter**: Expanded the **`+` Insert Step** modal to list all **44 Actions, 4 Waits, and Decision Branch** (`49` steps sorted `A–Z`) with instant search and category pills, added a **Main Dashboard Flow Search & Status Filter** bar, exposed Virtual Thermostat wrapper sync fields on `syncThermostatSensors` and per-condition `NOT` toggles, and added unreachable/disconnected step validation on Save.
+
+### Changed
+- **No Unwanted 1st-Device Pre-Selection on New Flows or Steps**: Creating a blank Flow or inserting/switching Triggers, Actions, Waits, or Conditions now starts with **no devices pre-selected (`Select device(s)...`)** instead of automatically selecting the first alphabetical matching device, eliminating accidental device inclusion.
+- **Leaner Hub Memory Management & Clarified Live Mode Labels**: Switched Canvas, Importer, Configuration, and Child Flow static UI bundles to on-demand generation with automatic **15-minute idle cache eviction** (freeing cached UI asset strings back to `0 KB` in JVM heap when the editor is closed), and clarified Condition card live mode labels (`System Mode (now: <Mode>) is in:`).
+
+### Fixed
+- **Child Flow Debug `logMessage` Action & Dead Condition Renderer Cleanup**: Fixed a `MissingMethodException` when a Child Flow executed a `Write to Hubitat Logs` (`logMessage`) action at `debug` level (`parent?.isDebugEnabled()`), prevented background Child Flow device events from re-triggering Parent UI static cache prewarms after idle eviction, and removed dead duplicate condition-renderer branches in the Canvas UI.
+
 ## [1.2.2] - 2026-12-23
 
 ### Changed

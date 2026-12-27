@@ -287,7 +287,7 @@ String renderChildFlowOverviewHtml() {
     Long parentAppId = parent?.getParentAppId()
     String parentMainUrl = parent?.getParentMainPageUrl() ?: ""
     String headLinks = parent?.getSharedBootstrapHeadLinks() ?: '<meta name="referrer" content="same-origin"><link rel="stylesheet" href="/ui2/css/vue-hub2.min.css">'
-    String staticVer = parent?.getStaticBundleVersion() ?: "hfb132"
+    String staticVer = parent?.getStaticBundleVersion() ?: "hfb135"
     String childCssUrl = parent?.getStaticAssetApiUrl("child_css") ?: ""
     String childJsUrl = parent?.getStaticAssetApiUrl("child_js") ?: ""
     String headStylesHtml = childCssUrl
