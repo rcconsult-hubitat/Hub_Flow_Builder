@@ -19,7 +19,7 @@ Explore detailed visual walkthroughs of every screen, control, and workflow in H
 
 ---
 
-## What User Needs It Solves
+## Key Features
 
 1. **Seeing Complex Automations & Live Execution States Clearly at a Glance**
    Multi-condition automations with nested `IF / ELSE-IF / ELSE` branches, hold timers (`Stays That Way`), timeouts, and loops quickly become hard to read and maintain in nested text menus. Hub Flow Builder lays out every automation automatically on a clean `Top-Down` or `Left-Right` visual canvas with live device/variable values, explicit execution state pills (`Active · Ready`, `Active · Gate False`, `Running · Waiting`, `Running · Repeating`, `Active · Holding Trigger`, `Paused`), pulsing active countdown rings on in-flight steps, configurable **On Hub Restart** state persistence (`Resume` vs. `Clear Waits/Repeats`), and one-click **Reset All** / per-Flow **Reset State** recovery.
