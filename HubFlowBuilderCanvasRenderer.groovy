@@ -497,6 +497,13 @@ String getCanvasRendererJs() {
       if (tbPauseIco) tbPauseIco.className = 'fa-regular ' + (isPaused ? 'fa-pause' : 'fa-play');
     }
     document.getElementById('layoutDirLabel').textContent = state.layoutDir === 'TB' ? 'Top-Down' : 'Left-Right';
+    var alignBtn = document.getElementById('autoAlignBtn');
+    if (alignBtn) {
+      alignBtn.disabled = !hasFlow;
+      var hasCust = hasFlow && hasCustomCanvasPositions(state.doc, state.layoutDir);
+      alignBtn.classList.toggle('has-custom-pos', Boolean(hasCust));
+      alignBtn.setAttribute('title', hasCust ? 'Reset manually dragged blocks back into crossing-free columns' : 'Auto-align blocks into crossing-free columns');
+    }
   }
 
 ''' + "\n" + '''
@@ -757,30 +764,208 @@ String getCanvasRendererJs() {
     if (!CFG.embed) renderFlowAttributesPanel();
   }
 
+  function hasCustomCanvasPositions(doc, dirKey) {
+    var dk = dirKey || 'TB';
+    return Boolean(doc && doc.ui && doc.ui.pos && doc.ui.pos[dk] && Object.keys(doc.ui.pos[dk]).length > 0);
+  }
+
+  function setCustomCanvasNodePos(doc, dirKey, nid, x, y) {
+    if (!doc || !nid) return;
+    var dk = dirKey || 'TB';
+    if (!doc.ui || typeof doc.ui !== 'object') doc.ui = {};
+    if (!doc.ui.pos || typeof doc.ui.pos !== 'object') doc.ui.pos = {};
+    if (!doc.ui.pos[dk] || typeof doc.ui.pos[dk] !== 'object') doc.ui.pos[dk] = {};
+    doc.ui.pos[dk][nid] = { x: Math.round(x), y: Math.round(y) };
+  }
+
+  function clearCustomCanvasPositions(doc, dirKey) {
+    if (!doc || !doc.ui || !doc.ui.pos) return false;
+    var dk = dirKey || 'TB';
+    var had = Boolean(doc.ui.pos[dk] && Object.keys(doc.ui.pos[dk]).length > 0);
+    delete doc.ui.pos[dk];
+    if (Object.keys(doc.ui.pos).length === 0) delete doc.ui.pos;
+    if (Object.keys(doc.ui).length === 0) delete doc.ui;
+    return had;
+  }
+
+  function pruneCustomCanvasPosForNode(doc, nid) {
+    if (!doc || !doc.ui || !doc.ui.pos || !nid) return;
+    ['TB', 'LR'].forEach(function(dk) {
+      if (doc.ui.pos[dk]) {
+        delete doc.ui.pos[dk][nid];
+        if (Object.keys(doc.ui.pos[dk]).length === 0) delete doc.ui.pos[dk];
+      }
+    });
+    if (Object.keys(doc.ui.pos).length === 0) delete doc.ui.pos;
+    if (Object.keys(doc.ui).length === 0) delete doc.ui;
+  }
+
+  function getOrderedPortsForNode(n, extraPorts) {
+    var list = [];
+    var pushUniq = function(pt) {
+      var k = pt || 'next';
+      if (list.indexOf(k) === -1) list.push(k);
+    };
+    if (n && n.kind === 'decision') {
+      var brs = (n.config && Array.isArray(n.config.branches)) ? n.config.branches : [];
+      brs.forEach(function(b, idx) {
+        var bp = b && b.port ? String(b.port) : ('b' + idx);
+        if (bp !== 'else') pushUniq(bp);
+      });
+      var hasElseBranch = brs.some(function(b) { return b && b.port === 'else'; }) || Boolean(n.config && n.config.hasElse);
+      if (hasElseBranch || (Array.isArray(extraPorts) && extraPorts.indexOf('else') !== -1)) {
+        pushUniq('else');
+      }
+    } else if (n && n.kind === 'action' && n.type === 'repeatAction' && ((n.config && n.config.useLoopPort) || (Array.isArray(extraPorts) && extraPorts.indexOf('loop') !== -1))) {
+      pushUniq('loop');
+      pushUniq('next');
+    } else if (n && n.kind === 'wait' && (n.type === 'waitForConditions' || n.type === 'waitForEvent') && ((n.config && Number(n.config.timeoutSeconds || 0) > 0) || (Array.isArray(extraPorts) && extraPorts.indexOf('timeout') !== -1))) {
+      pushUniq('next');
+      pushUniq('timeout');
+    } else {
+      pushUniq('next');
+    }
+    if (Array.isArray(extraPorts)) {
+      extraPorts.forEach(function(ep) {
+        if (ep !== 'else') pushUniq(ep);
+      });
+      if (extraPorts.indexOf('else') !== -1) pushUniq('else');
+    }
+    return list;
+  }
+
+  function computePortExitAnchor(p, portIdx, portCount, isTB) {
+    if (!p) return { x: 0, y: 0 };
+    if (!portCount || portCount <= 1) {
+      return isTB
+        ? { x: Math.round(p.x + p.w / 2), y: Math.round(p.y + p.h) }
+        : { x: Math.round(p.x + p.w), y: Math.round(p.y + p.h / 2) };
+    }
+    if (isTB) {
+      var stepX = Math.min(108, Math.max(52, Math.floor((p.w - 110) / Math.max(portCount - 1, 1))));
+      var xOff = Math.round((portIdx - (portCount - 1) / 2) * stepX);
+      return { x: Math.round(p.x + p.w / 2 + xOff), y: Math.round(p.y + p.h) };
+    }
+    var stepY = Math.min(40, Math.max(22, Math.floor((p.h - 36) / Math.max(portCount - 1, 1))));
+    var yOff = Math.round((portIdx - (portCount - 1) / 2) * stepY);
+    return { x: Math.round(p.x + p.w), y: Math.round(p.y + p.h / 2 + yOff) };
+  }
+''' + "\n" + '''
+  function packLineNoOverlap(items, desiredCenterMap, sizes, gap, isTB) {
+    if (!items || items.length === 0) return {};
+    var blocks = items.map(function(n) {
+      var d = sizes[n.id] || { w: 450, h: 92 };
+      var span = isTB ? d.w : d.h;
+      var c = (desiredCenterMap[n.id] !== undefined && isFinite(desiredCenterMap[n.id])) ? desiredCenterMap[n.id] : 0;
+      return { id: n.id, span: span, pos: c - span / 2 };
+    });
+    for (var pass = 0; pass < 6; pass++) {
+      var moved = false;
+      for (var i = 0; i < blocks.length - 1; i++) {
+        var overlap = (blocks[i].pos + blocks[i].span + gap) - blocks[i + 1].pos;
+        if (overlap > 0.5) {
+          blocks[i].pos -= overlap / 2;
+          blocks[i + 1].pos += overlap / 2;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    var out = {};
+    blocks.forEach(function(b) { out[b.id] = Math.round(b.pos); });
+    return out;
+  }
+
   function computeAutoLayout(doc, measuredSizes) {
     var sizes = measuredSizes || {};
     var nodes = (doc && doc.nodes) ? doc.nodes : [];
     var edges = (doc && doc.edges) ? doc.edges : [];
-    var ranks = {};
-    var inDeg = {};
-    var adj = {};
+    var nodeMap = {};
+    var origIndex = {};
+    nodes.forEach(function(n, idx) {
+      nodeMap[n.id] = n;
+      origIndex[n.id] = idx;
+    });
+
+    var outPortsRaw = {};
+    var rawAdj = {};
     nodes.forEach(function(n) {
-      ranks[n.id] = (n.kind === 'trigger') ? 0 : 1;
-      inDeg[n.id] = 0;
-      adj[n.id] = [];
+      outPortsRaw[n.id] = [];
+      rawAdj[n.id] = [];
     });
     edges.forEach(function(e) {
-      if (adj[e.from] && inDeg[e.to] !== undefined) {
-        adj[e.from].push(e.to);
-        inDeg[e.to]++;
-      }
+      if (!nodeMap[e.from] || !nodeMap[e.to]) return;
+      var pt = e.port || 'next';
+      if (outPortsRaw[e.from].indexOf(pt) === -1) outPortsRaw[e.from].push(pt);
+      rawAdj[e.from].push(e);
     });
+
+    var orderedPortsMap = {};
+    nodes.forEach(function(n) {
+      orderedPortsMap[n.id] = getOrderedPortsForNode(n, outPortsRaw[n.id]);
+    });
+
+    var portFrac = function(fromId, portName) {
+      var plist = orderedPortsMap[fromId] || ['next'];
+      if (plist.length <= 1) return 0;
+      var idx = plist.indexOf(portName || 'next');
+      if (idx === -1) idx = 0;
+      return (idx - (plist.length - 1) / 2) / Math.max(plist.length - 1, 1);
+    };
+
+    // Break any cycle back-edges via DFS ordered by logical branch ports so rank & Sugiyama sweeps stay strictly DAG
+    var visState = {};
+    var backEdgeKeys = {};
+    function dfsCycleCheck(uid) {
+      visState[uid] = 1;
+      var uEdges = (rawAdj[uid] || []).slice().sort(function(a, b) {
+        return portFrac(uid, a.port) - portFrac(uid, b.port);
+      });
+      uEdges.forEach(function(e) {
+        var vid = e.to;
+        var ek = e.from + '|' + (e.port || 'next') + '|' + e.to;
+        if (visState[vid] === 1) {
+          backEdgeKeys[ek] = true;
+        } else if (!visState[vid]) {
+          dfsCycleCheck(vid);
+        }
+      });
+      visState[uid] = 2;
+    }
+    nodes.filter(function(n) { return n.kind === 'trigger'; }).forEach(function(n) {
+      if (!visState[n.id]) dfsCycleCheck(n.id);
+    });
+    nodes.forEach(function(n) {
+      if (!visState[n.id]) dfsCycleCheck(n.id);
+    });
+
+    var fwdOut = {};
+    var fwdIn = {};
+    var inDeg = {};
+    var hasTriggers = nodes.some(function(n) { return n.kind === 'trigger'; });
+    var ranks = {};
+    nodes.forEach(function(n) {
+      fwdOut[n.id] = [];
+      fwdIn[n.id] = [];
+      inDeg[n.id] = 0;
+      ranks[n.id] = (n.kind === 'trigger' || !hasTriggers) ? 0 : 1;
+    });
+    edges.forEach(function(e) {
+      if (!nodeMap[e.from] || !nodeMap[e.to]) return;
+      var ek = e.from + '|' + (e.port || 'next') + '|' + e.to;
+      if (backEdgeKeys[ek]) return;
+      fwdOut[e.from].push(e);
+      fwdIn[e.to].push(e);
+      inDeg[e.to]++;
+    });
+
     var queue = nodes.filter(function(n) { return inDeg[n.id] === 0; }).map(function(n) { return n.id; });
     var guard = 0;
-    while (queue.length > 0 && guard < 600) {
+    while (queue.length > 0 && guard < 800) {
       guard++;
       var u = queue.shift();
-      (adj[u] || []).forEach(function(v) {
+      (fwdOut[u] || []).forEach(function(e) {
+        var v = e.to;
         if (ranks[v] < ranks[u] + 1) ranks[v] = ranks[u] + 1;
         inDeg[v]--;
         if (inDeg[v] <= 0) queue.push(v);
@@ -796,67 +981,177 @@ String getCanvasRendererJs() {
       byRank[r].push(n);
     });
 
+    var orderPos = {};
+    var syncRankOrderPos = function(r) {
+      var arr = byRank[r] || [];
+      arr.forEach(function(n, i) { orderPos[n.id] = i; });
+    };
+    for (var ri = 0; ri <= maxRank; ri++) syncRankOrderPos(ri);
+
+    // 2-Pass Port-Aware Sugiyama Crossing Minimization (IF -> ELSE-IF -> ELSE left-to-right / top-to-bottom)
+    for (var sweep = 0; sweep < 2; sweep++) {
+      for (var rd = 1; rd <= maxRank; rd++) {
+        var rowD = byRank[rd] || [];
+        var weightD = {};
+        rowD.forEach(function(n) {
+          var ins = fwdIn[n.id] || [];
+          if (ins.length === 0) {
+            weightD[n.id] = orderPos[n.id];
+          } else {
+            var sum = 0;
+            ins.forEach(function(e) {
+              sum += (orderPos[e.from] || 0) + portFrac(e.from, e.port) * 0.36;
+            });
+            weightD[n.id] = sum / ins.length;
+          }
+        });
+        rowD.sort(function(a, b) {
+          var diff = weightD[a.id] - weightD[b.id];
+          if (Math.abs(diff) > 0.0001) return diff;
+          return (origIndex[a.id] || 0) - (origIndex[b.id] || 0);
+        });
+        syncRankOrderPos(rd);
+      }
+      for (var ru = maxRank - 1; ru >= 0; ru--) {
+        var rowU = byRank[ru] || [];
+        var weightU = {};
+        rowU.forEach(function(n) {
+          var outs = fwdOut[n.id] || [];
+          if (outs.length === 0) {
+            weightU[n.id] = orderPos[n.id];
+          } else {
+            var sumU = 0;
+            outs.forEach(function(e) {
+              sumU += (orderPos[e.to] || 0) - portFrac(n.id, e.port) * 0.18;
+            });
+            weightU[n.id] = sumU / outs.length;
+          }
+        });
+        rowU.sort(function(a, b) {
+          var diff = weightU[a.id] - weightU[b.id];
+          if (Math.abs(diff) > 0.0001) return diff;
+          return (orderPos[a.id] || 0) - (orderPos[b.id] || 0);
+        });
+        syncRankOrderPos(ru);
+      }
+    }
+
+    var isTB = (state.layoutDir === 'TB');
     var pos = {};
     var reqDim = sizes['__req__'] || { w: 450, h: 96 };
+    var CROSS_GAP = isTB ? 42 : 34;
+    var CENTER_CROSS = isTB ? 380 : 280;
 
-    if (state.layoutDir === 'TB') {
-      var CENTER_X = 360;
-      var GAP_X = 36;
-      var GAP_Y = 64;
-      pos['__req__'] = {
-        x: Math.round(CENTER_X - reqDim.w / 2),
-        y: 24,
-        w: reqDim.w,
-        h: reqDim.h
-      };
-      var curY = pos['__req__'].y + reqDim.h + 56;
-      for (var r = 0; r <= maxRank; r++) {
-        var row = byRank[r] || [];
-        if (row.length === 0) continue;
-        var totalW = 0;
-        var rowMaxH = 0;
-        row.forEach(function(n, idx) {
-          var d = sizes[n.id] || { w: 450, h: 92 };
-          totalW += d.w + (idx > 0 ? GAP_X : 0);
-          if (d.h > rowMaxH) rowMaxH = d.h;
+    // Seed initial centered cross-axis positions & top/left-aligned rank coordinates
+    var rankMainCoord = {};
+    var curMain = isTB ? (24 + reqDim.h + 56) : (24 + reqDim.w + 76);
+    for (var r = 0; r <= maxRank; r++) {
+      var row = byRank[r] || [];
+      if (row.length === 0) continue;
+      rankMainCoord[r] = curMain;
+      var totalCross = 0;
+      var maxMainSpan = 0;
+      var hasBranchLabels = false;
+      row.forEach(function(n, idx) {
+        var d = sizes[n.id] || { w: 450, h: 92 };
+        totalCross += (isTB ? d.w : d.h) + (idx > 0 ? CROSS_GAP : 0);
+        var mSpan = isTB ? d.h : d.w;
+        if (mSpan > maxMainSpan) maxMainSpan = mSpan;
+        if ((orderedPortsMap[n.id] || []).length > 1 || (fwdOut[n.id] || []).some(function(e) { return e.port && e.port !== 'next'; })) {
+          hasBranchLabels = true;
+        }
+      });
+      var startCross = CENTER_CROSS - totalCross / 2;
+      row.forEach(function(n) {
+        var d = sizes[n.id] || { w: 450, h: 92 };
+        if (isTB) {
+          pos[n.id] = { x: Math.round(startCross), y: Math.round(curMain), w: d.w, h: d.h };
+          startCross += d.w + CROSS_GAP;
+        } else {
+          pos[n.id] = { x: Math.round(curMain), y: Math.round(startCross), w: d.w, h: d.h };
+          startCross += d.h + CROSS_GAP;
+        }
+      });
+      var rankGap = isTB ? (hasBranchLabels ? 88 : 66) : (hasBranchLabels ? 112 : 84);
+      curMain += maxMainSpan + rankGap;
+    }
+
+    var getNodeCenterCross = function(nid) {
+      var p = pos[nid];
+      return p ? (isTB ? (p.x + p.w / 2) : (p.y + p.h / 2)) : CENTER_CROSS;
+    };
+    var getPortCross = function(fromId, portName) {
+      var p = pos[fromId];
+      if (!p) return CENTER_CROSS;
+      var plist = orderedPortsMap[fromId] || ['next'];
+      var pidx = plist.indexOf(portName || 'next');
+      if (pidx === -1) pidx = 0;
+      var anc = computePortExitAnchor(p, pidx, plist.length, isTB);
+      return isTB ? anc.x : anc.y;
+    };
+
+    // Subtree & Parent-Column Relaxation (Downward -> Upward -> Final Downward 1-to-1 straightener)
+    for (var relax = 0; relax < 2; relax++) {
+      for (var rd2 = 1; rd2 <= maxRank; rd2++) {
+        var rNodesD = byRank[rd2] || [];
+        if (rNodesD.length === 0) continue;
+        var desD = {};
+        rNodesD.forEach(function(n) {
+          var ins = fwdIn[n.id] || [];
+          if (ins.length === 0) {
+            desD[n.id] = getNodeCenterCross(n.id);
+          } else {
+            var s = 0;
+            ins.forEach(function(e) { s += getPortCross(e.from, e.port); });
+            desD[n.id] = s / ins.length;
+          }
         });
-        var curX = CENTER_X - totalW / 2;
-        row.forEach(function(n) {
-          var d = sizes[n.id] || { w: 450, h: 92 };
-          pos[n.id] = { x: Math.round(curX), y: Math.round(curY + (rowMaxH - d.h) / 2), w: d.w, h: d.h };
-          curX += d.w + GAP_X;
+        var packedD = packLineNoOverlap(rNodesD, desD, sizes, CROSS_GAP, isTB);
+        rNodesD.forEach(function(n) {
+          if (isTB) pos[n.id].x = packedD[n.id];
+          else pos[n.id].y = packedD[n.id];
         });
-        curY += rowMaxH + GAP_Y;
       }
+      if (relax === 0) {
+        for (var ru2 = maxRank - 1; ru2 >= 0; ru2--) {
+          var rNodesU = byRank[ru2] || [];
+          if (rNodesU.length === 0) continue;
+          var desU = {};
+          rNodesU.forEach(function(n) {
+            var outs = fwdOut[n.id] || [];
+            if (outs.length === 0) {
+              desU[n.id] = getNodeCenterCross(n.id);
+            } else {
+              var sU = 0;
+              outs.forEach(function(e) { sU += getNodeCenterCross(e.to); });
+              desU[n.id] = sU / outs.length;
+            }
+          });
+          var packedU = packLineNoOverlap(rNodesU, desU, sizes, CROSS_GAP, isTB);
+          rNodesU.forEach(function(n) {
+            if (isTB) pos[n.id].x = packedU[n.id];
+            else pos[n.id].y = packedU[n.id];
+          });
+        }
+      }
+    }
+
+    // Center Gate & Settings (__req__) cleanly above / left of Rank 0 triggers
+    var r0 = byRank[0] || [];
+    var reqCenter = CENTER_CROSS;
+    if (r0.length > 0) {
+      var minR0 = Infinity, maxR0 = -Infinity;
+      r0.forEach(function(n) {
+        var c = getNodeCenterCross(n.id);
+        if (c < minR0) minR0 = c;
+        if (c > maxR0) maxR0 = c;
+      });
+      if (isFinite(minR0)) reqCenter = (minR0 + maxR0) / 2;
+    }
+    if (isTB) {
+      pos['__req__'] = { x: Math.round(reqCenter - reqDim.w / 2), y: 24, w: reqDim.w, h: reqDim.h };
     } else {
-      var CENTER_Y = 260;
-      var GAP_COL_X = 84;
-      var GAP_COL_Y = 28;
-      pos['__req__'] = {
-        x: 24,
-        y: Math.round(CENTER_Y - reqDim.h / 2),
-        w: reqDim.w,
-        h: reqDim.h
-      };
-      var curColX = pos['__req__'].x + reqDim.w + 72;
-      for (var r2 = 0; r2 <= maxRank; r2++) {
-        var col = byRank[r2] || [];
-        if (col.length === 0) continue;
-        var totalH = 0;
-        var colMaxW = 0;
-        col.forEach(function(n, idx) {
-          var d = sizes[n.id] || { w: 450, h: 92 };
-          totalH += d.h + (idx > 0 ? GAP_COL_Y : 0);
-          if (d.w > colMaxW) colMaxW = d.w;
-        });
-        var curColY = CENTER_Y - totalH / 2;
-        col.forEach(function(n) {
-          var d = sizes[n.id] || { w: 450, h: 92 };
-          pos[n.id] = { x: Math.round(curColX + (colMaxW - d.w) / 2), y: Math.round(curColY), w: d.w, h: d.h };
-          curColY += d.h + GAP_COL_Y;
-        });
-        curColX += colMaxW + GAP_COL_X;
-      }
+      pos['__req__'] = { x: 24, y: Math.round(reqCenter - reqDim.h / 2), w: reqDim.w, h: reqDim.h };
     }
 
     var minX = 24, minY = 20;
@@ -868,6 +1163,19 @@ String getCanvasRendererJs() {
       var dx = minX < 24 ? (24 - minX) : 0;
       var dy = minY < 20 ? (20 - minY) : 0;
       Object.keys(pos).forEach(function(k) { pos[k].x += dx; pos[k].y += dy; });
+    }
+
+    // Overlay any user-dragged manual coordinates for the active layout direction
+    var dirKey = state.layoutDir || 'TB';
+    var customMap = (doc && doc.ui && doc.ui.pos && doc.ui.pos[dirKey]) ? doc.ui.pos[dirKey] : null;
+    if (customMap) {
+      Object.keys(customMap).forEach(function(nid) {
+        var ov = customMap[nid];
+        if (pos[nid] && ov && isFinite(Number(ov.x)) && isFinite(Number(ov.y))) {
+          pos[nid].x = Math.max(16, Math.round(Number(ov.x)));
+          pos[nid].y = Math.max(16, Math.round(Number(ov.y)));
+        }
+      });
     }
     return pos;
   }
@@ -983,7 +1291,7 @@ String getCanvasJsPart2() {
 
     cardHtmlParts.push(
       '<div class="hfb-node hfb-node-req' + reqDiffCls + reqSimCls + reqLiveGlowCls + (state.selectedNodeId === '__req__' ? ' selected' : '') + '" data-nid="__req__" style="left:0px;top:0px;">' +
-        '<div class="hfb-node-hdr"><span class="hfb-node-kind kind-req"><i class="fa-regular fa-shield-halved"></i> <span>Gate &amp; Settings</span></span><span style="display:inline-flex;gap:4px;align-items:center;">' + reqDiffBadge + reqPill + '</span></div>' +
+        '<div class="hfb-node-hdr"><span class="hfb-node-kind kind-req"><i class="fa-regular fa-shield-halved"></i> <span>Gate &amp; Settings</span></span><span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;">' + reqDiffBadge + reqPill + '</span></div>' +
         '<div class="hfb-node-title"><i class="hfb-node-title-ico fa-regular fa-shield-halved"></i><span>Required Expression</span></div>' +
         '<div class="hfb-node-sub">' + renderReqCardBodyHtml(doc, showReqItemEvals ? reqLive.details : null) + '</div>' +
       '</div>'
@@ -1078,14 +1386,14 @@ String getCanvasJsPart2() {
       var disPill = n.disabled ? '<span class="hfb-pill hfb-pill-muted">Disabled</span>' : '';
       cardHtmlParts.push(
         '<div class="hfb-node' + disCls + diffCls + selCls + simCls + liveRunningCls + '" data-kind="' + esc(n.kind) + '" data-nid="' + esc(n.id) + '" style="left:0px;top:0px;">' +
-          '<div class="hfb-node-hdr"><span class="hfb-node-kind kind-' + esc(n.kind) + '"><i class="' + kIco + '"></i> <span>' + esc(badgeText) + '</span></span><span style="display:inline-flex;gap:4px;align-items:center;">' + simStepBadge + disPill + diffPill + liveBadge + '</span></div>' +
+          '<div class="hfb-node-hdr"><span class="hfb-node-kind kind-' + esc(n.kind) + '"><i class="' + kIco + '"></i> <span>' + esc(badgeText) + '</span></span><span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;">' + simStepBadge + disPill + diffPill + liveBadge + '</span></div>' +
           '<div class="hfb-node-title"><i class="hfb-node-title-ico ' + nIco + '"></i><span>' + esc(n.label || nodeTypeLabel(n.kind, n.type)) + '</span></div>' +
           '<div class="hfb-node-sub">' + renderNodeBodyHtml(n) + '</div>' +
         '</div>'
       );
     });
 
-    nodesEl.innerHTML = cardHtmlParts.join('');
+    nodesEl.innerHTML = cardHtmlParts.join('') + '<div id="hfbSnapGuideV" class="hfb-snap-guide is-v"></div><div id="hfbSnapGuideH" class="hfb-snap-guide is-h"></div><div id="hfbOverlaysLayer"></div>';
 ''' + "\n" + '''
     // Default all cards to 450px and only expand (up to 640px) if a card's natural content exceeds 450px
     var measuredSizes = {};
@@ -1112,9 +1420,8 @@ String getCanvasJsPart2() {
 
     // Pass 2: Compute pixel-exact layout & position cards
     var pos = computeAutoLayout(doc, measuredSizes);
-    var maxSvgX = 1200;
-    var maxSvgY = 1200;
-    var bMinX = Infinity, bMinY = Infinity, bMaxX = -Infinity, bMaxY = -Infinity;
+    state.lastLayoutPos = pos;
+    state.lastNodeByIdMap = nodeByIdMap;
     Object.keys(pos).forEach(function(nid) {
       var p = pos[nid];
       var el = nodeDomById[nid];
@@ -1122,6 +1429,61 @@ String getCanvasJsPart2() {
         el.style.left = p.x + 'px';
         el.style.top = p.y + 'px';
       }
+    });
+    renderCanvasEdgesAndOverlays(doc, pos, nodeByIdMap);
+    applyTransform();
+
+    if (CFG.embed && window.parent && window.parent !== window && state.lastBounds) {
+      try {
+        window.parent.postMessage({
+          type: 'hfbEmbedBounds',
+          flowId: state.activeFlowId,
+          layoutDir: state.layoutDir,
+          nodeCount: (state.doc && Array.isArray(state.doc.nodes)) ? state.doc.nodes.length : 0,
+          width: Math.ceil(state.lastBounds.maxX - state.lastBounds.minX),
+          height: Math.ceil(state.lastBounds.maxY - state.lastBounds.minY)
+        }, '*');
+      } catch (e) {}
+    }
+
+    if (!CFG.embed) {
+      nodesEl.querySelectorAll('.hfb-node').forEach(function(el) {
+        el.addEventListener('click', function(ev) {
+          ev.stopPropagation();
+          if (state._suppressNextNodeClick) {
+            state._suppressNextNodeClick = false;
+            return;
+          }
+          var clickedId = el.getAttribute('data-nid');
+          if (state.simSession && state.simSession.active && typeof handleSimNodeClick === 'function') {
+            handleSimNodeClick(clickedId);
+            return;
+          }
+          state.selectedNodeId = clickedId;
+          renderCanvas();
+          openInspector(state.selectedNodeId);
+        });
+      });
+      renderFlowAttributesPanel();
+    }
+  }
+''' + "\n" + '''
+  function renderCanvasEdgesAndOverlays(doc, pos, nodeByIdMap) {
+    var svgEl = document.getElementById('edgesSvg');
+    var ovContainer = document.getElementById('hfbOverlaysLayer');
+    if (!svgEl || !ovContainer || !doc || !pos) return;
+
+    var simEval = (state.simSession && state.simSession.active && state.simSession.evaluation) ? state.simSession.evaluation : null;
+    var activeEvalSource = simEval || state.liveStatus;
+    var req = doc.requiredExpression || { enabled: false };
+    var reqLive = (activeEvalSource && activeEvalSource.requiredExpression) ? activeEvalSource.requiredExpression : null;
+
+    var maxSvgX = 1200;
+    var maxSvgY = 1200;
+    var bMinX = Infinity, bMinY = Infinity, bMaxX = -Infinity, bMaxY = -Infinity;
+    Object.keys(pos).forEach(function(nid) {
+      var p = pos[nid];
+      if (!p) return;
       if (p.x < bMinX) bMinX = p.x;
       if (p.y < bMinY) bMinY = p.y;
       if (p.x + p.w > bMaxX) bMaxX = p.x + p.w;
@@ -1133,11 +1495,12 @@ String getCanvasJsPart2() {
       state.lastBounds = {
         minX: bMinX,
         minY: bMinY,
-        maxX: bMaxX + (!CFG.embed && state.layoutDir === 'LR' ? 46 : 0),
-        maxY: bMaxY + (!CFG.embed && state.layoutDir === 'TB' ? 46 : 0)
+        maxX: bMaxX + (!CFG.embed && state.layoutDir === 'LR' ? 90 : 0),
+        maxY: bMaxY + (!CFG.embed && state.layoutDir === 'TB' ? 68 : 0)
       };
     }
 
+    var isTB = (state.layoutDir === 'TB');
     var rp = pos['__req__'];
     var overlayParts = [];
     var svgPaths = [];
@@ -1148,7 +1511,7 @@ String getCanvasJsPart2() {
       var tp = pos[tn.id];
       if (!rp || !tp) return;
       var gx1, gy1, gx2, gy2, gc1x, gc1y, gc2x, gc2y;
-      if (state.layoutDir === 'TB') {
+      if (isTB) {
         gx1 = rp.x + rp.w / 2; gy1 = rp.y + rp.h;
         gx2 = tp.x + tp.w / 2; gy2 = tp.y;
         var gdy = Math.max(Math.abs(gy2 - gy1) * 0.5, 22);
@@ -1164,20 +1527,33 @@ String getCanvasJsPart2() {
       svgPaths.push('<path d="M ' + gx1 + ' ' + gy1 + ' C ' + gc1x + ' ' + gc1y + ', ' + gc2x + ' ' + gc2y + ', ' + gx2 + ' ' + gy2 + '" fill="none" stroke="' + gateStroke + '" stroke-width="1.8" stroke-dasharray="5 5" opacity="' + gateOpacity + '" />');
     });
 
-    if (!CFG.embed && !(state.singleLaneCanvasMode && trigNodes.length > 0)) {
+    if (!CFG.embed && rp && !(state.singleLaneCanvasMode && trigNodes.length > 0)) {
       var isParallelAdd = (trigNodes.length > 0);
-      var addBtnWidthEst = isParallelAdd ? 156 : 116;
+      var addBtnWidthEst = isParallelAdd ? 172 : 128;
       var addTrigX = rp.x + rp.w + 20;
       var addTrigY = rp.y + Math.round((rp.h - 34) / 2);
-      if (isParallelAdd && pos[trigNodes[trigNodes.length - 1].id]) {
-        var lp = pos[trigNodes[trigNodes.length - 1].id];
-        if (state.layoutDir === 'TB') {
-          addTrigX = lp.x + lp.w + 18;
-          addTrigY = lp.y + Math.round((lp.h - 34) / 2);
-        } else {
-          addTrigX = lp.x + Math.round((lp.w - addBtnWidthEst) / 2);
-          addTrigY = lp.y + lp.h + 16;
+      if (isParallelAdd) {
+        var rightmostTrig = null;
+        trigNodes.forEach(function(tn) {
+          var pT = pos[tn.id];
+          if (!pT) return;
+          if (!rightmostTrig || (isTB ? (pT.x + pT.w > rightmostTrig.x + rightmostTrig.w) : (pT.y + pT.h > rightmostTrig.y + rightmostTrig.h))) {
+            rightmostTrig = pT;
+          }
+        });
+        if (rightmostTrig) {
+          if (isTB) {
+            addTrigX = rightmostTrig.x + rightmostTrig.w + 18;
+            addTrigY = rightmostTrig.y + Math.round((rightmostTrig.h - 34) / 2);
+          } else {
+            addTrigX = rightmostTrig.x + Math.round((rightmostTrig.w - addBtnWidthEst) / 2);
+            addTrigY = rightmostTrig.y + rightmostTrig.h + 16;
+          }
         }
+      }
+      if (state.lastBounds) {
+        if (addTrigX + addBtnWidthEst > state.lastBounds.maxX) state.lastBounds.maxX = addTrigX + addBtnWidthEst;
+        if (addTrigY + 38 > state.lastBounds.maxY) state.lastBounds.maxY = addTrigY + 38;
       }
       var addBtnIcon = isParallelAdd ? 'fa-code-branch' : 'fa-bolt';
       var addBtnText = isParallelAdd ? 'Add Parallel Lane' : 'Add Trigger';
@@ -1185,27 +1561,35 @@ String getCanvasJsPart2() {
       overlayParts.push('<button id="addTriggerQuickBtn" class="hfb-btn" title="' + addBtnTitle + '" style="position:absolute;left:' + addTrigX + 'px;top:' + addTrigY + 'px;"><i class="fa-regular ' + addBtnIcon + '"></i> <span>' + addBtnText + '</span></button>');
     }
 
-    // Solid Flow Edges — anchored to exact measured card borders, with '+' button at exact Bezier t=0.5 midpoint
     var outPortsByNode = {};
-    (doc.edges || []).forEach(function(e, eIdx) {
+    (doc.edges || []).forEach(function(e) {
       outPortsByNode[e.from] = outPortsByNode[e.from] || [];
-      outPortsByNode[e.from].push(e.port || 'next');
+      var pt = e.port || 'next';
+      if (outPortsByNode[e.from].indexOf(pt) === -1) outPortsByNode[e.from].push(pt);
+    });
+    var allOrderedPortsByNode = {};
+    (doc.nodes || []).forEach(function(n) {
+      allOrderedPortsByNode[n.id] = getOrderedPortsForNode(n, outPortsByNode[n.id]);
+    });
+
+    // Solid Flow Edges — fanned across multi-branch card borders so IF / ELSE-IF / ELSE wires never pile onto one pixel
+    (doc.edges || []).forEach(function(e, eIdx) {
       var p1 = pos[e.from];
       var p2 = pos[e.to];
       if (!p1 || !p2) return;
-      var x1, y1, x2, y2, c1x, c1y, c2x, c2y;
-      if (state.layoutDir === 'TB') {
-        x1 = p1.x + p1.w / 2;
-        y1 = p1.y + p1.h;
-        x2 = p2.x + p2.w / 2;
+      var plist = allOrderedPortsByNode[e.from] || ['next'];
+      var pIdx = plist.indexOf(e.port || 'next');
+      if (pIdx === -1) pIdx = 0;
+      var exitAnc = computePortExitAnchor(p1, pIdx, plist.length, isTB);
+      var x1 = exitAnc.x, y1 = exitAnc.y, x2, y2, c1x, c1y, c2x, c2y;
+      if (isTB) {
+        x2 = Math.round(p2.x + p2.w / 2);
         y2 = p2.y;
         var dy = Math.max(Math.abs(y2 - y1) * 0.5, 28);
         c1x = x1; c1y = y1 + dy; c2x = x2; c2y = y2 - dy;
       } else {
-        x1 = p1.x + p1.w;
-        y1 = p1.y + p1.h / 2;
         x2 = p2.x;
-        y2 = p2.y + p2.h / 2;
+        y2 = Math.round(p2.y + p2.h / 2);
         var dx = Math.max(Math.abs(x2 - x1) * 0.5, 34);
         c1x = x1 + dx; c1y = y1; c2x = x2 - dx; c2y = y2;
       }
@@ -1226,45 +1610,38 @@ String getCanvasJsPart2() {
         overlayParts.push('<button class="hfb-edge-btn" data-edge-idx="' + eIdx + '" title="Insert step on this connection" aria-label="Insert step on this connection" style="left:' + mx + 'px;top:' + my + 'px;"><i class="fa-regular fa-plus"></i></button>');
       }
     });
-''' + "\n" + '''
-    // Open Tail '+' buttons with short dashed stem connecting to the card border
+
+    // Open Tail '+' buttons with fanned dashed stems + non-colliding corner '+ Add Branch' button
     if (!CFG.embed) {
       (doc.nodes || []).forEach(function(n) {
         var p = pos[n.id];
         if (!p) return;
         var existing = outPortsByNode[n.id] || [];
-        var wantedPorts = ['next'];
+        var wantedPorts = allOrderedPortsByNode[n.id] || ['next'];
         if (n.kind === 'decision') {
-          var brs = (n.config && n.config.branches) ? n.config.branches : [];
-          wantedPorts = brs.map(function(b, i) { return b.port || ('b' + i); });
-          var bAddX = (state.layoutDir === 'TB') ? Math.round(p.x + p.w / 2) : Math.round(p.x + p.w);
-          var bAddY = (state.layoutDir === 'TB') ? Math.round(p.y + p.h) : Math.round(p.y + p.h / 2);
+          var bAddX = isTB ? Math.round(p.x + p.w - 22) : Math.round(p.x + p.w);
+          var bAddY = isTB ? Math.round(p.y + p.h) : Math.round(p.y + p.h - 18);
           overlayParts.push('<button class="hfb-edge-btn hfb-branch-add-btn" data-branch-add="' + esc(n.id) + '" title="Add ELSE or ELSE-IF branch" aria-label="Add ELSE or ELSE-IF branch" style="left:' + bAddX + 'px;top:' + bAddY + 'px;"><i class="fa-regular fa-plus"></i></button>');
-        } else if (n.kind === 'action' && n.type === 'repeatAction' && ((n.config && n.config.useLoopPort) || existing.indexOf('loop') !== -1)) {
-          wantedPorts = ['loop', 'next'];
-        } else if (n.kind === 'wait' && (n.type === 'waitForConditions' || n.type === 'waitForEvent') && ((n.config && Number(n.config.timeoutSeconds || 0) > 0) || existing.indexOf('timeout') !== -1)) {
-          wantedPorts = ['next', 'timeout'];
         }
         wantedPorts.forEach(function(portName, pIdx) {
           if (existing.indexOf(portName) !== -1) return;
-          var sx, sy, bx, by;
-          if (state.layoutDir === 'TB') {
-            var xOff = (pIdx - (wantedPorts.length - 1) / 2) * 56;
-            sx = p.x + p.w / 2 + xOff;
-            sy = p.y + p.h;
+          var anc = computePortExitAnchor(p, pIdx, wantedPorts.length, isTB);
+          var sx = anc.x, sy = anc.y, bx, by, lblX, lblY;
+          if (isTB) {
             bx = sx;
-            by = sy + 34;
+            by = sy + 54;
+            lblX = Math.round(sx);
+            lblY = Math.round((sy + by) / 2);
           } else {
-            var yOff = (pIdx - (wantedPorts.length - 1) / 2) * 36;
-            sx = p.x + p.w;
-            sy = p.y + p.h / 2 + yOff;
-            bx = sx + 34;
+            bx = sx + 76;
             by = sy;
+            lblX = Math.round((sx + bx) / 2);
+            lblY = Math.round((sy + by) / 2 - 14);
           }
           svgPaths.push('<line x1="' + sx + '" y1="' + sy + '" x2="' + bx + '" y2="' + by + '" stroke="var(--hfb-edge)" stroke-width="1.8" stroke-dasharray="4 4" opacity="0.65" />');
           var tailLbl = portDisplayLabel(n, portName);
           if (portName !== 'next') {
-            overlayParts.push('<div class="hfb-edge-lbl" style="left:' + Math.round((sx + bx) / 2) + 'px;top:' + Math.round((sy + by) / 2 - 14) + 'px;">' + esc(tailLbl) + '</div>');
+            overlayParts.push('<div class="hfb-edge-lbl" style="left:' + lblX + 'px;top:' + lblY + 'px;">' + esc(tailLbl) + '</div>');
           }
           overlayParts.push('<button class="hfb-edge-btn" data-tail-from="' + esc(n.id) + '" data-tail-port="' + esc(portName) + '" title="Append step (' + esc(tailLbl) + ')" aria-label="Append step (' + esc(tailLbl) + ')" style="left:' + Math.round(bx) + 'px;top:' + Math.round(by) + 'px;"><i class="fa-regular fa-plus"></i></button>');
         });
@@ -1274,61 +1651,33 @@ String getCanvasJsPart2() {
     svgEl.setAttribute('width', String(Math.max(4000, Math.ceil(maxSvgX))));
     svgEl.setAttribute('height', String(Math.max(4000, Math.ceil(maxSvgY))));
     svgEl.innerHTML = svgPaths.join('');
-    nodesEl.insertAdjacentHTML('beforeend', overlayParts.join(''));
-    applyTransform();
+    ovContainer.innerHTML = overlayParts.join('');
+    bindCanvasOverlayButtons(ovContainer);
+  }
 
-    if (CFG.embed && window.parent && window.parent !== window && state.lastBounds) {
-      try {
-        window.parent.postMessage({
-          type: 'hfbEmbedBounds',
-          flowId: state.activeFlowId,
-          layoutDir: state.layoutDir,
-          nodeCount: (state.doc && Array.isArray(state.doc.nodes)) ? state.doc.nodes.length : 0,
-          width: Math.ceil(state.lastBounds.maxX - state.lastBounds.minX),
-          height: Math.ceil(state.lastBounds.maxY - state.lastBounds.minY)
-        }, '*');
-      } catch (e) {}
+  function bindCanvasOverlayButtons(rootEl) {
+    if (CFG.embed || !rootEl) return;
+    var addQuick = rootEl.querySelector('#addTriggerQuickBtn');
+    if (addQuick) {
+      addQuick.onclick = function(ev) {
+        ev.stopPropagation();
+        addNewTriggerNode();
+      };
     }
-
-    if (!CFG.embed) {
-      nodesEl.querySelectorAll('.hfb-node').forEach(function(el) {
-        el.addEventListener('click', function(ev) {
-          ev.stopPropagation();
-          var clickedId = el.getAttribute('data-nid');
-          if (state.simSession && state.simSession.active && typeof handleSimNodeClick === 'function') {
-            handleSimNodeClick(clickedId);
-            return;
-          }
-          state.selectedNodeId = clickedId;
-          renderCanvas();
-          openInspector(state.selectedNodeId);
-        });
-      });
-
-      var addTrigBtn = document.getElementById('addTriggerQuickBtn');
-      if (addTrigBtn) {
-        addTrigBtn.addEventListener('click', function(ev) {
-          ev.stopPropagation();
-          addNewTriggerNode();
-        });
-      }
-
-      nodesEl.querySelectorAll('.hfb-edge-btn').forEach(function(btn) {
-        btn.addEventListener('click', function(ev) {
-          ev.stopPropagation();
-          var branchAddFrom = btn.getAttribute('data-branch-add');
-          if (branchAddFrom) {
-            promptAddDecisionBranchModal(branchAddFrom);
-            return;
-          }
-          var eIdx = btn.getAttribute('data-edge-idx');
-          var tailFrom = btn.getAttribute('data-tail-from');
-          var tailPort = btn.getAttribute('data-tail-port');
-          promptInsertNodeModal(eIdx !== null ? Number(eIdx) : null, tailFrom, tailPort);
-        });
-      });
-      renderFlowAttributesPanel();
-    }
+    rootEl.querySelectorAll('.hfb-edge-btn').forEach(function(btn) {
+      btn.onclick = function(ev) {
+        ev.stopPropagation();
+        var branchAddFrom = btn.getAttribute('data-branch-add');
+        if (branchAddFrom) {
+          promptAddDecisionBranchModal(branchAddFrom);
+          return;
+        }
+        var eIdx = btn.getAttribute('data-edge-idx');
+        var tailFrom = btn.getAttribute('data-tail-from');
+        var tailPort = btn.getAttribute('data-tail-port');
+        promptInsertNodeModal(eIdx !== null ? Number(eIdx) : null, tailFrom, tailPort);
+      };
+    });
   }
 
   function applyTransform() {
@@ -1347,26 +1696,91 @@ String getCanvasJsPart2() {
     }
   }
 
+  function getRightDrawerMetrics(vpEl) {
+    if (!vpEl) return { rightDrawerW: 0, overlapW: 0, availW: 900 };
+    var vpW = vpEl.clientWidth || 900;
+    var vpRect = vpEl.getBoundingClientRect();
+    var rightDrawerW = 0;
+    var overlapW = 0;
+    var drawers = [
+      document.getElementById('inspectorDrawer'),
+      document.getElementById('simulatorDrawer'),
+      document.querySelector('.hfb-inspector.is-open'),
+      document.querySelector('.hfb-simulator.is-open')
+    ];
+    for (var i = 0; i < drawers.length; i++) {
+      var d = drawers[i];
+      if (!d || d.offsetWidth <= 0) continue;
+      if (d.offsetWidth > rightDrawerW) rightDrawerW = d.offsetWidth;
+      var dRect = d.getBoundingClientRect();
+      if (dRect.width > 0 && dRect.left < vpRect.right) {
+        var ov = Math.max(0, vpRect.right - dRect.left);
+        if (ov > overlapW) overlapW = ov;
+      }
+    }
+    return {
+      rightDrawerW: rightDrawerW,
+      overlapW: overlapW,
+      availW: Math.max(240, vpW - overlapW)
+    };
+  }
+
   function centerFlowInViewport(autoFitZoom) {
     var vpEl = document.getElementById('canvasViewport');
     var b = state.lastBounds;
     if (!vpEl || !b) return;
-    var vpW = vpEl.clientWidth || 900;
+    var dm = getRightDrawerMetrics(vpEl);
+    var availW = dm.availW;
     var vpH = vpEl.clientHeight || 700;
     var flowW = Math.max(b.maxX - b.minX, 1);
     var flowH = Math.max(b.maxY - b.minY, 1);
-    var pad = CFG.embed ? 48 : 96;
+    var pad = CFG.embed ? 48 : (availW < 880 ? 48 : 96);
     if (autoFitZoom) {
-      var fitZ = Math.min(1.0, (vpW - pad) / flowW, (vpH - pad) / flowH);
+      var fitZ = Math.min(1.0, (availW - pad) / flowW, (vpH - pad) / flowH);
       var minFitZ = CFG.embed ? 0.35 : 0.50;
       state.zoom = Math.max(minFitZ, Math.round(fitZ * 100) / 100);
     }
-    var minMargin = CFG.embed ? 18 : 24;
+    var minMargin = CFG.embed ? 18 : 20;
     var cx = (b.minX + b.maxX) / 2;
     var cy = (b.minY + b.maxY) / 2;
-    state.panX = Math.round(vpW / 2 - cx * state.zoom);
+    state.panX = Math.round(availW / 2 - cx * state.zoom);
     state.panY = Math.round(vpH / 2 - cy * state.zoom);
     if (b.minY * state.zoom + state.panY < minMargin) state.panY = Math.round(minMargin - b.minY * state.zoom);
+    if (b.minX * state.zoom + state.panX < minMargin) state.panX = Math.round(minMargin - b.minX * state.zoom);
+    applyTransform();
+  }
+
+  function ensureFlowClearOfRightDrawer() {
+    if (CFG.embed) return;
+    var vpEl = document.getElementById('canvasViewport');
+    var b = state.lastBounds;
+    if (!vpEl || !b) return;
+    var dm = getRightDrawerMetrics(vpEl);
+    if (dm.rightDrawerW <= 0) return;
+    var availW = dm.availW;
+    var vpRect = vpEl.getBoundingClientRect();
+    var visibleRightScreenX = vpRect.left + availW;
+    var effMaxX = b.maxX;
+    var addBtn = document.getElementById('addTriggerQuickBtn');
+    if (addBtn && addBtn.offsetWidth > 0) {
+      var btnRight = addBtn.offsetLeft + addBtn.offsetWidth;
+      if (btnRight > effMaxX) effMaxX = btnRight;
+    }
+    var minMargin = 16;
+    var leftBoundScreenX = vpRect.left + state.panX + b.minX * state.zoom;
+    var rightBoundScreenX = vpRect.left + state.panX + effMaxX * state.zoom;
+    if (rightBoundScreenX <= visibleRightScreenX - 12 && leftBoundScreenX >= vpRect.left + 8) return;
+    var fullFlowW = Math.max(effMaxX - b.minX, 1);
+    var flowScreenW = fullFlowW * state.zoom;
+    if (flowScreenW > availW - minMargin * 2) {
+      var prevMaxX = b.maxX;
+      b.maxX = effMaxX;
+      centerFlowInViewport(true);
+      b.maxX = prevMaxX;
+      return;
+    }
+    var cx = (b.minX + effMaxX) / 2;
+    state.panX = Math.round(availW / 2 - cx * state.zoom);
     if (b.minX * state.zoom + state.panX < minMargin) state.panX = Math.round(minMargin - b.minX * state.zoom);
     applyTransform();
   }
@@ -1779,6 +2193,7 @@ String getCanvasJsPart2() {
       });
     }
     state.doc.nodes = state.doc.nodes.filter(function(n) { return n.id !== nodeId; });
+    pruneCustomCanvasPosForNode(state.doc, nodeId);
     (state.doc.nodes || []).forEach(function(dn) {
       if (dn && dn.kind === 'decision' && dn.config) {
         dn.config.hasElse = (state.doc.edges || []).some(function(e) { return e.from === dn.id && e.port === 'else'; });
@@ -1864,16 +2279,18 @@ String getCanvasJsPart2() {
           }).join('') + '</div>';
       } else if (NUMERIC_TYPES_LIST.indexOf(t) !== -1) {
         body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], capFilterForStep(t)) +
-          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="operator" data-cidx="' + idx + '">' +
               OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.operator || 'lte') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
             '</select>' +
-            '<input type="number" step="any" class="hfb-input" data-cfield="value" data-cidx="' + idx + '" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '>' +
           '</div>' +
-          '<select class="hfb-input" data-cfield="matchMode" data-cidx="' + idx + '">' +
-            '<option value="all"' + (cfg.matchMode === 'all' ? ' selected' : '') + '>All selected devices</option>' +
-            '<option value="any"' + (cfg.matchMode !== 'all' ? ' selected' : '') + '>Any selected device</option>' +
-          '</select>';
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:0.85fr 1.25fr;gap:6px;">' +
+            '<input type="number" step="any" class="hfb-input" data-cfield="value" data-cidx="' + idx + '" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '>' +
+            '<select class="hfb-input" data-cfield="matchMode" data-cidx="' + idx + '">' +
+              '<option value="all"' + (cfg.matchMode === 'all' ? ' selected' : '') + '>All selected devices</option>' +
+              '<option value="any"' + (cfg.matchMode !== 'all' ? ' selected' : '') + '>Any selected device</option>' +
+            '</select>' +
+          '</div>';
       } else if (t === 'button') {
         var bOpts = getDeviceSupportedButtonEvents(cfg.deviceIds, false);
         if (cfg.event && bOpts.indexOf(cfg.event) === -1) bOpts = sortByAlphaLabel(bOpts.concat([cfg.event]), stateValueLabel);
@@ -1908,7 +2325,7 @@ String getCanvasJsPart2() {
           caValCtrl = '<input type="text" class="hfb-input" placeholder="Target value..." data-cfield="value" data-cidx="' + idx + '" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '">';
         }
         body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], null) +
-          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="attribute" data-cidx="' + idx + '">' +
               caAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (curCaAttr === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
             '</select>' +
@@ -1916,7 +2333,7 @@ String getCanvasJsPart2() {
               caOps.map(function(p) { return '<option value="' + p[0] + '"' + (curCaOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
             '</select>' +
           '</div>' +
-          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:0.85fr 1.25fr;gap:6px;">' +
             caValCtrl +
             '<select class="hfb-input" data-cfield="matchMode" data-cidx="' + idx + '">' +
               '<option value="all"' + (cfg.matchMode === 'all' ? ' selected' : '') + '>All selected devices</option>' +
@@ -1925,11 +2342,13 @@ String getCanvasJsPart2() {
           '</div>';
       } else if (t === 'deviceActivity') {
         body = renderDevicePickerHtml('cond_dev_' + idx, cfg.deviceIds || [], null) +
-          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1.2fr 0.8fr 0.8fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="operator" data-cidx="' + idx + '">' +
               '<option value="activeWithin"' + (cfg.operator === 'activeWithin' ? ' selected' : '') + '>Active Within</option>' +
               '<option value="inactiveFor"' + (cfg.operator !== 'activeWithin' ? ' selected' : '') + '>Inactive For &gt;=</option>' +
             '</select>' +
+          '</div>' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
             '<input type="number" min="0" class="hfb-input" data-cfield="hours" data-cidx="' + idx + '" placeholder="Hours" value="' + (cfg.hours !== undefined ? cfg.hours : 24) + '">' +
             '<input type="number" min="0" class="hfb-input" data-cfield="minutes" data-cidx="' + idx + '" placeholder="Mins" value="' + (cfg.minutes !== undefined ? cfg.minutes : 0) + '">' +
           '</div>' +
@@ -1978,10 +2397,11 @@ String getCanvasJsPart2() {
               cmpPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.compareVarName === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
             '</select></div>';
         } else if (cmpSrc === 'device') {
-          var cmpDevAttrs = getDevicesUnionAttributes(cfg.compareDeviceId || (sortedDevs[0] && sortedDevs[0].id));
+          var cmpDevAttrs = getDevicesUnionAttributes(cfg.compareDeviceId);
           if (cfg.compareAttribute && cmpDevAttrs.indexOf(cfg.compareAttribute) === -1) cmpDevAttrs = sortByAlphaLabel(cmpDevAttrs.concat([cfg.compareAttribute]), function(x) { return x; });
-          rhsHtml = '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          rhsHtml = '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="compareDeviceId" data-cidx="' + idx + '">' +
+              '<option value=""' + (!cfg.compareDeviceId ? ' selected' : '') + '>-- Select Device --</option>' +
               sortedDevs.map(function(d) { return '<option value="' + d.id + '"' + (Number(cfg.compareDeviceId) === Number(d.id) ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
             '</select>' +
             '<select class="hfb-input" data-cfield="compareAttribute" data-cidx="' + idx + '">' +
@@ -1994,7 +2414,7 @@ String getCanvasJsPart2() {
           rhsHtml = '<input type="text" class="hfb-input" placeholder="Target value (e.g. 25, home)" data-cfield="value" data-cidx="' + idx + '" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '">';
         }
         body =
-          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:0.85fr 1.15fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="scope" data-cidx="' + idx + '">' +
               '<option value="global"' + (vSc === 'global' ? ' selected' : '') + '>Global Variable</option>' +
               '<option value="local"' + (vSc !== 'global' ? ' selected' : '') + '>Local Variable</option>' +
@@ -2003,6 +2423,8 @@ String getCanvasJsPart2() {
               '<option value="">-- Select Variable --</option>' +
               vPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.varName === v.name ? ' selected' : '') + '>' + esc(v.name + ' (' + v.type + ')') + '</option>'; }).join('') +
             '</select>' +
+          '</div>' +
+          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr;gap:6px;">' +
             '<select class="hfb-input" data-cfield="operator" data-cidx="' + idx + '">' +
               VAR_OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.operator || 'eq') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
             '</select>' +
@@ -2209,7 +2631,11 @@ String getCanvasJsPart2() {
         var cfg = condArray[idx].config = condArray[idx].config || {};
         cfg[f] = (inp.type === 'checkbox')
           ? Boolean(inp.checked)
-          : ((inp.type === 'number' || f === 'compareDeviceId' || f === 'buttonNumber') ? Number(inp.value) : inp.value);
+          : ((inp.type === 'number' || f === 'compareDeviceId' || f === 'buttonNumber') ? (inp.value === '' ? null : Number(inp.value)) : inp.value);
+        if (f === 'compareDeviceId' && cfg.compareDeviceId) {
+          var cmpAttrs = getDevicesUnionAttributes(cfg.compareDeviceId);
+          if (!cfg.compareAttribute || cmpAttrs.indexOf(cfg.compareAttribute) === -1) cfg.compareAttribute = cmpAttrs[0] || 'switch';
+        }
         if (inp.type === 'checkbox' && !cfg[f]) delete cfg[f];
         setDirty(true);
         if (f === 'attribute' && condArray[idx].type === 'customAttribute') {

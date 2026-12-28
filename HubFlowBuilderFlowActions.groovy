@@ -196,7 +196,7 @@ String executeSingleActionSpec(Map doc, Map node, Map spec, Boolean dryRun = fal
     String devNames = devs.collect { formatDeviceLogRef(it) }.join(", ")
 
     int delaySec = Math.max(((cfg.delaySeconds ?: 0) as int), 0)
-    if (!skipDelay && delaySec > 0 && !(aType in ["repeatAction", "stopRepeat", "cancelPendingWaits"])) {
+    if (!skipDelay && delaySec > 0 && !(aType in ["repeatAction", "cancelPendingWaits"])) {
         String dSummary = "Delayed ${formatDurationSeconds(delaySec)}: ${aType}${devNames ? ' (' + devNames + ')' : ''}"
         if (!dryRun) {
             long nowMs = now()

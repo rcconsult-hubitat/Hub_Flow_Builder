@@ -9,7 +9,7 @@ import java.util.zip.GZIPOutputStream
 
 @Field static ConcurrentHashMap<String, String> STATIC_ASSET_CACHE = new ConcurrentHashMap<String, String>()
 @Field static ConcurrentHashMap<String, Object> RUNTIME_META_CACHE = new ConcurrentHashMap<String, Object>()
-@Field static final String HFB_STATIC_VERSION = "hfb135"
+@Field static final String HFB_STATIC_VERSION = "hfb139"
 @Field static final int MAX_FLOW_HISTORY_ENTRIES = 30
 @Field static final java.util.regex.Pattern LIB_MARKER_PATTERN = ~/ \/\/ library marker [A-Za-z0-9_.:-]+, line \d+/
 @Field static final java.util.regex.Pattern LINE_EDGE_WS_PATTERN = ~/(?m)^[ \t]+|[ \t]+$/
@@ -87,7 +87,7 @@ definition(
     name: "Hub Flow Builder",
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
-    version: "1.2.3",
+    version: "1.3.0",
     menu: "Automations",
     description: "Visual DAG Flow Engine & Canvas with Required Expressions, solar offsets, stateful mid-flow Waits, multi-branch IF/ELSE-IF/ELSE, Dry-Run simulator, File Manager GZIP backups, and optional built-in MCP Server.",
     category: "Convenience",

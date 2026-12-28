@@ -2,6 +2,19 @@
 
 All notable user-facing changes to **Hub Flow Builder** (`rcHubFlowBuilder`) are documented in this file.
 
+## [1.3.0] - 2026-12-28
+
+### Added
+- **Crossing-Free Auto-Layout, Manual Snap-Drag & `Auto-Align`**: Upgraded the `/canvas` graph layout engine with 2-pass barycenter crossing minimization, subtree-width column reservation, fanned `IF / ELSE-IF / ELSE` branch exit ports, corner `+ Add Branch` controls, `60 FPS` manual header drag-to-snap (`16px` grid + live magnetic center/row dashed guides persisted per layout direction), and a 1-click **`Auto-Align`** button in the viewport bar.
+- **Threshold Crossing Toggle on Variable Triggers**: Exposed the `crossingOnly` threshold edge-detection checkbox directly in the Node Inspector for numeric Hub Variable Triggers.
+
+### Changed
+- Redesigned **Set Lighting by Mode** (`Per-Mode Lighting`) in the Node Inspector into collapsible mode cards—keeping `No Change` and `Turn Off` modes on compact 1-line rows while giving `Set Level / CT` modes spacious spin-free `Level %`, `CT (K)`, and `Auto-Off (s)` inputs.
+- Improved button, pill, dropdown, and search-box text fit across the Visual Canvas toolbar, Node Inspector, Step-Through Simulator, Main Dashboard KPI cards (`lg:col-4`), and **Import Rules etc.** source filter.
+
+### Fixed
+- Variable comparison and device-capture dropdowns in the Node Inspector now start with an explicit `-- Select Device --` prompt rather than visually showing the 1st alphabetical device before selection, and visual Diff cards now include **On Hub Restart** policy changes.
+
 ## [1.2.3] - 2026-12-27
 
 ### Added

@@ -191,10 +191,19 @@ String getCanvasJsPart4() {
     try {
       var req = (doc && doc.requiredExpression) ? doc.requiredExpression : { enabled: false, operator: 'all', cancelPendingOnFalse: false, conditions: [] };
       var retrig = RETRIGGER_LABELS[doc.retriggerMode || 'restart'] || humanizeCamel(doc.retriggerMode || 'restart');
+      var rbPolMap = {
+        default: 'Global Default',
+        resume: 'Resume Saved State',
+        resetWaits: 'Clear Waits & Repeats',
+        resetAll: 'Clear Waits, Repeats & Local Vars'
+      };
+      var rbKey = (doc && doc.rebootPolicy) ? String(doc.rebootPolicy) : 'default';
+      var rbLbl = rbPolMap[rbKey] || humanizeCamel(rbKey);
       var gateState = req.enabled ? 'Enabled' : 'Disabled';
       var logsArr = Array.isArray(doc.logging) ? doc.logging : ['triggers', 'actions'];
       var logsLbl = logsArr.length > 0 ? logsArr.map(humanizeCamel).join(', ') : 'None';
       var topMeta = '<div class="hfb-sub-group"><div class="hfb-sub-line"><span><strong>Re-Trigger:</strong> ' + esc(retrig) + '</span></div>' +
+        '<div class="hfb-sub-line"><span><strong>Reboot Policy:</strong> ' + esc(rbLbl) + '</span></div>' +
         '<div class="hfb-sub-line"><span><strong>Logging:</strong> ' + esc(logsLbl) + '</span></div>' +
         '<div class="hfb-sub-line"><span><strong>Gate:</strong> ' + esc(gateState) + '</span></div></div>';
       return '<div class="hfb-node-sub">' + topMeta + (req.enabled ? renderReqCardBodyHtml(doc) : '') + '</div>';

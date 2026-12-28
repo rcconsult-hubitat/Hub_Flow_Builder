@@ -30,7 +30,7 @@ Three summary cards at the top of the page show live hub health and give you imm
    - **Device & Active Flow Counter**: Displays the total number of hub devices available to your Flows (all hub devices are available automatically without manual authorization lists) alongside the count of active event-driven Flows.
    - **Configure Button**: Opens the [Configuration](configuration.md) page directly from the card.
 2. **Flows Summary**:
-   - Displays your total installed Flow count alongside a live breakdown of how many Flows are currently **active**, **waiting** (mid-delay, hold timer, or event wait), or **paused**.
+   - Displays your total installed Flow count alongside a live breakdown of how many Flows are currently **active**, **in-flight** (mid-delay, hold timer, repeat loop, or event wait), or **paused**.
 3. **Backup Days Stored & MCP Status**:
    - Shows how many daily compressed `.json.gz` backup archives are currently retained in Hubitat File Manager and displays the current state of the built-in MCP Server (`MCP Server disabled`, `MCP Server (Read-Only)`, or `MCP Server (Read & Write)`).
 

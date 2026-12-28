@@ -287,7 +287,7 @@ String renderChildFlowOverviewHtml() {
     Long parentAppId = parent?.getParentAppId()
     String parentMainUrl = parent?.getParentMainPageUrl() ?: ""
     String headLinks = parent?.getSharedBootstrapHeadLinks() ?: '<meta name="referrer" content="same-origin"><link rel="stylesheet" href="/ui2/css/vue-hub2.min.css">'
-    String staticVer = parent?.getStaticBundleVersion() ?: "hfb135"
+    String staticVer = parent?.getStaticBundleVersion() ?: "hfb139"
     String childCssUrl = parent?.getStaticAssetApiUrl("child_css") ?: ""
     String childJsUrl = parent?.getStaticAssetApiUrl("child_js") ?: ""
     String headStylesHtml = childCssUrl
@@ -450,8 +450,8 @@ String renderChildFlowOverviewHtml() {
         ${headStylesHtml}
         <div class="reliability-center w-full">
             <div class="grid mb-2">
-                <div class="col-12 md:col-4">
-                    <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
+                <div class="col-12 lg:col-4">
+                    <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex flex-wrap align-items-center gap-3">
                         <button type="button"
                                 id="childFlowStatusToggleBtn"
                                 class="rc-flow-status-circle ${statusBtnCls}"
@@ -468,7 +468,7 @@ String renderChildFlowOverviewHtml() {
                                 aria-label="${escapeHtml(statusBtnTitle)}">
                             <i id="childFlowStatusToggleIcon" class="fa-regular ${statusBtnIcon}"></i>
                         </button>
-                        <div class="flex-1 min-w-0">
+                        <div class="flex-1 min-w-0" style="min-width:11rem;">
                             <div id="childFlowStatusHeadline" class="text-2xl font-semibold" style="white-space:normal;word-break:break-word;line-height:1.3;">${escapeHtml(statusHeadline)}</div>
                             <div id="childFlowExecDetail" class="text-sm text-700 font-medium mt-1" style="white-space:normal;word-break:break-word;" data-rc-prefix="${escapeHtml((execSt.detail ?: retrigVerbose).toString())}"${execSt.nextDueEpoch != null ? ' data-rc-due="' + execSt.nextDueEpoch + '"' : ''}>${escapeHtml(execDetailStr)}</div>
                             <div class="text-xs text-600 mt-1">${escapeHtml(retrigVerbose)} &middot; ${escapeHtml(rebootPolShort)}</div>
@@ -476,7 +476,7 @@ String renderChildFlowOverviewHtml() {
                         <button type="button" id="childFlowResetStateBtn" data-reset-url="${escapeHtml(resetApiUrl)}" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap flex-shrink-0" title="Clear pending waits, active repeats &amp; timers on this Flow"><span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset</span></button>
                     </section>
                 </div>
-                <div class="col-12 md:col-4">
+                <div class="col-12 lg:col-4">
                     <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
                         <span class="${gateIconWrap}" aria-hidden="true">
                             <i class="fa-regular ${gateIconGlyph} text-xl"></i>
@@ -488,7 +488,7 @@ String renderChildFlowOverviewHtml() {
                         </div>
                     </section>
                 </div>
-                <div class="col-12 md:col-4">
+                <div class="col-12 lg:col-4">
                     <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
                         <span class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info" aria-hidden="true">
                             <i class="fa-regular fa-diagram-project text-xl"></i>

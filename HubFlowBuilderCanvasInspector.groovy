@@ -138,11 +138,11 @@ String getCanvasJsPart3() {
       var hasLog = function(cat) { return curLogs.some(function(x) { return String(x).toLowerCase() === cat; }); };
       var curRbPol = state.doc.rebootPolicy || 'default';
       var globPolMap = {
-        resetWaits: 'Clear in-flight waits & repeats',
-        resetAll: 'Clear waits, repeats & reset local variables',
-        resume: 'Resume saved waits, repeats & variables'
+        resetWaits: 'Clear waits & repeats',
+        resetAll: 'Clear waits & vars',
+        resume: 'Resume saved state'
       };
-      var globDesc = globPolMap[state.globalRebootPolicy || 'resume'] || 'Resume saved waits, repeats & variables';
+      var globDesc = globPolMap[state.globalRebootPolicy || 'resume'] || 'Resume saved state';
       bodyEl.innerHTML =
         '<div class="hfb-field"><label>Re-Trigger Concurrency Mode</label>' +
           '<select id="insRetrig" class="hfb-input">' +
@@ -192,6 +192,7 @@ String getCanvasJsPart3() {
       initCanvasPrimeDropdowns(bodyEl);
       initCanvasPrimeSwitches(bodyEl);
       syncStepActionsFooter('__req__', null);
+      if (typeof ensureFlowClearOfRightDrawer === 'function') ensureFlowClearOfRightDrawer();
       return;
     }
 ''' + "\n" + '''
@@ -423,20 +424,22 @@ String getCanvasJsPart3() {
               cmpVarsPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.compareVarName === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
             '</select></div></div>';
           } else if (curCmpSrc === 'device') {
-            var trigCmpAttrs = getDevicesUnionAttributes(cfg.compareDeviceId || (sortedAllDevs[0] && sortedAllDevs[0].id));
+            var trigCmpAttrs = getDevicesUnionAttributes(cfg.compareDeviceId);
             if (cfg.compareAttribute && trigCmpAttrs.indexOf(cfg.compareAttribute) === -1) trigCmpAttrs = sortByAlphaLabel(trigCmpAttrs.concat([cfg.compareAttribute]), function(x) { return x; });
-            specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><div class="hfb-field"><label>Device</label><select id="insCmpDev" class="hfb-input">' +
+            specificHtml += '<div class="hfb-field"><label>Device</label><select id="insCmpDev" class="hfb-input">' +
+              '<option value=""' + (!cfg.compareDeviceId ? ' selected' : '') + '>-- Select Device --</option>' +
               sortedAllDevs.map(function(d) { return '<option value="' + d.id + '"' + (Number(cfg.compareDeviceId) === Number(d.id) ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
             '</select></div><div class="hfb-field"><label>Attribute</label><select id="insCmpAttr" class="hfb-input">' +
               trigCmpAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + ((cfg.compareAttribute || trigCmpAttrs[0] || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
-            '</select></div></div>';
+            '</select></div>';
           } else if (getVarDataType('global', cfg.varName) === 'boolean') {
             var curTrigBool = String(cfg.value) === 'true' ? 'true' : 'false';
             specificHtml += '<div class="hfb-field"><label>Target Value</label><select id="insValTxt" class="hfb-input"><option value="false"' + (curTrigBool !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (curTrigBool === 'true' ? ' selected' : '') + '>true</option></select></div>';
           } else {
             specificHtml += '<div class="hfb-field"><label>Target Value</label><input id="insValTxt" type="text" class="hfb-input" value="' + esc(cfg.value !== undefined ? cfg.value : '') + '"></div>';
           }
-          specificHtml += '<div class="hfb-field"><label>Stays That Way Duration (Seconds, 0 = Immediate)</label><input id="insStays" type="number" min="0" class="hfb-input" value="' + (cfg.staysSeconds || 0) + '"></div>';
+          specificHtml += renderTrigCrossingHtml(curTrigOp) +
+            '<div class="hfb-field"><label>Stays That Way Duration (Seconds, 0 = Immediate)</label><input id="insStays" type="number" min="0" class="hfb-input" value="' + (cfg.staysSeconds || 0) + '"></div>';
         }
 ''' + "\n" + '''
       } else if (curTrigType === 'deviceHealth') {
@@ -470,23 +473,22 @@ String getCanvasJsPart3() {
           }
         }
         specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>' +
-          '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-            '<div class="hfb-field"><label>Attribute</label><select id="insCustomAttr" class="hfb-input">' +
-              tCaAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (curTCaAttr === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
-            '</select></div>' +
-            '<div class="hfb-field"><label>Operator</label><select id="insOp" class="hfb-input">' +
-              tCaOps.map(function(p) { return '<option value="' + p[0] + '"' + (curTCaOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
-            '</select></div>' +
-          '</div>' +
+          '<div class="hfb-field"><label>Attribute</label><select id="insCustomAttr" class="hfb-input">' +
+            tCaAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (curTCaAttr === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="hfb-field"><label>Operator</label><select id="insOp" class="hfb-input">' +
+            tCaOps.map(function(p) { return '<option value="' + p[0] + '"' + (curTCaOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
+          '</select></div>' +
           tCaValHtml +
           (curTCaOp !== 'changes' ? (renderTrigMatchModeHtml() + renderTrigCrossingHtml(curTCaOp) + '<div class="hfb-field"><label>Stays That Way Duration (Seconds, 0 = Immediate)</label><input id="insStays" type="number" min="0" class="hfb-input" value="' + (cfg.staysSeconds || 0) + '"></div>') : '');
       } else {
         specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], capFilterForStep(curTrigType)) + '</div>';
         if (NUMERIC_TYPES_LIST.indexOf(curTrigType) !== -1) {
           var curNumOp = cfg.operator || 'lte';
-          specificHtml += '<div class="hfb-field"><label>Comparison Operator &amp; Threshold</label><div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><select id="insOp" class="hfb-input">' +
+          specificHtml += '<div class="hfb-field"><label>Comparison Operator</label><select id="insOp" class="hfb-input">' +
             OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + (curNumOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
-          '</select><input id="insVal" type="number" step="any" class="hfb-input" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (curNumOp === 'changes' ? ' disabled' : '') + '></div></div>' +
+          '</select></div>' +
+          '<div class="hfb-field"><label>Threshold Value</label><input id="insVal" type="number" step="any" class="hfb-input" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (curNumOp === 'changes' ? ' disabled' : '') + '></div>' +
           (curNumOp !== 'changes' ? renderTrigMatchModeHtml() : '') +
           renderTrigCrossingHtml(curNumOp);
           if (curTrigType === 'level') {
@@ -636,10 +638,8 @@ String getCanvasJsPart3() {
           var wCaOps = [['changes', 'Changes (Any new reading)']].concat(VAR_OP_SELECT_OPTIONS);
           var wCurOp = cfg.operator || 'eq';
           specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], null) + '</div>' +
-            '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-              '<div class="hfb-field"><label>Attribute</label><select id="insCustomAttr" class="hfb-input">' + wCaAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (wCurCa === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
-              '<div class="hfb-field"><label>Operator</label><select id="insOp" class="hfb-input">' + wCaOps.map(function(p) { return '<option value="' + p[0] + '"' + (wCurOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
-            '</div>' +
+            '<div class="hfb-field"><label>Attribute</label><select id="insCustomAttr" class="hfb-input">' + wCaAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + (wCurCa === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
+            '<div class="hfb-field"><label>Operator</label><select id="insOp" class="hfb-input">' + wCaOps.map(function(p) { return '<option value="' + p[0] + '"' + (wCurOp === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
             (wCurOp !== 'changes'
               ? ((wCaSpec.values.length > 0 && (wCurOp === 'eq' || wCurOp === 'neq'))
                   ? '<div class="hfb-field"><label>Target Value</label><select id="insValTxt" class="hfb-input">' + wCaSpec.values.map(function(ev) { return '<option value="' + esc(ev) + '"' + (String(cfg.value) === ev ? ' selected' : '') + '>' + esc(ev) + '</option>'; }).join('') + '</select></div>'
@@ -648,9 +648,10 @@ String getCanvasJsPart3() {
         } else {
           specificHtml += '<div class="hfb-field hfb-field-grow"><label>Devices</label>' + renderDevicePickerHtml('node_devs', cfg.deviceIds || [], capFilterForStep(wEvType)) + '</div>';
           if (NUMERIC_TYPES_LIST.indexOf(wEvType) !== -1) {
-            specificHtml += '<div class="hfb-field"><label>Comparison Operator &amp; Threshold</label><div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><select id="insOp" class="hfb-input">' +
+            specificHtml += '<div class="hfb-field"><label>Comparison Operator</label><select id="insOp" class="hfb-input">' +
               OP_SELECT_OPTIONS.map(function(p) { return '<option value="' + p[0] + '"' + ((cfg.operator || 'lte') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
-            '</select><input id="insVal" type="number" step="any" class="hfb-input" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '></div></div>';
+            '</select></div>' +
+            '<div class="hfb-field"><label>Threshold Value</label><input id="insVal" type="number" step="any" class="hfb-input" value="' + (cfg.value !== undefined ? cfg.value : 50) + '"' + (cfg.operator === 'changes' ? ' disabled' : '') + '></div>';
           } else {
             var wStatesMap = {
               acceleration: ['active','inactive','any'], alarm: ['both','off','on','siren','strobe','any'], carbonMonoxide: ['clear','detected','tested','any'],
@@ -778,29 +779,40 @@ String getCanvasJsPart3() {
       }
 ''' + "\n" + '''
       if (curActType === 'setMode') {
+        var hasModeSel = (cfg.modeId !== undefined && cfg.modeId !== null && cfg.modeId !== '') || Boolean(cfg.modeName);
         specificHtml += '<div class="hfb-field"><label>System Mode</label><select id="insActMode" class="hfb-input">' +
-          sortedModes.map(function(m) { return '<option value="' + m.id + '"' + (String(cfg.modeId || '') === String(m.id) ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') +
+          '<option value=""' + (!hasModeSel ? ' selected' : '') + '>-- Select Mode --</option>' +
+          sortedModes.map(function(m) {
+            var isMSel = (String(cfg.modeId || '') === String(m.id)) || (!cfg.modeId && cfg.modeName && String(cfg.modeName).toLowerCase() === String(m.name || '').toLowerCase());
+            return '<option value="' + m.id + '"' + (isMSel ? ' selected' : '') + '>' + esc(m.name) + '</option>';
+          }).join('') +
         '</select></div>' +
         '<div class="hfb-field"><label><input type="checkbox" id="insUnlessAway"' + (cfg.unlessAway ? ' checked' : '') + '> Skip mode change if hub is currently in Away mode</label></div>';
       } else if (curActType === 'setModeLighting') {
         cfg.presets = (cfg.presets && typeof cfg.presets === 'object') ? cfg.presets : {};
-        specificHtml += '<div class="hfb-field"><label>Per-Mode Lighting Table</label><div class="hfb-cond-card" style="display:flex;flex-direction:column;gap:6px;">' +
-          '<div style="display:grid;grid-template-columns:1.05fr 1.05fr 0.65fr 0.75fr 0.75fr;gap:6px;font-size:0.75rem;font-weight:700;color:var(--hfb-muted);"><span>Mode</span><span>Action</span><span>Level %</span><span>CT (K, Opt)</span><span>Auto-Off (s)</span></div>' +
+        specificHtml += '<div class="hfb-field"><label>Per-Mode Lighting Table</label><div class="hfb-cond-card" style="display:flex;flex-direction:column;gap:8px;">' +
           sortedModes.map(function(m) {
             var mk = String(m.id);
             var pe = cfg.presets[mk] || cfg.presets[m.name] || { action: 'skip', level: 80 };
             var pAct = pe.action || 'skip';
             var isOn = (pAct === 'on');
-            return '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1.05fr 1.05fr 0.65fr 0.75fr 0.75fr;gap:6px;align-items:center;">' +
-              '<span style="font-size:0.875rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(m.name) + '</span>' +
-              '<select class="hfb-input" data-ml-mode="' + esc(mk) + '" data-ml-field="action">' +
-                '<option value="skip"' + (pAct === 'skip' ? ' selected' : '') + '>No Change</option>' +
-                '<option value="on"' + (pAct === 'on' ? ' selected' : '') + '>Set Level / CT</option>' +
-                '<option value="off"' + (pAct === 'off' ? ' selected' : '') + '>Turn Off</option>' +
-              '</select>' +
-              '<input type="number" min="0" max="100" class="hfb-input" data-ml-mode="' + esc(mk) + '" data-ml-field="level" value="' + (pe.level !== undefined ? pe.level : 80) + '"' + (isOn ? '' : ' disabled') + '>' +
-              '<input type="number" min="1500" max="9000" step="100" class="hfb-input" placeholder="Keep" data-ml-mode="' + esc(mk) + '" data-ml-field="colorTemperature" value="' + (pe.colorTemperature !== undefined && pe.colorTemperature !== null ? pe.colorTemperature : '') + '"' + (isOn ? '' : ' disabled') + '>' +
-              '<input type="number" min="0" class="hfb-input" placeholder="Default" data-ml-mode="' + esc(mk) + '" data-ml-field="autoOffSeconds" value="' + (pe.autoOffSeconds !== undefined && pe.autoOffSeconds !== null && pe.autoOffSeconds !== '' ? pe.autoOffSeconds : '') + '"' + (isOn ? '' : ' disabled') + '>' +
+            var cardBorderCol = isOn ? 'color-mix(in srgb, var(--hfb-accent) 45%, var(--hfb-border))' : 'var(--hfb-border)';
+            return '<div style="border:1px solid ' + cardBorderCol + ';border-radius:var(--border-radius, 0.5rem);padding:8px 10px;background:var(--hfb-surface);display:flex;flex-direction:column;gap:6px;">' +
+              '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:minmax(0, 1.1fr) minmax(0, 1.5fr);gap:8px;align-items:center;">' +
+                '<span style="font-size:0.875rem;font-weight:700;color:var(--hfb-text);white-space:normal;word-break:break-word;line-height:1.25;">' + esc(m.name) + '</span>' +
+                '<select class="hfb-input" data-ml-mode="' + esc(mk) + '" data-ml-field="action">' +
+                  '<option value="skip"' + (pAct === 'skip' ? ' selected' : '') + '>No Change</option>' +
+                  '<option value="on"' + (pAct === 'on' ? ' selected' : '') + '>Set Level / CT</option>' +
+                  '<option value="off"' + (pAct === 'off' ? ' selected' : '') + '>Turn Off</option>' +
+                '</select>' +
+              '</div>' +
+              (isOn
+                ? ('<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+                    '<div class="hfb-field"><label>Level %</label><input type="number" min="0" max="100" class="hfb-input" data-ml-mode="' + esc(mk) + '" data-ml-field="level" value="' + (pe.level !== undefined ? pe.level : 80) + '"></div>' +
+                    '<div class="hfb-field"><label>CT (K)</label><input type="number" min="1500" max="9000" step="100" class="hfb-input" placeholder="Keep" data-ml-mode="' + esc(mk) + '" data-ml-field="colorTemperature" value="' + (pe.colorTemperature !== undefined && pe.colorTemperature !== null ? pe.colorTemperature : '') + '"></div>' +
+                    '<div class="hfb-field"><label>Auto-Off (s)</label><input type="number" min="0" class="hfb-input" placeholder="Default" data-ml-mode="' + esc(mk) + '" data-ml-field="autoOffSeconds" value="' + (pe.autoOffSeconds !== undefined && pe.autoOffSeconds !== null && pe.autoOffSeconds !== '' ? pe.autoOffSeconds : '') + '"></div>' +
+                  '</div>')
+                : '') +
             '</div>';
           }).join('') +
         '</div></div>';
@@ -848,15 +860,15 @@ String getCanvasJsPart3() {
             '</select></div></div>';
         } else if (svOp === 'fromDevice') {
           var sDevs = sortByAlphaLabel(state.devices || [], function(d) { return d.name; });
-          var svDevAttrs = getDevicesUnionAttributes(cfg.sourceDeviceId || (sDevs[0] && sDevs[0].id));
+          var svDevAttrs = getDevicesUnionAttributes(cfg.sourceDeviceId);
           if (cfg.sourceAttribute && svDevAttrs.indexOf(cfg.sourceAttribute) === -1) svDevAttrs = sortByAlphaLabel(svDevAttrs.concat([cfg.sourceAttribute]), function(x) { return x; });
-          specificHtml += '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
-            '<div class="hfb-field"><label>Source Device</label><select id="insSrcDev" class="hfb-input">' +
+          specificHtml += '<div class="hfb-field"><label>Source Device</label><select id="insSrcDev" class="hfb-input">' +
+              '<option value=""' + (!cfg.sourceDeviceId ? ' selected' : '') + '>-- Select Device --</option>' +
               sDevs.map(function(d) { return '<option value="' + d.id + '"' + (Number(cfg.sourceDeviceId) === Number(d.id) ? ' selected' : '') + '>' + esc(d.name) + '</option>'; }).join('') +
             '</select></div>' +
             '<div class="hfb-field"><label>Attribute</label><select id="insSrcAttr" class="hfb-input">' +
               svDevAttrs.map(function(a) { return '<option value="' + esc(a) + '"' + ((cfg.sourceAttribute || svDevAttrs[0] || 'switch') === a ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') +
-            '</select></div></div>';
+            '</select></div>';
         } else if (svOp === 'set' && getVarDataType(svSc, cfg.varName) === 'boolean') {
           var svBoolV = String(cfg.value) === 'true' ? 'true' : 'false';
           specificHtml += '<div class="hfb-field"><label>Boolean Value</label><select id="insValTxt" class="hfb-input"><option value="false"' + (svBoolV !== 'true' ? ' selected' : '') + '>false</option><option value="true"' + (svBoolV === 'true' ? ' selected' : '') + '>true</option></select></div>';
@@ -1084,7 +1096,7 @@ String getCanvasJsPart3() {
           '<div class="hfb-field"><label>Host or IP Address</label><input id="insPingHost" type="text" class="hfb-input" placeholder="e.g. 192.168.1.1" value="' + esc(cfg.host || '') + '"></div>' +
           '<div class="hfb-field"><label>Count (1..5)</label><input id="insPingCnt" type="number" min="1" max="5" class="hfb-input" value="' + (cfg.count || 3) + '"></div>' +
         '</div>' +
-        '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">' +
+        '<div class="hfb-compact-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
           '<div class="hfb-field"><label>Store Metric</label><select id="insPingField" class="hfb-input">' +
             '<option value="packetLoss"' + (cfg.resultField !== 'rttAvg' ? ' selected' : '') + '>Packet Loss %</option>' +
             '<option value="rttAvg"' + (cfg.resultField === 'rttAvg' ? ' selected' : '') + '>Avg RTT (ms)</option>' +
@@ -1093,10 +1105,10 @@ String getCanvasJsPart3() {
             '<option value="global"' + (pingSc === 'global' ? ' selected' : '') + '>Global Var</option>' +
             '<option value="local"' + (pingSc !== 'global' ? ' selected' : '') + '>Local Var</option>' +
           '</select></div>' +
-          '<div class="hfb-field"><label>Variable (Opt)</label><select id="insPingVar" class="hfb-input"><option value="">(None)</option>' +
-            pingPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.resultVar === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
-          '</select></div>' +
-        '</div>';
+        '</div>' +
+        '<div class="hfb-field"><label>Variable (Optional)</label><select id="insPingVar" class="hfb-input"><option value="">(None)</option>' +
+          pingPool.map(function(v) { return '<option value="' + esc(v.name) + '"' + (cfg.resultVar === v.name ? ' selected' : '') + '>' + esc(v.name) + '</option>'; }).join('') +
+        '</select></div>';
       } else if (curActType === 'setLightEffect') {
         var lightEffOpts = getDevicesJsonMapAttr(cfg.deviceIds, 'lightEffects');
         if (lightEffOpts.length > 0) {
@@ -1549,6 +1561,7 @@ String getCanvasJsPart3() {
           else node.type = e.target.value;
           var nextAType = (node.kind === 'action' && node.type !== 'repeatAction') ? activeActSpec.type : node.type;
           if (node.kind === 'action') {
+          if (nextAType === 'setMode' && (cfg.modeId === undefined || cfg.modeId === null || cfg.modeId === '') && !cfg.modeName && sortedModes[0]) cfg.modeId = sortedModes[0].id;
           if (nextAType === 'setHsm' && !cfg.operation) cfg.operation = 'armAway';
           if (nextAType === 'startLevelChange' && !cfg.direction) cfg.direction = 'up';
           if ((nextAType === 'controlGarageDoor' || nextAType === 'controlValve') && !cfg.command) cfg.command = 'open';
@@ -1691,6 +1704,15 @@ String getCanvasJsPart3() {
       if (!el) return;
       el.onchange = function() {
         cfg[prop] = isNum ? (el.value === '' ? null : Number(el.value)) : el.value;
+        if (elId === 'insActMode' && cfg.modeId !== null) delete cfg.modeName;
+        if (elId === 'insCmpDev' && cfg.compareDeviceId) {
+          var cmpAttrs = getDevicesUnionAttributes(cfg.compareDeviceId);
+          if (!cfg.compareAttribute || cmpAttrs.indexOf(cfg.compareAttribute) === -1) cfg.compareAttribute = cmpAttrs[0] || 'switch';
+        }
+        if (elId === 'insSrcDev' && cfg.sourceDeviceId && ((node.kind === 'action' && node.type !== 'repeatAction' ? activeActSpec.type : node.type) === 'setVariable')) {
+          var srcAttrs = getDevicesUnionAttributes(cfg.sourceDeviceId);
+          if (!cfg.sourceAttribute || srcAttrs.indexOf(cfg.sourceAttribute) === -1) cfg.sourceAttribute = srcAttrs[0] || 'switch';
+        }
         if (elId === 'insTargetFlow' && el.options && el.selectedIndex >= 0) {
           var selOpt = el.options[el.selectedIndex];
           if (selOpt && selOpt.getAttribute('data-rmver')) cfg.rmVersion = selOpt.getAttribute('data-rmver');
@@ -2086,6 +2108,7 @@ String getCanvasJsPart3() {
     }
     initCanvasPrimeDropdowns(bodyEl);
     initCanvasPrimeSwitches(bodyEl);
+    if (typeof ensureFlowClearOfRightDrawer === 'function') ensureFlowClearOfRightDrawer();
   }
 
   function openModal(title, bodyHtml, footerHtml) {
@@ -2331,6 +2354,18 @@ String getCanvasJsPart3() {
     stepToggleBtnEl.onclick = function() {
       state.stepActionsOpen = !state.stepActionsOpen;
       syncStepActionsPadding();
+    };
+  }
+
+  var autoAlignBtnEl = document.getElementById('autoAlignBtn');
+  if (autoAlignBtnEl) {
+    autoAlignBtnEl.onclick = function() {
+      if (!state.doc) return;
+      var cleared = clearCustomCanvasPositions(state.doc, state.layoutDir);
+      if (cleared) setDirty(true);
+      syncToolbar();
+      renderCanvas();
+      centerFlowInViewport(false);
     };
   }
 
@@ -2923,7 +2958,45 @@ String getCanvasJsPart3() {
   };
 
   var vp = document.getElementById('canvasViewport');
+  var nodesLayerRoot = document.getElementById('nodesLayer');
   var isPanning = false, didDragPan = false, downClientX = 0, downClientY = 0, startX = 0, startY = 0;
+  var nodeDrag = null;
+
+  if (!CFG.embed && nodesLayerRoot) {
+    nodesLayerRoot.addEventListener('mousedown', function(e) {
+      if (e.button !== 0) return;
+      if (e.target.closest('button, a, input, select, textarea, .hfb-edge-btn')) return;
+      var hdrEl = e.target.closest('.hfb-node-hdr');
+      if (!hdrEl) return;
+      var cardEl = hdrEl.closest('.hfb-node');
+      if (!cardEl) return;
+      var nid = cardEl.getAttribute('data-nid');
+      if (!nid || !state.lastLayoutPos || !state.lastLayoutPos[nid]) return;
+      e.stopPropagation();
+      var curP = state.lastLayoutPos[nid];
+      var others = [];
+      Object.keys(state.lastLayoutPos).forEach(function(ok) {
+        if (ok === nid) return;
+        var op = state.lastLayoutPos[ok];
+        if (op) others.push({ id: ok, x: op.x, y: op.y, w: op.w, h: op.h, cx: op.x + op.w / 2, cy: op.y + op.h / 2 });
+      });
+      nodeDrag = {
+        nid: nid,
+        el: cardEl,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: curP.x,
+        origY: curP.y,
+        w: curP.w,
+        h: curP.h,
+        curX: curP.x,
+        curY: curP.y,
+        moved: false,
+        others: others
+      };
+    });
+  }
+
   vp.addEventListener('mousedown', function(e) {
     if (e.target.closest('.hfb-node, .hfb-edge-btn, .hfb-zoom-bar, .hfb-btn')) return;
     isPanning = true;
@@ -2935,6 +3008,75 @@ String getCanvasJsPart3() {
     startY = e.clientY - state.panY;
   });
   window.addEventListener('mousemove', function(e) {
+    if (nodeDrag) {
+      var dxPx = e.clientX - nodeDrag.startClientX;
+      var dyPx = e.clientY - nodeDrag.startClientY;
+      if (!nodeDrag.moved) {
+        if (Math.abs(dxPx) <= 5 && Math.abs(dyPx) <= 5) return;
+        nodeDrag.moved = true;
+        state._suppressNextNodeClick = true;
+        nodeDrag.el.classList.add('is-dragging');
+      }
+      var z = state.zoom || 1;
+      var rawX = Math.max(16, nodeDrag.origX + dxPx / z);
+      var rawY = Math.max(16, nodeDrag.origY + dyPx / z);
+      var candCx = rawX + nodeDrag.w / 2;
+      var snapTol = 11;
+      var bestDx = snapTol + 1, guideX = null, snappedX = Math.round(rawX / 16) * 16;
+      var bestDy = snapTol + 1, guideY = null, snappedY = Math.round(rawY / 16) * 16;
+
+      for (var i = 0; i < nodeDrag.others.length; i++) {
+        var ob = nodeDrag.others[i];
+        var dCenter = Math.abs(candCx - ob.cx);
+        if (dCenter < bestDx) {
+          bestDx = dCenter;
+          snappedX = Math.round(ob.cx - nodeDrag.w / 2);
+          guideX = Math.round(ob.cx);
+        }
+        var dLeft = Math.abs(rawX - ob.x);
+        if (dLeft < bestDx) {
+          bestDx = dLeft;
+          snappedX = Math.round(ob.x);
+          guideX = Math.round(ob.x);
+        }
+        var dTop = Math.abs(rawY - ob.y);
+        if (dTop < bestDy) {
+          bestDy = dTop;
+          snappedY = Math.round(ob.y);
+          guideY = Math.round(ob.y);
+        }
+        var dMidY = Math.abs((rawY + nodeDrag.h / 2) - ob.cy);
+        if (dMidY < bestDy) {
+          bestDy = dMidY;
+          snappedY = Math.round(ob.cy - nodeDrag.h / 2);
+          guideY = Math.round(ob.cy);
+        }
+      }
+      snappedX = Math.max(16, snappedX);
+      snappedY = Math.max(16, snappedY);
+      nodeDrag.curX = snappedX;
+      nodeDrag.curY = snappedY;
+      nodeDrag.el.style.left = snappedX + 'px';
+      nodeDrag.el.style.top = snappedY + 'px';
+      if (state.lastLayoutPos && state.lastLayoutPos[nodeDrag.nid]) {
+        state.lastLayoutPos[nodeDrag.nid].x = snappedX;
+        state.lastLayoutPos[nodeDrag.nid].y = snappedY;
+      }
+      var gV = document.getElementById('hfbSnapGuideV');
+      var gH = document.getElementById('hfbSnapGuideH');
+      if (gV) {
+        if (guideX !== null) { gV.style.left = guideX + 'px'; gV.style.display = 'block'; }
+        else gV.style.display = 'none';
+      }
+      if (gH) {
+        if (guideY !== null) { gH.style.top = guideY + 'px'; gH.style.display = 'block'; }
+        else gH.style.display = 'none';
+      }
+      if (typeof renderCanvasEdgesAndOverlays === 'function' && state.doc && state.lastLayoutPos) {
+        renderCanvasEdgesAndOverlays(state.doc, state.lastLayoutPos, state.lastNodeByIdMap || {});
+      }
+      return;
+    }
     if (!isPanning) return;
     if (Math.abs(e.clientX - downClientX) > 4 || Math.abs(e.clientY - downClientY) > 4) {
       didDragPan = true;
@@ -2944,6 +3086,22 @@ String getCanvasJsPart3() {
     applyTransform();
   });
   window.addEventListener('mouseup', function() {
+    if (nodeDrag) {
+      var finishedDrag = nodeDrag;
+      nodeDrag = null;
+      finishedDrag.el.classList.remove('is-dragging');
+      var gV2 = document.getElementById('hfbSnapGuideV');
+      var gH2 = document.getElementById('hfbSnapGuideH');
+      if (gV2) gV2.style.display = 'none';
+      if (gH2) gH2.style.display = 'none';
+      if (finishedDrag.moved && state.doc) {
+        setCustomCanvasNodePos(state.doc, state.layoutDir, finishedDrag.nid, finishedDrag.curX, finishedDrag.curY);
+        setDirty(true);
+        syncToolbar();
+        renderCanvas();
+        setTimeout(function() { state._suppressNextNodeClick = false; }, 40);
+      }
+    }
     isPanning = false;
     vp.classList.remove('panning');
   });

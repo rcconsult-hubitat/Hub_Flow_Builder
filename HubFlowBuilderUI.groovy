@@ -52,8 +52,9 @@ String getSharedCssBlock() {
         .p-dropdown { cursor: pointer; user-select: none; display: inline-flex; align-items: center; position: relative; box-sizing: border-box; }
         .p-dropdown .p-dropdown-label { flex: 1 1 auto; width: 1%; padding-right: 0 !important; border: 0 none !important; background: transparent !important; outline: none !important; box-shadow: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
         .p-dropdown .p-dropdown-trigger { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.5rem; color: var(--text-secondary); }
+        .p-dropdown-panel { max-width: calc(100vw - 24px) !important; box-sizing: border-box; }
         .p-dropdown-panel .p-dropdown-items { margin: 0 !important; padding: 0.25rem 0 !important; list-style-type: none !important; }
-        .p-dropdown-panel .p-dropdown-item { cursor: pointer; padding: 0.625rem 1rem; margin: 0; border: 0 none; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .p-dropdown-panel .p-dropdown-item { cursor: pointer; padding: 0.625rem 1rem; margin: 0; border: 0 none; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 1rem; white-space: normal; word-break: break-word; overflow-wrap: anywhere; line-height: 1.35; }
         .p-inputswitch.p-inputswitch-fixed-width { flex-shrink: 0; }
         .p-inputswitch.p-disabled { opacity: 0.5; pointer-events: none; cursor: not-allowed; }
         .p-inputswitch .p-inputswitch-input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; z-index: 2; margin: 0; padding: 0; cursor: pointer; }
@@ -90,6 +91,7 @@ String getSharedCssBlock() {
         [data-theme="dark"] .reliability-attention-icon, [data-hubitat-theme="dark"] .reliability-attention-icon { background-color: color-mix(in srgb, var(--red-400, #f87171) 20%, transparent); color: var(--red-400, #f87171); }
         .rc-modal-overlay { position: fixed; inset: 0; height: 100%; width: 100%; left: 0; top: 0; display: none; align-items: center; justify-content: center; z-index: 100000; pointer-events: auto; }
         .rc-modal-overlay.rc-modal-open { display: flex !important; }
+        .p-dialog .p-dialog-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
         .rc-disabled-tip-wrap { display: inline-flex; align-items: center; }
         .rc-disabled-tip-wrap.is-disabled-wrap { cursor: not-allowed; }
         .rc-disabled-tip-wrap.is-disabled-wrap > button { pointer-events: none !important; }
@@ -111,10 +113,10 @@ String getSharedCssBlock() {
         .rc-meta-pill { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif); font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); color: var(--text-color, var(--text-primary)); max-width: none; box-sizing: border-box; }
         .rc-meta-pill i { font-size: 0.875rem; line-height: 1; display: inline-flex; align-items: center; opacity: 0.85; flex-shrink: 0; }
         .rc-sensor-badge { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-size: 0.875rem; font-weight: 500; padding: 0.25rem 0.75rem; border-radius: 999px; line-height: 1.25; border: 1px solid var(--surface-border, var(--border-color)); background: var(--surface-ground, transparent); color: var(--text-color-secondary, var(--text-secondary)); white-space: nowrap; }
-        summary .rc-sensor-badge, summary .rc-meta-pill, .rc-cfg-acc-badge { max-width: 100%; white-space: normal; text-align: center; }
+        summary .rc-sensor-badge, summary .rc-meta-pill, details.hubitat-accordion > summary .hubitat-summary-right .rc-meta-pill, .rc-cfg-acc-badge { max-width: 100%; white-space: normal; text-align: center; height: auto; border-radius: 0.75rem; }
         .rc-sensor-badge.is-active { background: var(--highlight-bg, rgba(63, 81, 181, 0.14)); color: var(--highlight-text-color, var(--primary-color, #3f51b5)); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 38%, transparent); }
         .rc-sensor-mini-btn { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; padding: 0 1rem !important; height: 2.4rem !important; min-height: 2.4rem !important; white-space: nowrap !important; width: auto !important; min-width: 0 !important; }
-        .rc-pv-dropdown-compact { height: 2.4rem !important; min-height: 2.4rem !important; width: auto !important; min-width: 170px !important; max-width: 260px !important; flex-shrink: 0; align-items: center !important; }
+        .rc-pv-dropdown-compact { height: 2.4rem !important; min-height: 2.4rem !important; width: auto !important; min-width: 170px !important; max-width: min(380px, 100%) !important; flex-shrink: 0; align-items: center !important; }
         .rc-pv-dropdown-compact .p-dropdown-label { width: auto !important; flex: 1 1 auto !important; height: auto !important; align-self: center !important; padding: 0 0.25rem 0 0.875rem !important; font-size: 1rem !important; line-height: 1.25 !important; color: var(--text-color, var(--text-primary)) !important; }
         .rc-pv-dropdown-compact .p-dropdown-trigger { width: 2rem !important; }
         .rc-pv-ms-header { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--border-color); cursor: pointer; user-select: none; font-weight: 600; font-size: 0.875rem; color: var(--text-primary); }
@@ -122,7 +124,7 @@ String getSharedCssBlock() {
         .rc-pv-ms-item { display: flex !important; align-items: center; gap: 0.6rem; padding: 0.5rem 0.9rem !important; font-size: 0.875rem; }
         .rc-pv-ms-chk { width: 1.1rem; height: 1.1rem; border-radius: var(--border-radius, 0.25rem); border: 1.5px solid var(--border-color); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.75rem; color: transparent; background: var(--bg-primary); transition: background-color 0.12s ease, border-color 0.12s ease; }
         .rc-pv-ms-chk.is-checked { background: var(--primary-color, #3f51b5); border-color: var(--primary-color, #3f51b5); color: var(--primary-color-text, #ffffff); }
-        .rc-pv-ms-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rc-pv-ms-lbl { flex: 1 1 auto; min-width: 0; white-space: normal; word-break: break-word; overflow-wrap: anywhere; line-height: 1.35; }
         .rc-pv-ms-only { border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-secondary); border-radius: 999px; font-size: 0.75rem; font-weight: 600; padding: 0.125rem 0.5rem; cursor: pointer; opacity: 0; transition: opacity 0.12s ease; flex-shrink: 0; line-height: 1.25; }
         .rc-pv-ms-item:hover .rc-pv-ms-only { opacity: 1; }
         .rc-pv-ms-only:hover { color: var(--primary-color, #3f51b5); border-color: color-mix(in srgb, var(--primary-color, #3f51b5) 50%, transparent); }
@@ -164,8 +166,11 @@ String getSharedCssBlock() {
         .rc-import-cand-row.is-selected { background: var(--highlight-bg, rgba(63, 81, 181, 0.1)); }
         .rc-import-cand-row.is-disabled { opacity: 0.62; cursor: default; background: var(--surface-ground, rgba(128, 128, 128, 0.04)); }
         #importDetailSection .rc-sensor-picker-toolbar-actions { flex-wrap: wrap; gap: 0.5rem; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
-        #importDetailSection .rc-device-search-wrap { min-width: 140px; max-width: 240px; flex: 0 1 220px; }
-        @media (max-width: 1120px) { #importDetailSection .rc-device-search-wrap { max-width: 100%; flex: 1 1 200px; } }
+        #importDetailSection .rc-device-search-wrap { flex: 1 1 280px; min-width: 265px; max-width: 380px; width: auto; }
+        #brImportFilterInput { flex: 1 1 280px; min-width: 265px; max-width: 380px; width: 100% !important; }
+        #brImportFilterInput:placeholder-shown { padding-right: 0.875rem !important; }
+        @media (max-width: 1120px) { #importDetailSection .rc-device-search-wrap, #brImportFilterInput { max-width: 100% !important; flex: 1 1 265px; } }
+        @media (max-width: 360px) { #importDetailSection .rc-device-search-wrap, #brImportFilterInput { min-width: 0 !important; flex: 1 1 100%; } }
         .rc-import-status-log { max-height: 160px; overflow-y: auto; border: 1px solid var(--surface-border, var(--border-color, #383842)); border-radius: var(--border-radius, 0.5rem); background: var(--surface-ground, rgba(128, 128, 128, 0.08)); padding: 0.75rem 1rem; font-size: 0.875rem; line-height: 1.45; }
         .rc-device-search-wrap { position: relative; display: inline-flex; align-items: center; min-width: 150px; max-width: 240px; flex: 1 1 180px; }
         .rc-device-search-wrap > i.rc-search-icon { position: absolute; left: 0.875rem; color: var(--text-color-secondary, var(--text-secondary)); font-size: 0.875rem; pointer-events: none; z-index: 2; }
@@ -197,11 +202,14 @@ String getSharedCssBlock() {
         .rc-state-pill-flash-once { animation: rcPillFlashOnce 1.1s ease-out 1; }
         .rc-flow-status-pill { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; gap: 0.375rem; font-size: 0.875rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 999px; white-space: nowrap; line-height: 1.25; }
         .rc-flow-status-pill.is-verbose { display: flex; width: 100%; max-width: 100%; flex: 1 1 100%; white-space: normal; word-break: break-word; line-height: 1.35; padding: 0.375rem 0.75rem !important; margin-top: 0.3rem; border-radius: 0.5rem !important; justify-content: flex-start; text-align: left; }
+        #dataCollectionProxyCard { flex-wrap: wrap; }
+        #dataCollectionProxyCard > .flex-1 { min-width: 11rem; }
         #mainFlowFilterBar { flex-wrap: nowrap; }
         #mainFlowSearchInput { width: auto !important; flex: 1 1 16rem; height: 2.4rem !important; min-height: 2.4rem !important; }
-        #mainFlowStatusFilterWrap { flex: 0 0 17.5rem; width: 17.5rem; }
-        #mainFlowStatusFilterWrap .p-dropdown { width: 100% !important; height: 2.4rem !important; min-height: 2.4rem !important; border-radius: 1.5rem !important; align-items: center; }
-        @media (max-width: 760px) { #mainFlowFilterBar { flex-wrap: wrap; } #mainFlowStatusFilterWrap { flex: 1 1 100%; width: 100%; } }
+        #mainFlowStatusFilterWrap { flex: 0 0 auto; width: auto; min-width: 18.5rem; max-width: 100%; }
+        #mainFlowStatusFilterWrap .p-dropdown { width: 100% !important; min-width: 18.5rem; height: 2.4rem !important; min-height: 2.4rem !important; border-radius: 1.5rem !important; align-items: center; }
+        #mainFlowStatusFilterWrap .p-dropdown .p-dropdown-label { width: auto !important; padding: 0 0.25rem 0 1rem !important; }
+        @media (max-width: 760px) { #mainFlowFilterBar { flex-wrap: wrap; } #mainFlowStatusFilterWrap { flex: 1 1 100%; width: 100%; min-width: 0; } #mainFlowStatusFilterWrap .p-dropdown { min-width: 0; } }
         '''
     }
 }
@@ -675,10 +683,13 @@ String getSharedJsPrelude() {
             }
             function positionPanel() {
                 var rect = dd.getBoundingClientRect();
-                panel.style.minWidth = rect.width + 'px';
+                var maxVw = Math.max(160, window.innerWidth - 24);
+                panel.style.minWidth = Math.min(rect.width, maxVw) + 'px';
+                panel.style.maxWidth = maxVw + 'px';
+                var pw = panel.offsetWidth || Math.min(rect.width, maxVw);
                 var spaceBelow = window.innerHeight - rect.bottom - 12;
                 var spaceAbove = rect.top - 12;
-                panel.style.left = rect.left + 'px';
+                panel.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - pw - 12)) + 'px';
                 if (spaceBelow < 180 && spaceAbove > spaceBelow) {
                     panel.style.top = 'auto';
                     panel.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
@@ -849,9 +860,12 @@ String getSharedJsPrelude() {
         }
         function positionPanel() {
             var r = dd.getBoundingClientRect(), sb = window.innerHeight - r.bottom - 12, sa = r.top - 12;
-            var pw = Math.max(r.width, 210);
-            panel.style.minWidth = pw + 'px';
-            panel.style.left = Math.min(r.left, Math.max(8, window.innerWidth - pw - 12)) + 'px';
+            var maxVw = Math.max(160, window.innerWidth - 24);
+            var minW = Math.min(Math.max(r.width, 210), maxVw);
+            panel.style.minWidth = minW + 'px';
+            panel.style.maxWidth = maxVw + 'px';
+            var pw = panel.offsetWidth || minW;
+            panel.style.left = Math.max(12, Math.min(r.left, window.innerWidth - pw - 12)) + 'px';
             if (sb < 180 && sa > sb) { panel.style.top = 'auto'; panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
             else { panel.style.bottom = 'auto'; panel.style.top = (r.bottom + 4) + 'px'; }
         }
@@ -1014,9 +1028,12 @@ String getSharedJsPrelude() {
         });
         function positionPanel() {
             var r = dd.getBoundingClientRect(), sb = window.innerHeight - r.bottom - 12, sa = r.top - 12;
-            var pw = Math.max(r.width, 255);
-            panel.style.minWidth = pw + 'px';
-            panel.style.left = Math.min(r.left, Math.max(8, window.innerWidth - pw - 12)) + 'px';
+            var maxVw = Math.max(160, window.innerWidth - 24);
+            var minW = Math.min(Math.max(r.width, 255), maxVw);
+            panel.style.minWidth = minW + 'px';
+            panel.style.maxWidth = maxVw + 'px';
+            var pw = panel.offsetWidth || minW;
+            panel.style.left = Math.max(12, Math.min(r.left, window.innerWidth - pw - 12)) + 'px';
             if (sb < 200 && sa > sb) { panel.style.top = 'auto'; panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
             else { panel.style.bottom = 'auto'; panel.style.top = (r.bottom + 4) + 'px'; }
         }
@@ -1241,8 +1258,8 @@ String renderTopProxyKpiCards(Integer preloadedAuthCnt = null, Integer initialFl
     return stripLibraryMarkers("""
         <div class="reliability-center w-full">
             <div class="grid mb-2">
-                <div class="col-12 md:col-4">
-                    <section id="dataCollectionProxyCard" class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
+                <div class="col-12 lg:col-4">
+                    <section id="dataCollectionProxyCard" class="surface-card border-1 surface-border border-round-lg p-3 h-full flex flex-wrap align-items-center gap-3">
                         <button type="button" id="appEnableToggleBtn" class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem rc-app-enable-btn ${collBtnStateCls}" data-enabled="${!paused}" title="${collBtnTitle}" aria-label="${collBtnTitle}">
                             <i class="fa-regular fa-bolt text-xl"></i>
                         </button>
@@ -1257,7 +1274,7 @@ String renderTopProxyKpiCards(Integer preloadedAuthCnt = null, Integer initialFl
                         </button>
                     </section>
                 </div>
-                <div class="col-12 md:col-4">
+                <div class="col-12 lg:col-4">
                     <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
                         <span class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-warning" aria-hidden="true">
                             <i class="fa-regular fa-diagram-project text-xl"></i>
@@ -1269,7 +1286,7 @@ String renderTopProxyKpiCards(Integer preloadedAuthCnt = null, Integer initialFl
                         </div>
                     </section>
                 </div>
-                <div class="col-12 md:col-4">
+                <div class="col-12 lg:col-4">
                     <section class="surface-card border-1 surface-border border-round-lg p-3 h-full flex align-items-center gap-3">
                         <span class="flex align-items-center justify-content-center border-circle flex-shrink-0 w-3rem h-3rem p-tag p-tag-info" aria-hidden="true">
                             <i class="fa-regular fa-calendar-days text-xl"></i>
@@ -1373,7 +1390,7 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                                 <span>Existing Flows</span>
                                 <span class="rc-help-trigger" tabindex="0"><i class="fa-regular fa-circle-question"></i><span class="rc-help-popup">Manage your Flows. Filter by name, device, status, or origin using the search bar. Every row shows its live execution state (<em>Ready</em>, <em>Waiting</em>, <em>Repeating</em>, <em>Gated</em>, or <em>Paused</em> &mdash; or the full active step title / <em>Required Expression False</em> on a full-width pill when <strong>Verbose Flow Status Pills</strong> is enabled in Configuration). Click a flow title to view its live flow diagram and trace, click <strong>Duplicate</strong> to clone a flow under a new name, click <strong>Edit</strong> to launch the Visual Flow Canvas, click the status circle to toggle Active/Paused, or use <strong>All On</strong>, <strong>All Off</strong>, and <strong>Reset All</strong> (clears pending waits, active repeats, stays timers, and optionally resets local variables).</span></span>
                             </div>
-                            <div id="bulkFlowToggleGroup" class="flex align-items-center gap-2 ml-auto" style="${flowCnt > 0 ? 'display:flex;' : 'display:none;'}">
+                            <div id="bulkFlowToggleGroup" class="flex flex-wrap align-items-center gap-2 ml-auto" style="${flowCnt > 0 ? 'display:flex;' : 'display:none;'}">
                                 <span id="allFlowsOnBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="All Flows are already active"><button type="button" id="allFlowsOnBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-play"></span><span class="p-button-label">All On</span></button></span>
                                 <span id="allFlowsOffBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="All Flows are already paused"><button type="button" id="allFlowsOffBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-icon p-button-icon-left fa-regular fa-pause"></span><span class="p-button-label">All Off</span></button></span>
                                 <button type="button" id="resetAllFlowsBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap" title="Clear pending waits, active repeats &amp; timers across all Flows"><span class="p-button-icon p-button-icon-left fa-regular fa-rotate-left"></span><span class="p-button-label">Reset All</span></button>
@@ -1478,9 +1495,9 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                 <span class="p-hidden-accessible p-hidden-focusable" tabindex="0" role="presentation" aria-hidden="true" data-p-hidden-accessible="true" data-p-hidden-focusable="true" data-pc-section="firstfocusableelement"></span>
                 <div class="p-dialog-header" data-pc-section="header"><span id="rcConfirmModalTitleText" class="p-dialog-title" data-pc-section="title">Confirmation</span><div class="p-dialog-header-icons" data-pc-section="icons"><button id="rcConfirmModalCloseBtn" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon" data-pd-ripple="true"><i class="fa-regular fa-xmark" aria-hidden="true"></i><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button></div></div>
                 <div class="p-dialog-content" data-pc-section="content"><span id="rcConfirmModalIcon" class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span id="rcConfirmModalBody" class="p-confirm-dialog-message">Are you sure?</span></div>
-                <div class="p-dialog-footer" data-pc-section="footer">
-                    <button id="rcConfirmModalCancelBtn" class="p-button p-component p-confirm-dialog-reject p-button-primary" type="button" aria-label="No" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span class="p-button-label" data-pc-section="label">No</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
-                    <button id="rcConfirmModalConfirmBtn" class="p-button p-component p-confirm-dialog-accept p-button-text" type="button" aria-label="Yes" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span id="rcConfirmModalConfirmText" class="p-button-label" data-pc-section="label">Yes</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
+                <div class="p-dialog-footer flex flex-wrap justify-content-end gap-2" data-pc-section="footer">
+                    <button id="rcConfirmModalCancelBtn" class="p-button p-component p-confirm-dialog-reject p-button-primary white-space-nowrap flex-shrink-0" type="button" aria-label="No" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span class="p-button-label" data-pc-section="label">No</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
+                    <button id="rcConfirmModalConfirmBtn" class="p-button p-component p-confirm-dialog-accept p-button-text white-space-nowrap flex-shrink-0" type="button" aria-label="Yes" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root" data-pd-ripple="true"><span id="rcConfirmModalConfirmText" class="p-button-label" data-pc-section="label">Yes</span><span role="presentation" aria-hidden="true" data-p-ink="true" data-p-ink-active="false" class="p-ink" data-pc-name="ripple" data-pc-section="root"></span></button>
                 </div>
                 <span class="p-hidden-accessible p-hidden-focusable" tabindex="0" role="presentation" aria-hidden="true" data-p-hidden-accessible="true" data-p-hidden-focusable="true" data-pc-section="lastfocusableelement"></span>
             </div>
@@ -1505,9 +1522,9 @@ String renderMainPageAccordionsAndScript(Integer initialFlowCnt = 0, Boolean inl
                     </div>
                 </div>
                 <div class="p-dialog-footer flex flex-wrap justify-content-end gap-2" data-pc-section="footer">
-                    <button id="rcDupModalCancelBtn" class="p-button p-component p-button-rounded p-button-text px-3" type="button"><span class="p-button-label">Cancel</span></button>
-                    <button id="rcDupModalSaveBtn" class="p-button p-component reliability-action-button p-button-rounded px-3" type="button"><span class="p-button-icon p-button-icon-left fa-regular fa-copy"></span><span class="p-button-label">Save</span></button>
-                    <button id="rcDupModalSaveOpenBtn" class="p-button p-component reliability-action-button p-button-rounded px-3" type="button"><span class="p-button-icon p-button-icon-left fa-regular fa-arrow-up-right-from-square"></span><span class="p-button-label">Save and Open Flow</span></button>
+                    <button id="rcDupModalCancelBtn" class="p-button p-component p-button-rounded p-button-text px-3 white-space-nowrap flex-shrink-0" type="button"><span class="p-button-label">Cancel</span></button>
+                    <button id="rcDupModalSaveBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0" type="button"><span class="p-button-icon p-button-icon-left fa-regular fa-copy"></span><span class="p-button-label">Save</span></button>
+                    <button id="rcDupModalSaveOpenBtn" class="p-button p-component reliability-action-button p-button-rounded px-3 white-space-nowrap flex-shrink-0" type="button"><span class="p-button-icon p-button-icon-left fa-regular fa-arrow-up-right-from-square"></span><span class="p-button-label">Save and Open Flow</span></button>
                 </div>
             </div>
         </div>
@@ -2123,7 +2140,7 @@ String getMainPageCoreJs() {
       var cText = (opts && opts.confirmText) || (isNotice ? 'OK' : 'Yes');
       if (confirmTxt) confirmTxt.textContent = cText;
       confirmBtn.setAttribute('aria-label', cText);
-      confirmBtn.className = isNotice ? 'p-button p-component p-confirm-dialog-accept p-button-primary' : 'p-button p-component p-confirm-dialog-accept p-button-text';
+      confirmBtn.className = isNotice ? 'p-button p-component p-confirm-dialog-accept p-button-primary white-space-nowrap flex-shrink-0' : 'p-button p-component p-confirm-dialog-accept p-button-text white-space-nowrap flex-shrink-0';
       cancelBtn.style.display = isNotice ? 'none' : '';
       if (modal._rcKeyHandler) {
           document.removeEventListener('keydown', modal._rcKeyHandler);
@@ -2956,14 +2973,14 @@ String getConfigPageCssBlock() {
                 background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; min-height: unset !important; height: auto !important; width: 100% !important; max-width: 100% !important; display: block !important; box-sizing: border-box !important; overflow: visible !important;
             }
             .rc-config-section-card { padding: 0 !important; margin: 0 0 1rem 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; display: block !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; color: var(--text-color, var(--text-primary)) !important; background: var(--bg-primary) !important; }
-            details.rc-config-section-card > summary { padding: 1.25rem !important; font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 0.75rem !important; cursor: pointer !important; user-select: none !important; list-style: none !important; }
+            details.rc-config-section-card > summary { padding: 1.25rem !important; font-size: 1.25rem !important; font-weight: 700 !important; color: var(--text-color, var(--text-primary)) !important; display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: space-between !important; gap: 0.75rem !important; cursor: pointer !important; user-select: none !important; list-style: none !important; }
             details.rc-config-section-card > summary::-webkit-details-marker, details.rc-config-section-card > summary::marker { display: none !important; content: "" !important; }
             details.rc-config-section-card[open] > summary { border-bottom: 1px solid var(--surface-border, var(--border-color)) !important; padding-bottom: 1rem !important; }
             details.rc-config-section-card[open] > summary .hubitat-accordion-icon { transform: rotate(180deg); }
             .rc-cfg-accordion-body { padding: 1.25rem !important; display: flex !important; flex-direction: column !important; gap: 1.25rem !important; width: 100% !important; box-sizing: border-box !important; }
             .rc-cfg-accordion-body .mdl-card__supporting-text { display: flex !important; flex-direction: column !important; gap: 1.25rem !important; width: 100% !important; box-sizing: border-box !important; }
             .rc-cfg-native-heading-hidden { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; }
-            .rc-cfg-acc-badge { max-width: 100%; white-space: normal; text-align: center; }
+            .rc-cfg-acc-badge { max-width: 100%; white-space: normal; text-align: center; height: auto; border-radius: 0.75rem; }
             .rc-config-section-card .mdl-grid { display: flex !important; flex-direction: column !important; gap: 1.25rem !important; position: relative !important; margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; overflow: visible !important; }
             .rc-config-section-card .mdl-grid:not(:has(.mdl-cell:not(.capability):not(.native-config-hidden):not(:has(> .rc-cfg-native-heading-hidden)))) { display: none !important; margin: 0 !important; padding: 0 !important; height: 0 !important; }
             .rc-config-section-card .mdl-grid > .form-group:not(:has(.mdl-cell)):not(:has(input:not([type="hidden"]))) { position: absolute !important; width: 0 !important; height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; pointer-events: none !important; }
@@ -2976,7 +2993,7 @@ String getConfigPageCssBlock() {
             .rc-config-section-card .form-group, .rc-config-section-card .mdl-textfield, .rc-config-section-card .mdl-selectfield, .rc-config-section-card .input-field, .rc-config-section-card .he-input-wrapper { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; display: block !important; position: relative !important; box-sizing: border-box !important; }
             .rc-config-section-card .mdl-textfield:after, .rc-config-section-card .mdl-textfield:before, .rc-config-section-card .mdl-textfield__label:after, .rc-config-section-card .mdl-textfield i.mdl-icon-toggle__label { display: none !important; content: none !important; }
             .rc-config-section-card .control-label, .rc-config-section-card label.mdl-textfield__label, .rc-config-section-card label.mdl-selectfield__label, .rc-config-section-card .mdl-cell label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .form-group > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label), .rc-config-section-card .mdl-textfield > label:not(.mdl-switch):not(.mdl-checkbox):not(.rc-pv-switch-label) { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; font-weight: 600 !important; color: var(--text-color, var(--text-primary)) !important; margin: 0 0 0.375rem 0 !important; padding: 0 0 0 0.25rem !important; display: flex !important; align-items: center !important; position: static !important; top: auto !important; left: auto !important; transform: none !important; pointer-events: auto !important; width: 100% !important; line-height: 1.4 !important; }
-            .rc-config-section-card .p-dropdown.w-full { max-width: 440px !important; height: 2.75rem !important; min-height: 2.75rem !important; align-items: center !important; }
+            .rc-config-section-card .p-dropdown.w-full { max-width: min(620px, 100%) !important; height: 2.75rem !important; min-height: 2.75rem !important; align-items: center !important; }
             .rc-config-section-card .p-dropdown.w-full .p-dropdown-label { padding: 0 0.25rem 0 1rem !important; font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; line-height: 1.25 !important; }
             .rc-config-section-card input[type="number"], .rc-config-section-card input[type="text"], .rc-config-section-card input[type="password"] { font-family: var(--font-family, Roboto, Helvetica, Arial, sans-serif) !important; font-size: 1rem !important; height: 2.75rem !important; min-height: 2.75rem !important; padding: 0.5rem 1rem !important; border-radius: 1.5rem !important; border: 1px solid var(--surface-border, var(--border-color)) !important; background: var(--bg-primary) !important; color: var(--text-primary) !important; width: 100% !important; max-width: 440px !important; box-sizing: border-box !important; }
             .rc-config-section-card .req-ind, .rc-config-section-card .required-indicator, .rc-config-section-card span.required-indicator, .rc-config-section-card .form-group .required-indicator { display: none !important; }
@@ -3542,7 +3559,7 @@ String getConfigPageJs() {
                       m.id = 'rcCfgRegenModal';
                       m.className = 'p-dialog-mask p-component-overlay p-component-overlay-enter rc-modal-overlay';
                       m.setAttribute('data-pc-section', 'mask');
-                      m.innerHTML = '<div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="alertdialog" aria-labelledby="rcCfgRegenTitle" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;" data-pd-focustrap="true"><div class="p-dialog-header" data-pc-section="header"><span id="rcCfgRegenTitle" class="p-dialog-title" data-pc-section="title">Regenerate OAuth Token</span><div class="p-dialog-header-icons" data-pc-section="headericons"><button id="rcCfgRegenClose" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button></div></div><div class="p-dialog-content" data-pc-section="content"><span class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span class="p-confirm-dialog-message">This will immediately revoke active OAuth tokens across Hub Flow Builder (Visual Flow Canvas and MCP Server). Active Canvas tabs refresh automatically when reopened from Hubitat; if MCP Server is enabled, re-copy mcp_config.json after regenerating. Continue?</span></div><div class="p-dialog-footer" data-pc-section="footer"><button id="rcCfgRegenNo" class="p-button p-component p-confirm-dialog-reject p-button-primary" type="button" aria-label="Cancel" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Cancel</span></button><button id="rcCfgRegenYes" class="p-button p-component p-confirm-dialog-accept p-button-text" type="button" aria-label="Regenerate" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Regenerate</span></button></div></div>';
+                      m.innerHTML = '<div class="p-dialog p-component p-confirm-dialog hubitat-confirm-dialog" role="alertdialog" aria-labelledby="rcCfgRegenTitle" aria-modal="true" data-pc-name="dialog" data-pc-section="root" style="display:flex;flex-direction:column;pointer-events:auto;" data-pd-focustrap="true"><div class="p-dialog-header" data-pc-section="header"><span id="rcCfgRegenTitle" class="p-dialog-title" data-pc-section="title">Regenerate OAuth Token</span><div class="p-dialog-header-icons" data-pc-section="headericons"><button id="rcCfgRegenClose" class="p-dialog-header-icon p-dialog-header-close p-link" aria-label="Close" type="button" data-pc-section="closebutton" data-pc-group-section="headericon"><i class="fa-regular fa-xmark" aria-hidden="true"></i></button></div></div><div class="p-dialog-content" data-pc-section="content"><span class="fa-regular fa-triangle-exclamation p-confirm-dialog-icon"></span><span class="p-confirm-dialog-message">This will immediately revoke active OAuth tokens across Hub Flow Builder (Visual Flow Canvas and MCP Server). Active Canvas tabs refresh automatically when reopened from Hubitat; if MCP Server is enabled, re-copy mcp_config.json after regenerating. Continue?</span></div><div class="p-dialog-footer flex flex-wrap justify-content-end gap-2" data-pc-section="footer"><button id="rcCfgRegenNo" class="p-button p-component p-confirm-dialog-reject p-button-primary white-space-nowrap flex-shrink-0" type="button" aria-label="Cancel" autofocus="" data-pc-name="rejectbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Cancel</span></button><button id="rcCfgRegenYes" class="p-button p-component p-confirm-dialog-accept p-button-text white-space-nowrap flex-shrink-0" type="button" aria-label="Regenerate" data-pc-name="acceptbutton" data-pc-extend="button" data-pc-section="root"><span class="p-button-label" data-pc-section="label">Regenerate</span></button></div></div>';
                       document.body.appendChild(m);
                       var cls = function() {
                           m.classList.remove('rc-modal-open');

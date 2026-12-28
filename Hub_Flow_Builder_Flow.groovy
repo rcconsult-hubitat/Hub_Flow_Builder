@@ -46,7 +46,7 @@ definition(
     name: "Hub Flow Builder Flow",
     namespace: "rcHubFlowBuilder",
     author: "Rasmus Christiansen",
-    version: "1.2.3",
+    version: "1.3.0",
     parent: "rcHubFlowBuilder:Hub Flow Builder",
     description: "Child flow execution engine for Hub Flow Builder with Required Expressions, solar offsets, multi-branch IF/ELSE-IF/ELSE, stateful mid-flow Waits, Capture/Restore, Dry-Run simulation, and per-flow In-Use-By device binding.",
     category: "Convenience",
@@ -499,7 +499,7 @@ Map getFlowDocument() {
                 return docMap
             }
         } catch (Exception e) {
-            logDebug("Failed to parse state.flowJson: ${e.message}")
+            warnLog("Failed to parse state.flowJson: ${e.message}")
         }
     }
     return [
@@ -597,12 +597,12 @@ Map setPausedFromParent(Boolean pauseFlag, String actor = "UI", Boolean suppress
         state.triggerStaysTimers = [:]
         recordTrace("status", "Flow paused (via ${src})")
         if (!suppressChildInfoLog) {
-            log.info "[${getCleanFlowName()}] Flow paused (via ${src})"
+            log.info "[Hub Flow Builder Flow #${app.id}] '${sanitizeLogMessage(getCleanFlowName())}': Flow paused (via ${sanitizeLogMessage(src)})"
         }
     } else {
         recordTrace("status", "Flow resumed (via ${src})")
         if (!suppressChildInfoLog) {
-            log.info "[${getCleanFlowName()}] Flow resumed (via ${src})"
+            log.info "[Hub Flow Builder Flow #${app.id}] '${sanitizeLogMessage(getCleanFlowName())}': Flow resumed (via ${sanitizeLogMessage(src)})"
         }
     }
     initializeFlowRuntime()
@@ -2228,7 +2228,7 @@ void logFlow(Map doc, String category, String msg) {
     List enabled = (doc?.logging instanceof List) ? (List) doc.logging : []
     String safeMsg = sanitizeLogMessage(msg)
     if (enabled.any { it?.toString()?.equalsIgnoreCase(category) }) {
-        log.info "[${getCleanFlowName()}] ${safeMsg}"
+        log.info "[Hub Flow Builder Flow #${app.id}] '${sanitizeLogMessage(getCleanFlowName())}': ${safeMsg}"
     } else if (parent?.isDebugEnabled() == true) {
         log.debug "[Hub Flow Builder Flow #${app.id}] (${category}) ${safeMsg}"
     }

@@ -629,7 +629,7 @@ String renderImportRulesAccordionHtml() {
                     <td>
                         <div class="flex align-items-center gap-2 min-w-0">
                             <span class="rc-import-src-icon p-tag p-tag-info"><i class="fa-regular ${c.icon}"></i></span>
-                            <span class="font-medium text-900 rc-cell-ellipsis" title="${escapeHtml(c.title as String)}">${escapeHtml(c.title as String)}</span>
+                            <span class="font-medium text-900" style="white-space:normal;word-break:break-word;line-height:1.35;" title="${escapeHtml(c.title as String)}">${escapeHtml(c.title as String)}</span>
                         </div>
                     </td>
                     <td><div class="flex flex-wrap align-items-center row-gap-1">${docsHtml}</div></td>
@@ -721,9 +721,9 @@ String renderImportRulesAccordionHtml() {
                                 <div class="rc-sensor-picker-toolbar-actions">
                                     <span id="brImportSourceFilterMount"></span>
                                     <span id="brImportVisibilityMount"></span>
-                                    <div class="rc-device-search-wrap">
+                                    <div id="brImportFilterWrap" class="rc-device-search-wrap" style="flex:1 1 280px;min-width:265px;max-width:380px;width:auto;">
                                         <i class="fa-regular fa-magnifying-glass rc-search-icon" aria-hidden="true"></i>
-                                        <input type="text" id="brImportFilterInput" class="p-inputtext p-component border-round-3xl rc-device-search-input" placeholder="Filter by source, name, or notes..." aria-label="Filter by source, name, or notes" disabled>
+                                        <input type="text" id="brImportFilterInput" class="p-inputtext p-component border-round-3xl rc-device-search-input" style="flex:1 1 280px;min-width:265px;max-width:380px;width:auto;" placeholder="Filter by source, name, or notes..." aria-label="Filter by source, name, or notes" disabled>
                                         <button type="button" id="brImportFilterClearBtn" class="rc-device-search-clear" title="Clear filter" aria-label="Clear filter"><i class="fa-regular fa-xmark"></i></button>
                                     </div>
                                     <span id="brImportSelectAllBtnWrap" class="rc-disabled-tip-wrap is-disabled-wrap" title="Analyze installed sources first to select candidates"><button type="button" id="brImportSelectAllBtn" class="p-button p-component reliability-action-button p-button-rounded rc-sensor-mini-btn white-space-nowrap p-disabled" disabled><span class="p-button-label">Select All</span></button></span>
@@ -2104,7 +2104,7 @@ String getGuidedImportControllerJs() {
                       '<span class="p-inputswitch-slider"></span>' +
                   '</div>' +
               '</td>' +
-              '<td><div class="flex align-items-center gap-2 rc-cell-ellipsis" title="' + escapeHtml(r.sourceTitle) + '"><i class="fa-regular ' + escapeHtml(r.sourceIcon || 'fa-bolt') + ' text-600 flex-shrink-0"></i><span class="text-sm text-800 rc-cell-ellipsis">' + escapeHtml(r.sourceTitle) + '</span></div></td>' +
+              '<td><div class="flex align-items-center gap-2 min-w-0" title="' + escapeHtml(r.sourceTitle) + '"><i class="fa-regular ' + escapeHtml(r.sourceIcon || 'fa-bolt') + ' text-600 flex-shrink-0"></i><span class="text-sm text-800" style="white-space:normal;word-break:break-word;line-height:1.35;">' + escapeHtml(r.sourceTitle) + '</span></div></td>' +
               '<td><div class="font-medium text-900">' + escapeHtml(r.name) + ' <span class="text-500 font-normal text-xs">(' + escapeHtml(r.basicStatus) + ')</span></div></td>' +
               '<td>' + statusBadgeHtml + '</td>' +
               '<td>' + notesHtml + '</td>' +

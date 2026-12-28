@@ -68,6 +68,7 @@ String getCanvasJsPart5() {
     if (!forceFresh && state.simSession && state.simSession.flowId === state.activeFlowId && state.simSession.catalog) {
       state.simSession.active = true;
       syncToolbar();
+      if (typeof ensureFlowClearOfRightDrawer === 'function') ensureFlowClearOfRightDrawer();
       simSyncEvaluationOnly();
       return;
     }
@@ -116,6 +117,7 @@ String getCanvasJsPart5() {
       };
       syncToolbar();
       renderCanvas();
+      if (typeof ensureFlowClearOfRightDrawer === 'function') ensureFlowClearOfRightDrawer();
       renderSimulatorDrawer();
     }).catch(function(err) {
       showBanner("Simulator error: " + (err && err.message ? err.message : "network error"), "err");
@@ -718,7 +720,7 @@ String getCanvasJsPart5() {
       ? '<div style="font-size:0.875rem;color:var(--hfb-muted);">No Trigger steps in this flow yet.</div>'
       : trigs.map(function(t) {
           return '<div class="hfb-sim-trig-item">' +
-            '<div style="min-width:0;"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(t.label) + (t.disabled ? ' <span class="hfb-pill hfb-pill-muted">Disabled</span>' : "") + "</div>" +
+            '<div style="min-width:0;flex:1 1 auto;"><div style="display:flex;align-items:center;gap:6px;min-width:0;"><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;" title="' + esc(t.label) + '">' + esc(t.label) + '</span>' + (t.disabled ? '<span class="hfb-pill hfb-pill-muted" style="flex-shrink:0;">Disabled</span>' : "") + "</div>" +
             '<div style="font-size:0.75rem;color:var(--hfb-muted);">' + esc(nodeTypeLabel("trigger", t.type)) + (t.staysSeconds > 0 ? " &middot; stays " + t.staysSeconds + "s" : "") + "</div></div>" +
             '<button type="button" class="hfb-btn hfb-btn-primary hfb-btn-sm sim-fire-trig-btn" data-tid="' + esc(t.id) + '"><i class="fa-regular fa-bolt"></i> <span>Fire</span></button>' +
           "</div>";
@@ -788,9 +790,8 @@ String getCanvasJsPart5() {
               '<select id="simEnvMode" class="hfb-sim-input">' + modeOpts + "</select></div>" +
             '<div class="hfb-sim-row"><div class="hfb-sim-lbl"><span class="hfb-sim-dev">HSM Status</span><span class="hfb-sim-attr">Live: ' + esc(stateValueLabel(env.hsmStatus || "disarmed")) + '</span></div>' +
               '<select id="simEnvHsm" class="hfb-sim-input">' + hsmOpts + "</select></div>" +
-            '<div class="hfb-sim-row"><div class="hfb-sim-lbl"><span class="hfb-sim-dev">Simulated Clock</span><span class="hfb-sim-attr">Live ' + esc(env.clock || "") + " &middot; SR " + esc(env.sunrise || "") + " &middot; SS " + esc(env.sunset || "") + '</span></div>' +
-              '<div style="display:flex;gap:4px;align-items:center;"><input id="simEnvTime" type="time" class="hfb-sim-input" value="' + esc(sb.simTime || env.clock || "") + '">' +
-              (sb.simTime ? '<span id="simClearTimeBtn" class="hfb-sim-tag" title="Reset to live hub clock">SIM <i class="fa-regular fa-xmark" aria-hidden="true"></i></span>' : "") + "</div></div>" +
+            '<div class="hfb-sim-row"><div class="hfb-sim-lbl"><span class="hfb-sim-dev">Simulated Clock</span><span class="hfb-sim-attr">Live ' + esc(env.clock || "") + " &middot; SR " + esc(env.sunrise || "") + " &middot; SS " + esc(env.sunset || "") + (sb.simTime ? ' <span id="simClearTimeBtn" class="hfb-sim-tag" title="Reset to live hub clock">SIM <i class="fa-regular fa-xmark" aria-hidden="true"></i></span>' : "") + "</span></div>" +
+              '<input id="simEnvTime" type="time" class="hfb-sim-input" value="' + esc(sb.simTime || env.clock || "") + '"></div>' +
             '<div class="hfb-sim-row"><div class="hfb-sim-lbl"><span class="hfb-sim-dev">Day of Week</span></div>' +
               '<select id="simEnvDow" class="hfb-sim-input">' + dayOpts + "</select></div>" +
           "</div>"
